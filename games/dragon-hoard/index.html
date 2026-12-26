@@ -1,0 +1,3278 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Dragon Hoard Clicker</title>
+  <meta name="description" content="Tap the Dragon Hoard, defeat timed Dragon Bosses, command a fantasy minion swarm, unbox rare skins, and ascend to cosmic wealth!" />
+  <!-- CrazyGames HTML5 SDK v3 -->
+  <script src="https://sdk.crazygames.com/crazygames-sdk-v3.js"></script>
+  <style>
+/* ==========================================================================
+   Dragon Hoard Clicker v2.0 - Boss Rush, Swarm & Gacha Skins Stylesheet
+   ========================================================================== */
+:root {
+  --bg-deep: #0d0b18;
+  --bg-panel: #161329;
+  --bg-card: #1f1b38;
+  --bg-card-hover: #2a244b;
+  --border-subtle: rgba(255, 215, 100, 0.14);
+  --border-gold: rgba(255, 200, 61, 0.45);
+  --gold: #ffc83d;
+  --gold-bright: #ffe680;
+  --fire: #ff5e3a;
+  --emerald: #2ee59d;
+  --purple: #9d6cff;
+  --text-main: #f7f4ff;
+  --text-muted: #a69ec4;
+  --danger: #ff4b6e;
+  --radius-md: 12px;
+  --radius-sm: 8px;
+}
+
+* {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-tap-highlight-color: transparent;
+}
+
+html, body {
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  background: radial-gradient(circle at 30% 25%, #201742 0%, #0d0b18 70%);
+  color: var(--text-main);
+  font-family: 'Segoe UI', system-ui, -apple-system, BlinkMacSystemFont, Roboto, sans-serif;
+}
+
+#app {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  height: 100%;
+}
+
+/* Top Bar */
+.top-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 9px 16px;
+  background: rgba(14, 11, 26, 0.94);
+  border-bottom: 1px solid var(--border-subtle);
+  flex-shrink: 0;
+  z-index: 10;
+}
+
+.brand-area {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.brand-icon {
+  font-size: 26px;
+  filter: drop-shadow(0 0 8px rgba(255, 200, 61, 0.5));
+}
+
+.brand-text h1 {
+  font-size: 15px;
+  font-weight: 900;
+  letter-spacing: 0.8px;
+  background: linear-gradient(180deg, #fff2b2 0%, #ffc83d 65%, #e59300 100%);
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent;
+  line-height: 1.1;
+}
+
+.tier-badge {
+  font-size: 11px;
+  color: var(--text-muted);
+  font-weight: 600;
+}
+
+.stats-pill-group {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.stat-pill {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: 4px 12px;
+  border-radius: 10px;
+  background: var(--bg-card);
+  border: 1px solid var(--border-subtle);
+  min-width: 102px;
+}
+
+.gold-pill {
+  border-color: var(--border-gold);
+  background: linear-gradient(180deg, rgba(255, 200, 61, 0.16) 0%, rgba(31, 27, 56, 0.95) 100%);
+}
+
+.scales-pill {
+  border-color: rgba(157, 108, 255, 0.5);
+  background: linear-gradient(180deg, rgba(157, 108, 255, 0.18) 0%, rgba(31, 27, 56, 0.95) 100%);
+}
+
+.pill-label {
+  font-size: 9px;
+  font-weight: 800;
+  letter-spacing: 1px;
+  color: var(--text-muted);
+}
+
+.pill-value {
+  font-size: 17px;
+  font-weight: 900;
+  color: var(--gold-bright);
+  font-variant-numeric: tabular-nums;
+}
+
+.gps-pill .pill-value { color: var(--emerald); font-size: 14px; }
+.scales-pill .pill-value { color: #d4b8ff; font-size: 14px; }
+
+.controls-area { display: flex; align-items: center; gap: 6px; }
+
+.icon-btn {
+  width: 34px;
+  height: 34px;
+  border-radius: 9px;
+  border: 1px solid var(--border-subtle);
+  background: var(--bg-card);
+  color: var(--text-main);
+  font-size: 15px;
+  cursor: pointer;
+  transition: transform 0.12s, background 0.15s, border-color 0.15s;
+}
+.icon-btn:hover { background: var(--bg-card-hover); border-color: var(--border-gold); transform: translateY(-1px); }
+.icon-btn:active { transform: scale(0.94); }
+
+/* Main Split Layout */
+.game-layout {
+  display: flex;
+  flex: 1;
+  min-height: 0;
+  overflow: hidden;
+}
+
+/* Arena Panel */
+.arena-panel {
+  flex: 1.25;
+  display: flex;
+  flex-direction: column;
+  padding: 10px 14px;
+  gap: 8px;
+  position: relative;
+  min-width: 0;
+}
+
+.arena-top-hud {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.fever-container {
+  flex: 1;
+  min-width: 190px;
+  background: rgba(22, 19, 41, 0.85);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-sm);
+  padding: 5px 10px;
+}
+
+.fever-header {
+  display: flex;
+  justify-content: space-between;
+  font-size: 11px;
+  font-weight: 800;
+  margin-bottom: 4px;
+}
+
+#fever-label { color: #ff9c6b; }
+
+.fever-bar-bg {
+  width: 100%;
+  height: 7px;
+  background: rgba(255, 255, 255, 0.08);
+  border-radius: 99px;
+  overflow: hidden;
+}
+
+.fever-bar-fill {
+  height: 100%;
+  width: 0%;
+  background: linear-gradient(90deg, #ff7a18, #ff3d54, #ffd000);
+  border-radius: 99px;
+  transition: width 0.1s linear;
+}
+
+.fever-active .fever-bar-fill {
+  box-shadow: 0 0 12px #ff5e3a;
+  animation: pulseGlow 0.5s infinite alternate;
+}
+
+@keyframes pulseGlow {
+  from { filter: brightness(1); }
+  to { filter: brightness(1.38); }
+}
+
+.active-boosts { display: flex; gap: 6px; flex-wrap: wrap; }
+
+.boost-chip {
+  padding: 4px 10px;
+  border-radius: 99px;
+  font-size: 11px;
+  font-weight: 800;
+  background: rgba(255, 200, 61, 0.18);
+  border: 1px solid var(--gold);
+  color: var(--gold-bright);
+  animation: popIn 0.25s ease-out;
+}
+.boost-chip.fire { background: rgba(255, 94, 58, 0.22); border-color: var(--fire); color: #ffb8a8; }
+
+/* Stage HP & Boss Bar */
+.stage-hp-wrap {
+  background: rgba(22, 19, 41, 0.88);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-sm);
+  padding: 7px 11px;
+  transition: border-color 0.2s, box-shadow 0.2s;
+}
+
+.stage-hp-wrap.boss-mode {
+  border-color: #ff4b6e;
+  background: linear-gradient(90deg, rgba(85, 14, 34, 0.9), rgba(38, 12, 34, 0.9));
+  box-shadow: 0 0 18px rgba(255, 75, 110, 0.35);
+}
+
+.stage-hp-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 12px;
+  font-weight: 800;
+  margin-bottom: 5px;
+}
+
+.stage-name { color: var(--gold-bright); }
+.boss-mode .stage-name { color: #ff8aa0; }
+
+.boss-timer-badge {
+  padding: 2px 9px;
+  border-radius: 99px;
+  background: #ff3355;
+  color: #fff;
+  font-size: 11px;
+  font-weight: 900;
+  animation: pulseGlow 0.45s infinite alternate;
+}
+.boss-timer-badge.hidden { display: none; }
+
+.stage-hp-text {
+  font-size: 11px;
+  color: var(--text-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.hp-bar-bg {
+  width: 100%;
+  height: 11px;
+  background: rgba(0, 0, 0, 0.45);
+  border-radius: 99px;
+  overflow: hidden;
+  border: 1px solid rgba(255, 255, 255, 0.08);
+}
+
+.hp-bar-fill {
+  height: 100%;
+  width: 100%;
+  background: linear-gradient(90deg, #2ee59d, #ffc83d);
+  border-radius: 99px;
+  transition: width 0.08s linear;
+}
+
+.boss-mode .hp-bar-fill {
+  background: linear-gradient(90deg, #ff2e54, #ff8c42);
+}
+
+/* Canvas Stage */
+.canvas-stage {
+  flex: 1;
+  position: relative;
+  border-radius: 16px;
+  border: 1px solid rgba(255, 200, 61, 0.2);
+  background: radial-gradient(circle at 50% 50%, rgba(56, 39, 108, 0.55) 0%, rgba(13, 11, 24, 0.88) 75%);
+  overflow: hidden;
+  cursor: pointer;
+  min-height: 210px;
+}
+
+#game-canvas { width: 100%; height: 100%; display: block; }
+
+.boss-warning {
+  position: absolute;
+  top: 10px;
+  left: 50%;
+  transform: translateX(-50%);
+  padding: 5px 14px;
+  border-radius: 99px;
+  background: rgba(215, 28, 62, 0.92);
+  border: 1px solid #ffd166;
+  color: #fff;
+  font-size: 11px;
+  font-weight: 900;
+  letter-spacing: 0.6px;
+  white-space: nowrap;
+  pointer-events: none;
+  box-shadow: 0 4px 16px rgba(255, 40, 80, 0.5);
+  animation: pulseGlow 0.5s infinite alternate;
+}
+.boss-warning.hidden { display: none; }
+
+.tap-hint {
+  position: absolute;
+  bottom: 12px;
+  left: 50%;
+  transform: translateX(-50%);
+  padding: 6px 14px;
+  border-radius: 99px;
+  background: rgba(13, 11, 24, 0.78);
+  border: 1px solid var(--border-gold);
+  color: var(--gold-bright);
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.6px;
+  pointer-events: none;
+  white-space: nowrap;
+  animation: floatHint 1.6s ease-in-out infinite;
+}
+.tap-hint.hidden { opacity: 0; transition: opacity 0.4s; }
+
+@keyframes floatHint {
+  0%, 100% { transform: translate(-50%, 0); }
+  50% { transform: translate(-50%, -5px); }
+}
+
+/* Rewarded Ad Boost Bar */
+.ad-boost-bar {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 8px;
+  flex-shrink: 0;
+}
+
+.ad-btn {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  padding: 8px 6px;
+  border-radius: var(--radius-md);
+  border: 1px solid rgba(255, 255, 255, 0.2);
+  color: #fff;
+  cursor: pointer;
+  transition: transform 0.12s, filter 0.15s;
+}
+.ad-btn:hover:not(:disabled) { transform: translateY(-2px); filter: brightness(1.12); }
+.ad-btn:active:not(:disabled) { transform: scale(0.96); }
+.ad-btn.pulse-urgent { animation: urgentPulse 0.9s infinite alternate; border-color: #fff; }
+@keyframes urgentPulse {
+  from { box-shadow: 0 0 6px rgba(255, 94, 58, 0.5); transform: scale(1); }
+  to { box-shadow: 0 0 22px rgba(255, 200, 61, 0.95); transform: scale(1.03); }
+}
+
+.ad-btn-gold { background: linear-gradient(135deg, #c98600 0%, #f5b301 100%); color: #1c1200; }
+.ad-btn-fire { background: linear-gradient(135deg, #b8292f 0%, #ff6b35 100%); }
+.ad-btn-gem  { background: linear-gradient(135deg, #5b2cc9 0%, #9d6cff 100%); }
+
+.ad-badge {
+  font-size: 9px;
+  font-weight: 900;
+  letter-spacing: 0.8px;
+  padding: 1px 6px;
+  border-radius: 99px;
+  background: rgba(0, 0, 0, 0.35);
+  color: #fff;
+}
+.ad-btn-title { font-size: 12px; font-weight: 900; }
+.ad-btn-sub { font-size: 10px; font-weight: 700; opacity: 0.92; }
+
+/* Right Shop Panel */
+.shop-panel {
+  flex: 0.98;
+  max-width: 470px;
+  min-width: 310px;
+  display: flex;
+  flex-direction: column;
+  background: var(--bg-panel);
+  border-left: 1px solid var(--border-subtle);
+  overflow: hidden;
+}
+
+.shop-tabs {
+  display: grid;
+  grid-template-columns: repeat(5, 1fr);
+  background: rgba(10, 8, 20, 0.75);
+  border-bottom: 1px solid var(--border-subtle);
+  flex-shrink: 0;
+}
+
+.tab-btn {
+  position: relative;
+  padding: 10px 2px;
+  border: none;
+  background: transparent;
+  color: var(--text-muted);
+  font-size: 11px;
+  font-weight: 800;
+  cursor: pointer;
+  border-bottom: 2px solid transparent;
+  transition: color 0.15s, background 0.15s;
+}
+.tab-btn:hover { color: var(--text-main); background: rgba(255, 255, 255, 0.03); }
+.tab-btn.active { color: var(--gold-bright); border-bottom-color: var(--gold); background: rgba(255, 200, 61, 0.08); }
+
+.notif-dot {
+  display: inline-block;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--emerald);
+  box-shadow: 0 0 6px var(--emerald);
+  margin-left: 2px;
+  vertical-align: middle;
+}
+
+.tab-content { display: none; flex-direction: column; flex: 1; min-height: 0; overflow: hidden; }
+.tab-content.active { display: flex; }
+
+.buy-mode-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 9px 12px;
+  border-bottom: 1px solid var(--border-subtle);
+  flex-shrink: 0;
+}
+
+.buy-mode-label, .panel-subhead {
+  font-size: 11px;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.7px;
+  color: var(--text-muted);
+}
+.panel-subhead { padding: 10px 12px 6px; flex-shrink: 0; }
+
+.buy-qty-group { display: flex; gap: 4px; }
+.qty-btn {
+  padding: 4px 9px;
+  border-radius: 6px;
+  border: 1px solid var(--border-subtle);
+  background: var(--bg-card);
+  color: var(--text-muted);
+  font-size: 11px;
+  font-weight: 800;
+  cursor: pointer;
+}
+.qty-btn.active { background: var(--gold); color: #1c1200; border-color: var(--gold); }
+
+.item-list {
+  flex: 1;
+  overflow-y: auto;
+  padding: 9px 11px;
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+}
+.item-list::-webkit-scrollbar, .skins-grid::-webkit-scrollbar { width: 6px; }
+.item-list::-webkit-scrollbar-thumb, .skins-grid::-webkit-scrollbar-thumb { background: rgba(255, 200, 61, 0.25); border-radius: 99px; }
+
+/* Shop Cards */
+.shop-card {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 9px 11px;
+  border-radius: var(--radius-md);
+  background: var(--bg-card);
+  border: 1px solid var(--border-subtle);
+  cursor: pointer;
+  transition: transform 0.1s, background 0.15s, border-color 0.15s;
+}
+.shop-card.affordable {
+  border-color: rgba(255, 200, 61, 0.45);
+  background: linear-gradient(90deg, rgba(31, 27, 56, 1) 0%, rgba(56, 44, 92, 0.95) 100%);
+}
+.shop-card.affordable:hover { transform: translateX(2px); border-color: var(--gold); background: var(--bg-card-hover); }
+.shop-card.affordable:active { transform: scale(0.98); }
+.shop-card.locked { opacity: 0.55; cursor: not-allowed; }
+.shop-card.purchased { opacity: 0.65; border-color: rgba(46, 229, 157, 0.35); cursor: default; }
+
+.card-icon {
+  width: 40px;
+  height: 40px;
+  border-radius: 10px;
+  background: rgba(13, 11, 24, 0.65);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 21px;
+  flex-shrink: 0;
+}
+.card-info { flex: 1; min-width: 0; }
+.card-title-row { display: flex; align-items: center; justify-content: space-between; gap: 6px; }
+.card-name { font-size: 13px; font-weight: 800; color: var(--text-main); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.card-owned { font-size: 11px; font-weight: 800; padding: 1px 6px; border-radius: 6px; background: rgba(255, 255, 255, 0.08); color: var(--gold-bright); }
+.card-desc { font-size: 11px; color: var(--text-muted); margin-top: 2px; }
+.card-price-col { text-align: right; flex-shrink: 0; }
+.card-price { font-size: 13px; font-weight: 900; color: var(--gold); font-variant-numeric: tabular-nums; }
+.shop-card.locked .card-price { color: #ff7c94; }
+.card-price-sub { font-size: 10px; color: var(--emerald); font-weight: 700; }
+
+/* Skins Gacha Tab */
+.skins-header-card {
+  margin: 10px 11px 4px;
+  padding: 11px 12px;
+  border-radius: var(--radius-md);
+  background: linear-gradient(135deg, rgba(91, 44, 201, 0.35), rgba(31, 27, 56, 0.95));
+  border: 1px solid rgba(157, 108, 255, 0.45);
+  flex-shrink: 0;
+}
+.skins-header-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.skins-title { font-size: 14px; font-weight: 900; color: #fff; }
+.skins-sub { font-size: 11px; color: var(--text-muted); margin-top: 2px; }
+.skins-tip { font-size: 10px; color: #d8c3ff; margin-top: 6px; font-weight: 700; }
+
+.crate-buy-btn {
+  padding: 8px 11px;
+  border-radius: 9px;
+  border: 1px solid var(--gold);
+  background: linear-gradient(135deg, #d99100, #ffc83d);
+  color: #1c1200;
+  font-size: 11px;
+  font-weight: 900;
+  cursor: pointer;
+  white-space: nowrap;
+}
+.crate-buy-btn:disabled { opacity: 0.45; cursor: not-allowed; }
+
+.skins-grid {
+  flex: 1;
+  overflow-y: auto;
+  padding: 8px 11px 12px;
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 8px;
+  align-content: start;
+}
+
+.skin-card {
+  padding: 10px;
+  border-radius: 11px;
+  background: var(--bg-card);
+  border: 1px solid var(--border-subtle);
+  text-align: center;
+  cursor: pointer;
+  transition: transform 0.12s, border-color 0.15s;
+}
+.skin-card.unlocked:hover { transform: translateY(-2px); }
+.skin-card.equipped { border: 2px solid var(--gold); box-shadow: 0 0 14px rgba(255, 200, 61, 0.3); }
+.skin-card.locked { opacity: 0.48; cursor: default; }
+.skin-emoji { font-size: 28px; margin-bottom: 4px; }
+.skin-name { font-size: 12px; font-weight: 800; color: var(--text-main); }
+.skin-bonus { font-size: 10px; font-weight: 800; color: var(--emerald); margin-top: 2px; }
+
+.rarity-tag {
+  display: inline-block;
+  font-size: 9px;
+  font-weight: 900;
+  padding: 2px 7px;
+  border-radius: 99px;
+  margin-bottom: 4px;
+  text-transform: uppercase;
+  letter-spacing: 0.6px;
+}
+.rarity-common    { background: rgba(160, 174, 192, 0.22); color: #cbd5e1; }
+.rarity-rare      { background: rgba(56, 189, 248, 0.22); color: #7dd3fc; }
+.rarity-epic      { background: rgba(168, 85, 247, 0.28); color: #d8b4fe; }
+.rarity-legendary { background: rgba(255, 200, 61, 0.28); color: #fde047; border: 1px solid #facc15; }
+
+/* Ascend Card */
+.ascend-card {
+  margin: 10px 11px 4px;
+  padding: 13px;
+  border-radius: var(--radius-md);
+  background: linear-gradient(145deg, rgba(84, 42, 168, 0.35), rgba(25, 20, 48, 0.95));
+  border: 1px solid rgba(157, 108, 255, 0.45);
+  text-align: center;
+  flex-shrink: 0;
+}
+.ascend-icon { font-size: 30px; margin-bottom: 4px; }
+.ascend-card h3 { font-size: 15px; color: #e4d1ff; margin-bottom: 4px; }
+.ascend-desc { font-size: 11px; color: var(--text-muted); line-height: 1.4; margin-bottom: 9px; }
+.ascend-stats-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 8px; }
+.ascend-stat { background: rgba(13, 11, 24, 0.6); padding: 7px; border-radius: 8px; display: flex; flex-direction: column; gap: 2px; }
+.ascend-stat span { font-size: 10px; color: var(--text-muted); text-transform: uppercase; }
+.ascend-stat strong { font-size: 17px; color: #fff; }
+.highlight-gold { color: var(--gold-bright) !important; }
+.ascend-req { font-size: 11px; color: var(--text-muted); margin-bottom: 9px; }
+
+.primary-action-btn {
+  width: 100%;
+  padding: 10px 14px;
+  border-radius: 10px;
+  border: none;
+  background: linear-gradient(135deg, #8a52ff, #c96cff);
+  color: #fff;
+  font-size: 13px;
+  font-weight: 900;
+  cursor: pointer;
+}
+.primary-action-btn:hover:not(:disabled) { filter: brightness(1.12); }
+.primary-action-btn:disabled { opacity: 0.45; cursor: not-allowed; }
+
+.secondary-btn {
+  width: 100%;
+  padding: 10px 14px;
+  border-radius: 10px;
+  border: 1px solid var(--border-subtle);
+  background: var(--bg-card);
+  color: var(--text-main);
+  font-size: 13px;
+  font-weight: 700;
+  cursor: pointer;
+}
+.danger-btn {
+  width: 100%;
+  padding: 9px 14px;
+  border-radius: 10px;
+  border: 1px solid rgba(255, 75, 110, 0.4);
+  background: rgba(255, 75, 110, 0.12);
+  color: #ff8aa0;
+  font-size: 12px;
+  font-weight: 800;
+  cursor: pointer;
+}
+
+/* Toasts */
+.toast-container {
+  position: fixed;
+  top: 64px;
+  left: 50%;
+  transform: translateX(-50%);
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  z-index: 100;
+  pointer-events: none;
+}
+.toast {
+  padding: 8px 16px;
+  border-radius: 99px;
+  background: rgba(20, 16, 38, 0.96);
+  border: 1px solid var(--gold);
+  color: var(--gold-bright);
+  font-size: 12px;
+  font-weight: 800;
+  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.5);
+  animation: toastIn 0.25s ease-out;
+}
+@keyframes toastIn { from { opacity: 0; transform: translateY(-10px) scale(0.95); } to { opacity: 1; transform: translateY(0) scale(1); } }
+@keyframes popIn { from { opacity: 0; transform: scale(0.85); } to { opacity: 1; transform: scale(1); } }
+
+/* Modals */
+.modal-overlay {
+  position: fixed;
+  inset: 0;
+  background: rgba(6, 4, 14, 0.82);
+  backdrop-filter: blur(4px);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  z-index: 200;
+  padding: 16px;
+}
+.modal-overlay.hidden { display: none; }
+
+.modal-card {
+  width: 100%;
+  max-width: 380px;
+  background: var(--bg-panel);
+  border: 1px solid var(--border-gold);
+  border-radius: 16px;
+  padding: 22px;
+  text-align: center;
+  box-shadow: 0 20px 50px rgba(0, 0, 0, 0.65);
+  animation: popIn 0.22s ease-out;
+}
+.modal-emoji { font-size: 42px; margin-bottom: 6px; }
+.modal-card h2 { font-size: 20px; color: var(--gold-bright); margin-bottom: 6px; }
+.modal-card p { font-size: 13px; color: var(--text-muted); margin-bottom: 14px; }
+
+.crate-big-icon {
+  font-size: 64px;
+  margin: 10px 0;
+  filter: drop-shadow(0 0 18px rgba(255, 200, 61, 0.7));
+}
+.crate-bonus-gold {
+  margin-bottom: 12px;
+  padding: 8px;
+  border-radius: 10px;
+  background: rgba(255, 200, 61, 0.14);
+  border: 1px solid var(--border-gold);
+  color: var(--gold-bright);
+  font-weight: 900;
+  font-size: 15px;
+}
+.crate-bonus-gold.hidden { display: none; }
+
+.offline-reward-box {
+  background: rgba(255, 200, 61, 0.12);
+  border: 1px solid var(--border-gold);
+  border-radius: 12px;
+  padding: 12px;
+  margin-bottom: 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.offline-label { font-size: 11px; color: var(--text-muted); text-transform: uppercase; }
+#offline-gold-amount { font-size: 26px; color: var(--gold-bright); }
+
+.modal-actions { display: flex; flex-direction: column; gap: 8px; }
+.modal-actions-col { display: flex; flex-direction: column; gap: 8px; margin-top: 14px; }
+.modal-btn { flex-direction: row; gap: 8px; padding: 11px 14px; font-size: 14px; font-weight: 800; }
+
+.stats-summary {
+  text-align: left;
+  background: rgba(13, 11, 24, 0.6);
+  border-radius: 10px;
+  padding: 12px;
+  font-size: 13px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.stats-row { display: flex; justify-content: space-between; }
+.stats-row span { color: var(--text-muted); }
+.stats-row strong { color: var(--text-main); }
+
+.ad-sim-tag {
+  display: inline-block;
+  font-size: 10px;
+  font-weight: 900;
+  padding: 3px 10px;
+  border-radius: 99px;
+  background: var(--gold);
+  color: #1c1200;
+  margin-bottom: 10px;
+}
+.ad-sim-timer { font-size: 44px; font-weight: 900; color: var(--gold-bright); margin-top: 8px; }
+
+@media (max-width: 820px) {
+  .top-bar { padding: 7px 10px; gap: 6px; }
+  .brand-text h1 { font-size: 13px; }
+  .tier-badge { display: none; }
+  .stat-pill { min-width: 74px; padding: 3px 7px; }
+  .pill-value { font-size: 14px; }
+  .game-layout { flex-direction: column; }
+  .arena-panel { flex: 1; padding: 7px 9px; gap: 6px; }
+  .shop-panel { flex: 1.05; max-width: none; min-width: 0; border-left: none; border-top: 1px solid var(--border-subtle); }
+  .ad-btn { padding: 6px 4px; }
+  .ad-btn-title { font-size: 11px; }
+  .tab-btn { font-size: 10px; }
+}
+
+</style>
+</head>
+<body>
+  <div id="app">
+    <!-- Top Header HUD -->
+    <header class="top-bar">
+      <div class="brand-area">
+        <span class="brand-icon">🐉</span>
+        <div class="brand-text">
+          <h1>DRAGON HOARD</h1>
+          <span id="tier-badge" class="tier-badge">Stage 1 · Wooden Chest</span>
+        </div>
+      </div>
+
+      <div class="stats-pill-group">
+        <div class="stat-pill gold-pill">
+          <span class="pill-label">GOLD</span>
+          <span id="gold-display" class="pill-value">0</span>
+        </div>
+        <div class="stat-pill gps-pill">
+          <span class="pill-label">DPS / GPS</span>
+          <span id="gps-display" class="pill-value">0/s</span>
+        </div>
+        <div class="stat-pill scales-pill" id="scales-pill" style="display:none;">
+          <span class="pill-label">SCALES</span>
+          <span id="scales-display" class="pill-value">0</span>
+        </div>
+      </div>
+
+      <div class="controls-area">
+        <button id="btn-mute" class="icon-btn" title="Toggle Sound" aria-label="Toggle Sound">🔊</button>
+        <button id="btn-save" class="icon-btn" title="Save Game" aria-label="Save Game">💾</button>
+        <button id="btn-settings" class="icon-btn" title="Settings & Stats" aria-label="Settings">⚙️</button>
+      </div>
+    </header>
+
+    <!-- Main Split Layout -->
+    <main class="game-layout">
+      <!-- Left / Center Interactive Clicker Arena -->
+      <section class="arena-panel">
+        <!-- Fever Bar & Active Boosts -->
+        <div class="arena-top-hud">
+          <div class="fever-container">
+            <div class="fever-header">
+              <span id="fever-label">🔥 DRAGON FEVER</span>
+              <span id="fever-status">0%</span>
+            </div>
+            <div class="fever-bar-bg">
+              <div id="fever-bar-fill" class="fever-bar-fill"></div>
+            </div>
+          </div>
+          <div id="active-boosts" class="active-boosts"></div>
+        </div>
+
+        <!-- Stage HP & Boss Rush Bar -->
+        <div class="stage-hp-wrap" id="stage-hp-wrap">
+          <div class="stage-hp-header">
+            <span id="stage-name-label" class="stage-name">Stage 1 · Wooden Chest</span>
+            <span id="boss-timer-badge" class="boss-timer-badge hidden">⏱️ 30.0s</span>
+            <span id="stage-hp-text" class="stage-hp-text">50 / 50 HP</span>
+          </div>
+          <div class="hp-bar-bg">
+            <div id="hp-bar-fill" class="hp-bar-fill"></div>
+          </div>
+        </div>
+
+        <!-- High-DPI Canvas Stage -->
+        <div class="canvas-stage" id="canvas-stage">
+          <canvas id="game-canvas"></canvas>
+          <div id="boss-warning" class="boss-warning hidden">⚠️ DRAGON BOSS! DEFEAT IN 30s FOR MYSTERY CRATE!</div>
+          <div id="tap-hint" class="tap-hint">CLICK, TAP, OR HOLD SPACE TO SHATTER THE VAULT!</div>
+        </div>
+
+        <!-- Rewarded Ad Boost Bar (CrazyGames High-Conversion Hooks) -->
+        <div class="ad-boost-bar">
+          <button id="ad-btn-2x" class="ad-btn ad-btn-gold">
+            <span class="ad-badge">▶ AD</span>
+            <span class="ad-btn-title">2x Gold &amp; DPS</span>
+            <span class="ad-btn-sub" id="ad-sub-2x">3 min boost</span>
+          </button>
+          <button id="ad-btn-fever" class="ad-btn ad-btn-fire">
+            <span class="ad-badge">▶ AD</span>
+            <span class="ad-btn-title">4x Boss Fever</span>
+            <span class="ad-btn-sub" id="ad-sub-fever">Instant 15s</span>
+          </button>
+          <button id="ad-btn-crate" class="ad-btn ad-btn-gem">
+            <span class="ad-badge">▶ AD</span>
+            <span class="ad-btn-title">Mystery Crate</span>
+            <span class="ad-btn-sub" id="ad-sub-crate">Skin + Gold!</span>
+          </button>
+        </div>
+      </section>
+
+      <!-- Right Side Shop & Progression Panel -->
+      <aside class="shop-panel">
+        <nav class="shop-tabs">
+          <button class="tab-btn active" data-tab="minions">⚔️ Swarm</button>
+          <button class="tab-btn" data-tab="upgrades">⚡ Power <span id="upgrade-dot" class="notif-dot" style="display:none;"></span></button>
+          <button class="tab-btn" data-tab="skins">🎁 Skins <span id="skins-dot" class="notif-dot" style="display:none;"></span></button>
+          <button class="tab-btn" data-tab="ascend">👑 Ascend <span id="ascend-dot" class="notif-dot" style="display:none;"></span></button>
+          <button class="tab-btn" data-tab="achievements">🏆 Goals</button>
+        </nav>
+
+        <!-- Tab 1: Minion Swarm -->
+        <div id="tab-minions" class="tab-content active">
+          <div class="buy-mode-bar">
+            <span class="buy-mode-label">Recruit Attackers</span>
+            <div class="buy-qty-group">
+              <button class="qty-btn active" data-qty="1">x1</button>
+              <button class="qty-btn" data-qty="10">x10</button>
+              <button class="qty-btn" data-qty="max">MAX</button>
+            </div>
+          </div>
+          <div id="minions-list" class="item-list"></div>
+        </div>
+
+        <!-- Tab 2: Upgrades -->
+        <div id="tab-upgrades" class="tab-content">
+          <div class="panel-subhead">Click &amp; Swarm Multipliers</div>
+          <div id="upgrades-list" class="item-list"></div>
+        </div>
+
+        <!-- Tab 3: Collectible Skins / Loot Collection -->
+        <div id="tab-skins" class="tab-content">
+          <div class="skins-header-card">
+            <div class="skins-header-row">
+              <div>
+                <div class="skins-title">Vault Skins &amp; Hats</div>
+                <div class="skins-sub">Unlocked: <strong id="skins-count">1/12</strong> · Total Bonus: <strong id="skins-bonus" class="highlight-gold">+0%</strong></div>
+              </div>
+              <button id="btn-buy-crate" class="crate-buy-btn">🎁 Unbox (<span id="crate-cost-text">2.5K</span>)</button>
+            </div>
+            <div class="skins-tip">Defeat every 5th Stage Boss for a FREE Mystery Crate!</div>
+          </div>
+          <div id="skins-grid" class="skins-grid"></div>
+        </div>
+
+        <!-- Tab 4: Ascend (Prestige) -->
+        <div id="tab-ascend" class="tab-content">
+          <div class="ascend-card">
+            <div class="ascend-icon">👑</div>
+            <h3>Dragon Ascension</h3>
+            <p class="ascend-desc">
+              Reset Stages &amp; Swarm to forge permanent <strong>Dragon Scales</strong>.
+              Each Scale grants <strong>+20% Global Gold &amp; DPS</strong> forever! (Skins stay unlocked!)
+            </p>
+            <div class="ascend-stats-grid">
+              <div class="ascend-stat">
+                <span>Current Scales</span>
+                <strong id="ascend-current-scales">0</strong>
+              </div>
+              <div class="ascend-stat">
+                <span>Claimable Now</span>
+                <strong id="ascend-pending-scales" class="highlight-gold">+0</strong>
+              </div>
+            </div>
+            <div id="ascend-next-req" class="ascend-req">Reach 100K Run Gold to earn your first Scale</div>
+            <button id="btn-ascend" class="primary-action-btn" disabled>Ascend Now</button>
+          </div>
+
+          <div class="panel-subhead">Ascension Relics (Permanent)</div>
+          <div id="relics-list" class="item-list"></div>
+        </div>
+
+        <!-- Tab 5: Achievements -->
+        <div id="tab-achievements" class="tab-content">
+          <div class="panel-subhead">
+            Achievements (<span id="ach-count">0/16</span> · +5% Gold &amp; DPS each)
+          </div>
+          <div id="achievements-list" class="item-list"></div>
+        </div>
+      </aside>
+    </main>
+  </div>
+
+  <!-- Toast Notification Container -->
+  <div id="toast-container" class="toast-container"></div>
+
+  <!-- Mystery Crate Unboxing Modal -->
+  <div id="modal-crate" class="modal-overlay hidden">
+    <div class="modal-card crate-modal-card">
+      <div id="crate-rarity-tag" class="rarity-tag rarity-epic">EPIC UNLOCK!</div>
+      <div id="crate-reward-icon" class="crate-big-icon">🕶️</div>
+      <h2 id="crate-reward-name">Cool Shades Vault</h2>
+      <p id="crate-reward-desc">Permanent +25% Global Gold &amp; DPS!</p>
+      <div id="crate-bonus-gold" class="crate-bonus-gold hidden">+1,500 Bonus Gold!</div>
+      <div class="modal-actions">
+        <button id="btn-crate-equip" class="primary-action-btn">Equip &amp; Continue!</button>
+        <button id="btn-crate-close" class="secondary-btn">Keep Current Skin</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Offline Earnings Modal -->
+  <div id="modal-offline" class="modal-overlay hidden">
+    <div class="modal-card">
+      <div class="modal-emoji">💰</div>
+      <h2>Welcome Back!</h2>
+      <p id="offline-time-text">Your swarm raided vaults while you were away.</p>
+      <div class="offline-reward-box">
+        <span class="offline-label">Offline Earnings</span>
+        <strong id="offline-gold-amount">+0</strong>
+      </div>
+      <div class="modal-actions">
+        <button id="btn-offline-2x" class="ad-btn ad-btn-gold modal-btn">
+          <span class="ad-badge">▶ AD</span> Claim 2x Gold!
+        </button>
+        <button id="btn-offline-claim" class="secondary-btn modal-btn">Claim Normal</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Settings & Stats Modal -->
+  <div id="modal-settings" class="modal-overlay hidden">
+    <div class="modal-card">
+      <h2>Vault Statistics &amp; Settings</h2>
+      <div class="stats-summary" id="stats-summary"></div>
+      <div class="modal-actions-col">
+        <button id="btn-close-settings" class="primary-action-btn">Resume Game</button>
+        <button id="btn-hard-reset" class="danger-btn">Hard Reset Save</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Local Ad Preview Modal -->
+  <div id="modal-ad-sim" class="modal-overlay hidden">
+    <div class="modal-card ad-sim-card">
+      <div class="ad-sim-tag">CRAZYGAMES REWARDED AD PREVIEW</div>
+      <h3>Sponsor Video Playing...</h3>
+      <p>On CrazyGames Full Launch, a real rewarded video ad plays here and generates ad revenue.</p>
+      <div class="ad-sim-timer" id="ad-sim-timer">2</div>
+    </div>
+  </div>
+
+  <!-- Modular Game Scripts -->
+<script>
+// --- sdk.js ---
+/**
+ * CrazyGames HTML5 SDK v3 Wrapper (v2.0 - Full Audio Mute Settings Compliance)
+ */
+(function () {
+  const SAVE_KEY = 'dragon_hoard_clicker_v2';
+
+  const SDKWrapper = {
+    isCrazyGames: false,
+    initialized: false,
+    isAdPlaying: false,
+
+    async init() {
+      try {
+        if (window.CrazyGames && window.CrazyGames.SDK) {
+          await window.CrazyGames.SDK.init();
+          const env = window.CrazyGames.SDK.environment;
+          this.isCrazyGames = (env === 'crazygames');
+          this.initialized = true;
+
+          // Sync CrazyGames platform muteAudio setting
+          if (window.CrazyGames.SDK.game?.settings?.muteAudio && window.AudioFX) {
+            window.AudioFX.setPlatformMute(true);
+          }
+          if (window.CrazyGames.SDK.game?.addSettingsChangeListener) {
+            window.CrazyGames.SDK.game.addSettingsChangeListener((newSettings) => {
+              if (window.AudioFX && typeof newSettings.muteAudio === 'boolean') {
+                window.AudioFX.setPlatformMute(newSettings.muteAudio);
+              }
+            });
+          }
+        }
+      } catch (err) {
+        this.isCrazyGames = false;
+      }
+      this.gameplayStart();
+    },
+
+    gameplayStart() {
+      if (!this.initialized) return;
+      try { window.CrazyGames.SDK.game.gameplayStart(); } catch (_) {}
+    },
+
+    gameplayStop() {
+      if (!this.initialized) return;
+      try { window.CrazyGames.SDK.game.gameplayStop(); } catch (_) {}
+    },
+
+    happytime() {
+      if (!this.initialized) return;
+      try { window.CrazyGames.SDK.game.happytime(); } catch (_) {}
+    },
+
+    requestRewardedAd(onReward, onCancel) {
+      if (this.isAdPlaying) return;
+      this.isAdPlaying = true;
+      this.gameplayStop();
+
+      const prevMuted = window.AudioFX ? window.AudioFX.muted : false;
+      if (window.AudioFX) window.AudioFX.setTempMute(true);
+
+      const finish = (granted) => {
+        this.isAdPlaying = false;
+        if (window.AudioFX) window.AudioFX.setTempMute(false, prevMuted);
+        if (granted && typeof onReward === 'function') onReward();
+        else if (!granted && typeof onCancel === 'function') onCancel();
+        this.gameplayStart();
+      };
+
+      if (this.isCrazyGames && window.CrazyGames && window.CrazyGames.SDK) {
+        try {
+          window.CrazyGames.SDK.ad.requestAd('rewarded', {
+            adStarted: () => { if (window.AudioFX) window.AudioFX.setTempMute(true); },
+            adFinished: () => finish(true),
+            adError: () => finish(false)
+          });
+          return;
+        } catch (_) {
+          finish(false);
+          return;
+        }
+      }
+
+      // Local / itch.io simulated preview
+      const modal = document.getElementById('modal-ad-sim');
+      const timerEl = document.getElementById('ad-sim-timer');
+      if (modal && timerEl) {
+        modal.classList.remove('hidden');
+        let left = 2;
+        timerEl.textContent = left;
+        const iv = setInterval(() => {
+          left -= 1;
+          if (left <= 0) {
+            clearInterval(iv);
+            modal.classList.add('hidden');
+            finish(true);
+          } else {
+            timerEl.textContent = left;
+          }
+        }, 1000);
+      } else {
+        setTimeout(() => finish(true), 1200);
+      }
+    },
+
+    saveData(obj) {
+      const str = JSON.stringify(obj);
+      try { localStorage.setItem(SAVE_KEY, str); } catch (_) {}
+      if (this.initialized && window.CrazyGames?.SDK?.data) {
+        try { window.CrazyGames.SDK.data.setItem(SAVE_KEY, str); } catch (_) {}
+      }
+    },
+
+    loadData() {
+      let raw = null;
+      if (this.initialized && window.CrazyGames?.SDK?.data) {
+        try { raw = window.CrazyGames.SDK.data.getItem(SAVE_KEY); } catch (_) {}
+      }
+      if (!raw) {
+        try { raw = localStorage.getItem(SAVE_KEY) || localStorage.getItem('dragon_hoard_clicker_v1'); } catch (_) {}
+      }
+      if (!raw) return null;
+      try { return JSON.parse(raw); } catch (_) { return null; }
+    },
+
+    clearData() {
+      try {
+        localStorage.removeItem(SAVE_KEY);
+        localStorage.removeItem('dragon_hoard_clicker_v1');
+      } catch (_) {}
+      if (this.initialized && window.CrazyGames?.SDK?.data) {
+        try { window.CrazyGames.SDK.data.removeItem(SAVE_KEY); } catch (_) {}
+      }
+    }
+  };
+
+  window.GameSDK = SDKWrapper;
+})();
+
+// --- audio.js ---
+/**
+ * Procedural Web Audio API Sound Engine (v2.0 - Boss, Shatter, Unboxing & Platform Mute)
+ */
+(function () {
+  const AudioFX = {
+    ctx: null,
+    muted: false,
+    tempMuted: false,
+    platformMuted: false,
+
+    ensureContext() {
+      if (this.muted || this.tempMuted || this.platformMuted) return null;
+      if (!this.ctx) {
+        const AudioCtx = window.AudioContext || window.webkitAudioContext;
+        if (!AudioCtx) return null;
+        this.ctx = new AudioCtx();
+      }
+      if (this.ctx.state === 'suspended') {
+        this.ctx.resume().catch(() => {});
+      }
+      return this.ctx;
+    },
+
+    toggleMute() {
+      this.muted = !this.muted;
+      return this.muted;
+    },
+
+    setPlatformMute(val) {
+      this.platformMuted = !!val;
+    },
+
+    setTempMute(temp, restoreVal) {
+      this.tempMuted = temp;
+      if (!temp && typeof restoreVal === 'boolean') {
+        this.muted = restoreVal;
+      }
+    },
+
+    playTone(freq, endFreq, duration, type = 'triangle', volume = 0.14, delay = 0) {
+      const ctx = this.ensureContext();
+      if (!ctx) return;
+      const now = ctx.currentTime + delay;
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.type = type;
+      osc.frequency.setValueAtTime(freq, now);
+      if (endFreq !== freq) {
+        osc.frequency.exponentialRampToValueAtTime(Math.max(20, endFreq), now + duration);
+      }
+      gain.gain.setValueAtTime(0.0001, now);
+      gain.gain.linearRampToValueAtTime(volume, now + 0.01);
+      gain.gain.exponentialRampToValueAtTime(0.0001, now + duration);
+      osc.connect(gain);
+      gain.connect(ctx.destination);
+      osc.start(now);
+      osc.stop(now + duration + 0.02);
+    },
+
+    click(feverRatio = 0) {
+      const base = 500 + feverRatio * 260 + (Math.random() * 50 - 25);
+      this.playTone(base, base * 1.35, 0.07, 'triangle', 0.12);
+      this.playTone(base * 2, base * 2.2, 0.04, 'sine', 0.05);
+    },
+
+    crit() {
+      this.playTone(660, 1320, 0.13, 'triangle', 0.16);
+      this.playTone(990, 1760, 0.16, 'sine', 0.11, 0.03);
+      this.playTone(150, 75, 0.11, 'sawtooth', 0.09);
+    },
+
+    shatter() {
+      this.playTone(220, 60, 0.22, 'sawtooth', 0.16);
+      this.playTone(587, 880, 0.14, 'triangle', 0.14, 0.04);
+      this.playTone(880, 1318, 0.18, 'sine', 0.14, 0.1);
+    },
+
+    bossWarning() {
+      this.playTone(190, 140, 0.22, 'sawtooth', 0.15, 0);
+      this.playTone(190, 140, 0.26, 'sawtooth', 0.15, 0.25);
+    },
+
+    unbox() {
+      [440, 554, 659, 880, 1108, 1318].forEach((n, i) => {
+        this.playTone(n, n * 1.03, 0.2, 'triangle', 0.14, i * 0.065);
+      });
+    },
+
+    buy() {
+      this.playTone(440, 587, 0.08, 'triangle', 0.13);
+      this.playTone(587, 880, 0.12, 'sine', 0.12, 0.05);
+    },
+
+    fever() {
+      [440, 554, 659, 880, 1108].forEach((n, i) => {
+        this.playTone(n, n * 1.05, 0.17, 'sawtooth', 0.09, i * 0.05);
+      });
+    },
+
+    evolve() {
+      [523, 659, 784, 1046, 1318].forEach((n, i) => {
+        this.playTone(n, n, 0.22, 'triangle', 0.15, i * 0.075);
+      });
+    },
+
+    wyvern() {
+      this.playTone(880, 1760, 0.2, 'sine', 0.16);
+      this.playTone(1174, 2093, 0.25, 'triangle', 0.14, 0.06);
+    },
+
+    achievement() {
+      this.playTone(587, 587, 0.13, 'sine', 0.12, 0);
+      this.playTone(880, 880, 0.2, 'sine', 0.14, 0.09);
+    }
+  };
+
+  window.AudioFX = AudioFX;
+})();
+
+// --- data.js ---
+/**
+ * Dragon Hoard Clicker v2.0 - Boss Rush, Swarm & 12 Collectible Skins Data
+ */
+window.GameData = {
+  evolutions: [
+    { id: 0, name: 'Wooden Chest',      color: '#c98a3b', glow: '#ffc83d' },
+    { id: 1, name: 'Iron Vault',        color: '#8f9bb3', glow: '#66d9ff' },
+    { id: 2, name: 'Goblin Safe',       color: '#46c97b', glow: '#2ee59d' },
+    { id: 3, name: 'Cursed Mimic',      color: '#a348ff', glow: '#d48cff' },
+    { id: 4, name: 'Crystal Hoard',     color: '#34d8ff', glow: '#8cf0ff' },
+    { id: 5, name: 'Ruby Dragon Egg',   color: '#ff425b', glow: '#ff8a65' },
+    { id: 6, name: 'Ancient Gold Wyrm', color: '#ffb700', glow: '#fff08a' },
+    { id: 7, name: 'Cosmic Sovereign',  color: '#c850ff', glow: '#ffd700' }
+  ],
+
+  bossNames: [
+    'Ironclaw Mimic',
+    'Obsidian Golem',
+    'Emerald Wyvern',
+    'Crimson Drake',
+    'Gilded Leviathan',
+    'Astral Emperor'
+  ],
+
+  minions: [
+    { id: 'kobold',    name: 'Kobold Picker',  icon: '🦎', projColor: '#ffd166', baseCost: 15,        baseGps: 2,       desc: 'Throws pebbles & grabs gold.' },
+    { id: 'goblin',    name: 'Goblin Archer',  icon: '🏹', projColor: '#2ee59d', baseCost: 120,       baseGps: 12,      desc: 'Fires rapid gold-tipped arrows.' },
+    { id: 'dwarf',     name: 'Dwarf Striker',  icon: '🔨', projColor: '#ff9f1c', baseCost: 1100,      baseGps: 65,      desc: 'Hurls molten forge hammers.' },
+    { id: 'alchemist', name: 'Arcane Mage',    icon: '🧙', projColor: '#a855f7', baseCost: 12000,     baseGps: 340,     desc: 'Casts transmutation bolts.' },
+    { id: 'guild',     name: 'Shadow Blade',   icon: '🗡️', projColor: '#38bdf8', baseCost: 130000,    baseGps: 1900,    desc: 'Slices vaults at lightning speed.' },
+    { id: 'wyvern',    name: 'Baby Dragon',    icon: '🐲', projColor: '#ff5e3a', baseCost: 1500000,   baseGps: 11000,   desc: 'Breathes golden dragonfire.' },
+    { id: 'lich',      name: 'Lich Lord',      icon: '💀', projColor: '#e879f9', baseCost: 18000000,  baseGps: 62000,   desc: 'Drains ancient royal treasuries.' },
+    { id: 'astral',    name: 'Star Titan',     icon: '🌌', projColor: '#fde047', baseCost: 220000000, baseGps: 380000,  desc: 'Drops golden meteors from orbit.' }
+  ],
+
+  upgrades: [
+    { id: 'click_1',   name: 'Reinforced Gauntlet', icon: '🥊', cost: 45,       type: 'clickMult', value: 2,    desc: '2x Click Power & Damage.' },
+    { id: 'kobold_1',  name: 'Shiny Pickaxes',      icon: '✨', cost: 180,      type: 'minionMult', target: 'kobold', value: 2, desc: 'Kobold Pickers 2x DPS/GPS.' },
+    { id: 'crit_1',    name: 'Lucky Strike',        icon: '🎯', cost: 550,      type: 'critChance', value: 0.1, desc: '+10% Critical Hit chance (4x).' },
+    { id: 'click_2',   name: 'Gilded Hammer',       icon: '⚒️', cost: 1400,     type: 'clickMult', value: 2.5,  desc: '2.5x Click Power & Damage.' },
+    { id: 'goblin_1',  name: 'Triple Quivers',      icon: '🏹', cost: 2400,     type: 'minionMult', target: 'goblin', value: 2, desc: 'Goblin Archers 2x DPS/GPS.' },
+    { id: 'gps_click', name: 'Swarm Synergy I',     icon: '🔗', cost: 5500,     type: 'clickFromGps', value: 0.03, desc: 'Clicks gain +3% of total DPS.' },
+    { id: 'dwarf_1',   name: 'Molten Anvils',       icon: '🔥', cost: 14000,    type: 'minionMult', target: 'dwarf', value: 2.5, desc: 'Dwarf Strikers 2.5x DPS/GPS.' },
+    { id: 'crit_2',    name: 'Dragon Fang Crits',   icon: '💥', cost: 32000,    type: 'critMult', value: 3,     desc: 'Critical Hits deal +3x extra.' },
+    { id: 'click_3',   name: 'Midas Gauntlet',      icon: '✋', cost: 85000,    type: 'clickMult', value: 3,    desc: '3x Click Power & Damage.' },
+    { id: 'alch_1',    name: 'Philosopher Orb',     icon: '💎', cost: 175000,   type: 'minionMult', target: 'alchemist', value: 2.5, desc: 'Arcane Mages 2.5x DPS/GPS.' },
+    { id: 'gps_click2',name: 'Swarm Synergy II',    icon: '⚡', cost: 480000,   type: 'clickFromGps', value: 0.05, desc: 'Clicks gain another +5% of DPS.' },
+    { id: 'global_1',  name: 'Royal Tax Decree',    icon: '📜', cost: 1800000,  type: 'globalMult', value: 1.5, desc: '+50% ALL Gold & DPS.' },
+    { id: 'wyvern_1',  name: 'Golden Wings',        icon: '🪽', cost: 14000000, type: 'minionMult', target: 'wyvern', value: 3, desc: 'Baby Dragons 3x DPS/GPS.' },
+    { id: 'global_2',  name: 'Sovereign Crown',     icon: '👑', cost: 75000000, type: 'globalMult', value: 2,   desc: '2x ALL Gold & DPS.' }
+  ],
+
+  skins: [
+    { id: 'classic',   name: 'Classic Hoard',    icon: '🪙', hat: '',   rarity: 'common',    bonus: 0,    weight: 0,  aura: '#ffc83d' },
+    { id: 'shades',    name: 'Cool Shades',      icon: '🕶️', hat: '🕶️', rarity: 'common',    bonus: 0.10, weight: 28, aura: '#38bdf8' },
+    { id: 'tophat',    name: 'Tycoon Top Hat',   icon: '🎩', hat: '🎩', rarity: 'common',    bonus: 0.10, weight: 28, aura: '#e2e8f0' },
+    { id: 'pirate',    name: 'Pirate Captain',   icon: '🏴‍☠️', hat: '🏴‍☠️', rarity: 'common',    bonus: 0.12, weight: 24, aura: '#f97316' },
+    { id: 'wizard',    name: 'Archmage Hat',     icon: '🧙', hat: '✨', rarity: 'rare',      bonus: 0.20, weight: 16, aura: '#a855f7' },
+    { id: 'viking',    name: 'Dragon Helm',      icon: '⚔️', hat: '⚔️', rarity: 'rare',      bonus: 0.20, weight: 16, aura: '#ef4444' },
+    { id: 'emerald',   name: 'Emerald Aura',     icon: '💚', hat: '💎', rarity: 'rare',      bonus: 0.22, weight: 14, aura: '#2ee59d' },
+    { id: 'cyber',     name: 'Cyber Neon',       icon: '🤖', hat: '⚡', rarity: 'epic',      bonus: 0.35, weight: 9,  aura: '#00f5d4' },
+    { id: 'inferno',   name: 'Inferno Flame',    icon: '🔥', hat: '🔥', rarity: 'epic',      bonus: 0.35, weight: 9,  aura: '#ff4d00' },
+    { id: 'halo',      name: 'Celestial Halo',   icon: '😇', hat: '😇', rarity: 'epic',      bonus: 0.40, weight: 7,  aura: '#fef08a' },
+    { id: 'king',      name: 'Emperor Crown',    icon: '👑', hat: '👑', rarity: 'legendary', bonus: 0.65, weight: 4,  aura: '#ffd700' },
+    { id: 'cosmic',    name: 'Cosmic Galaxy',    icon: '🌌', hat: '🌠', rarity: 'legendary', bonus: 0.85, weight: 3,  aura: '#c084fc' }
+  ],
+
+  relics: [
+    { id: 'relic_start', name: 'Starter Hoard',   icon: '🎒', cost: 1,  desc: 'Start every Ascension with 2,500 Gold.', effect: 'startGold' },
+    { id: 'relic_click', name: 'Dragon Claws',    icon: '🔥', cost: 3,  desc: 'Permanent 3x Click Power & Damage.', effect: 'click3x' },
+    { id: 'relic_fever', name: 'Eternal Embers',  icon: '☄️', cost: 5,  desc: 'Dragon Fever lasts 2x longer & charges faster.', effect: 'feverBoost' },
+    { id: 'relic_greed', name: 'Ancient Greed',   icon: '💎', cost: 10, desc: 'Permanent 2.5x ALL Gold & DPS.', effect: 'global25x' }
+  ],
+
+  achievements: [
+    { id: 'a_click1',   name: 'First Spark',       icon: '👆', desc: 'Tap the vault 10 times.',        check: (s) => s.totalClicks >= 10 },
+    { id: 'a_click100', name: 'Furious Tapper',    icon: '⚡', desc: 'Tap the vault 100 times.',       check: (s) => s.totalClicks >= 100 },
+    { id: 'a_click1k',  name: 'Dragon Fingers',    icon: '🔥', desc: 'Tap the vault 1,000 times.',     check: (s) => s.totalClicks >= 1000 },
+    { id: 'a_stage5',   name: 'Boss Slayer I',     icon: '💀', desc: 'Defeat your first Dragon Boss.', check: (s) => s.bossesDefeated >= 1 },
+    { id: 'a_stage15',  name: 'Boss Slayer II',    icon: '🐉', desc: 'Defeat 3 Dragon Bosses.',        check: (s) => s.bossesDefeated >= 3 },
+    { id: 'a_stage30',  name: 'Dragon Conqueror',  icon: '👑', desc: 'Reach Stage 25.',                check: (s) => s.stage >= 25 },
+    { id: 'a_skin3',    name: 'Fashion Hoarder',   icon: '🕶️', desc: 'Unlock 3 Vault Skins.',          check: (s) => Object.keys(s.unlockedSkins).length >= 3 },
+    { id: 'a_skin8',    name: 'Skin Collector',    icon: '🎁', desc: 'Unlock 8 Vault Skins.',          check: (s) => Object.keys(s.unlockedSkins).length >= 8 },
+    { id: 'a_gold1k',   name: 'Pocket Change',     icon: '🪙', desc: 'Earn 1,000 total gold.',         check: (s) => s.lifetimeGold >= 1000 },
+    { id: 'a_gold100k', name: 'Dungeon Baron',     icon: '💰', desc: 'Earn 100K total gold.',          check: (s) => s.lifetimeGold >= 100000 },
+    { id: 'a_gold10m',  name: 'Gold Tycoon',       icon: '🏦', desc: 'Earn 10M total gold.',           check: (s) => s.lifetimeGold >= 10000000 },
+    { id: 'a_minion10', name: 'Small Swarm',       icon: '⚔️', desc: 'Recruit 10 total attackers.',    check: (s) => s.totalMinions() >= 10 },
+    { id: 'a_minion50', name: 'Vault Army',        icon: '🛡️', desc: 'Recruit 50 total attackers.',    check: (s) => s.totalMinions() >= 50 },
+    { id: 'a_fever1',   name: 'Feeling the Heat',  icon: '🌋', desc: 'Trigger Dragon Fever once.',     check: (s) => s.feversTriggered >= 1 },
+    { id: 'a_wyvern1',  name: 'Sky Hunter',        icon: '🌠', desc: 'Catch a Golden Wyvern.',         check: (s) => s.wyvernsCaught >= 1 },
+    { id: 'a_ascend1',  name: 'Reborn in Gold',    icon: '✨', desc: 'Ascend for the first time.',     check: (s) => s.ascensions >= 1 }
+  ]
+};
+
+// --- renderer.js ---
+/**
+ * Dragon Hoard Clicker v2.0 - High-DPI Canvas 2D Renderer
+ * Features:
+ * - 8 Visual Vault Tiers + Boss Mode Horns/Aura
+ * - Equipped Skin Aura + Hat/Accessory Rendering
+ * - Animated Minion Swarm Attackers shooting glowing projectiles at the vault
+ * - Spring squash-and-stretch, shockwaves, coin bursts, Golden Wyvern, floating numbers
+ */
+(function () {
+  class HoardRenderer {
+    constructor(canvas, stageEl) {
+      this.canvas = canvas;
+      this.stageEl = stageEl;
+      this.ctx = canvas.getContext('2d');
+      this.width = 400;
+      this.height = 400;
+      this.dpr = Math.min(window.devicePixelRatio || 1, 2);
+
+      this.scale = 1;
+      this.scaleVel = 0;
+      this.shake = 0;
+      this.rayAngle = 0;
+      this.time = 0;
+      this.hitFlash = 0;
+
+      this.particles = [];
+      this.projectiles = [];
+      this.floatingTexts = [];
+      this.shockwaves = [];
+      this.ambientDots = [];
+      this.wyvern = null;
+      this.projTimer = 0;
+
+      this.initAmbient();
+      this.resize();
+      window.addEventListener('resize', () => this.resize());
+    }
+
+    initAmbient() {
+      this.ambientDots = [];
+      for (let i = 0; i < 28; i++) {
+        this.ambientDots.push({
+          x: Math.random(),
+          y: Math.random(),
+          r: 1 + Math.random() * 2.2,
+          vy: 0.02 + Math.random() * 0.05,
+          alpha: 0.2 + Math.random() * 0.5
+        });
+      }
+    }
+
+    resize() {
+      const rect = this.stageEl.getBoundingClientRect();
+      this.width = Math.max(240, rect.width);
+      this.height = Math.max(200, rect.height);
+      this.canvas.width = Math.floor(this.width * this.dpr);
+      this.canvas.height = Math.floor(this.height * this.dpr);
+      this.ctx.setTransform(this.dpr, 0, 0, this.dpr, 0, 0);
+    }
+
+    getCenter() {
+      return {
+        x: this.width * 0.5,
+        y: this.height * 0.52,
+        radius: Math.min(this.width, this.height) * 0.235
+      };
+    }
+
+    pulseClick(x, y, text, isCrit, color) {
+      this.scaleVel -= isCrit ? 0.36 : 0.22;
+      this.hitFlash = isCrit ? 0.22 : 0.1;
+      this.shake = isCrit ? 9 : Math.max(this.shake, 2.5);
+
+      this.shockwaves.push({
+        x, y,
+        r: 12,
+        maxR: isCrit ? 115 : 68,
+        alpha: isCrit ? 0.92 : 0.55,
+        color: isCrit ? '#ff6b35' : (color || '#ffc83d'),
+        lineWidth: isCrit ? 4 : 2.5
+      });
+
+      const count = isCrit ? 18 : 8;
+      for (let i = 0; i < count; i++) {
+        const angle = Math.random() * Math.PI * 2;
+        const speed = (isCrit ? 150 : 90) + Math.random() * 190;
+        this.particles.push({
+          x, y,
+          vx: Math.cos(angle) * speed,
+          vy: Math.sin(angle) * speed - 80,
+          r: (isCrit ? 5.5 : 4) + Math.random() * 3.2,
+          life: 0.55 + Math.random() * 0.45,
+          maxLife: 1.0,
+          color: i % 3 === 0 ? '#fff4b8' : (isCrit ? '#ff8c42' : '#ffc83d'),
+          isCoin: i % 2 === 0,
+          rot: Math.random() * Math.PI
+        });
+      }
+
+      this.floatingTexts.push({
+        x: x + (Math.random() * 26 - 13),
+        y: y - 14,
+        vy: isCrit ? -115 : -82,
+        text,
+        isCrit,
+        life: isCrit ? 1.15 : 0.85,
+        maxLife: isCrit ? 1.15 : 0.85
+      });
+    }
+
+    celebrateBurst(isBoss = false) {
+      const c = this.getCenter();
+      this.shake = isBoss ? 18 : 13;
+      this.shockwaves.push({
+        x: c.x, y: c.y,
+        r: 20, maxR: Math.max(this.width, this.height) * 0.6,
+        alpha: 1, color: isBoss ? '#ff5e3a' : '#ffe680', lineWidth: 6
+      });
+      const palette = ['#ffc83d', '#ff5e3a', '#2ee59d', '#9d6cff', '#ffffff'];
+      const count = isBoss ? 60 : 38;
+      for (let i = 0; i < count; i++) {
+        const a = Math.random() * Math.PI * 2;
+        const sp = 130 + Math.random() * 300;
+        this.particles.push({
+          x: c.x, y: c.y,
+          vx: Math.cos(a) * sp,
+          vy: Math.sin(a) * sp - 110,
+          r: 4.5 + Math.random() * 5,
+          life: 0.85 + Math.random() * 0.65,
+          maxLife: 1.5,
+          color: palette[i % palette.length],
+          isCoin: i % 2 === 0,
+          rot: Math.random() * Math.PI
+        });
+      }
+    }
+
+    spawnWyvern() {
+      const fromLeft = Math.random() > 0.5;
+      this.wyvern = {
+        x: fromLeft ? -40 : this.width + 40,
+        y: this.height * (0.18 + Math.random() * 0.5),
+        vx: (fromLeft ? 1 : -1) * (this.width / 8.2),
+        baseY: 0,
+        phase: Math.random() * Math.PI * 2,
+        r: 28
+      };
+      this.wyvern.baseY = this.wyvern.y;
+    }
+
+    hitTestWyvern(px, py) {
+      if (!this.wyvern) return false;
+      const dx = px - this.wyvern.x;
+      const dy = py - this.wyvern.y;
+      if (dx * dx + dy * dy <= (this.wyvern.r + 14) ** 2) {
+        const wx = this.wyvern.x;
+        const wy = this.wyvern.y;
+        this.wyvern = null;
+        return { x: wx, y: wy };
+      }
+      return false;
+    }
+
+    getSwarmFighters(state) {
+      const fighters = [];
+      for (const m of window.GameData.minions) {
+        const count = state.minions[m.id] || 0;
+        if (count <= 0) continue;
+        // Show 1 to 3 visual fighters per minion tier (up to ~18 buzzing fighters on screen!)
+        const visCount = Math.min(3, count >= 10 ? 3 : count >= 3 ? 2 : 1);
+        for (let k = 0; k < visCount; k++) {
+          fighters.push({ id: m.id, icon: m.icon, color: m.projColor, idx: fighters.length });
+        }
+      }
+      return fighters;
+    }
+
+    update(dt, state) {
+      this.time += dt;
+
+      // Spring physics
+      const force = (1 - this.scale) * 250;
+      this.scaleVel += force * dt;
+      this.scaleVel *= Math.exp(-16 * dt);
+      this.scale = Math.max(0.72, Math.min(1.28, this.scale + this.scaleVel * dt));
+
+      if (this.shake > 0) this.shake = Math.max(0, this.shake - dt * 34);
+      if (this.hitFlash > 0) this.hitFlash = Math.max(0, this.hitFlash - dt);
+
+      const speedMult = state.feverActive ? 3.2 : (state.isBoss ? 1.8 : 1);
+      this.rayAngle += dt * 0.35 * speedMult;
+
+      for (const d of this.ambientDots) {
+        d.y -= d.vy * dt * (state.feverActive ? 2.5 : 1);
+        if (d.y < -0.05) { d.y = 1.05; d.x = Math.random(); }
+      }
+
+      // Spawn Swarm Attack Projectiles
+      const fighters = this.getSwarmFighters(state);
+      if (fighters.length > 0) {
+        this.projTimer -= dt;
+        const interval = Math.max(0.08, 0.45 / Math.sqrt(fighters.length)) / (state.feverActive ? 1.8 : 1);
+        if (this.projTimer <= 0) {
+          this.projTimer = interval;
+          const c = this.getCenter();
+          const f = fighters[Math.floor(Math.random() * fighters.length)];
+          const pos = this.getFighterPos(f.idx, fighters.length, c);
+          this.projectiles.push({
+            x: pos.x,
+            y: pos.y,
+            tx: c.x + (Math.random() * 34 - 17),
+            ty: c.y + (Math.random() * 34 - 17),
+            t: 0,
+            color: f.color
+          });
+        }
+      }
+
+      // Update Projectiles
+      for (let i = this.projectiles.length - 1; i >= 0; i--) {
+        const pr = this.projectiles[i];
+        pr.t += dt * 3.8;
+        if (pr.t >= 1) {
+          this.scaleVel -= 0.04;
+          this.particles.push({
+            x: pr.tx, y: pr.ty,
+            vx: (Math.random() - 0.5) * 90,
+            vy: -40 - Math.random() * 70,
+            r: 3 + Math.random() * 2,
+            life: 0.35, maxLife: 0.35,
+            color: pr.color, isCoin: false, rot: 0
+          });
+          this.projectiles.splice(i, 1);
+        }
+      }
+
+      // Particles
+      for (let i = this.particles.length - 1; i >= 0; i--) {
+        const p = this.particles[i];
+        p.life -= dt;
+        if (p.life <= 0) { this.particles.splice(i, 1); continue; }
+        p.vy += 420 * dt;
+        p.x += p.vx * dt;
+        p.y += p.vy * dt;
+        p.rot += dt * 7;
+      }
+
+      // Shockwaves
+      for (let i = this.shockwaves.length - 1; i >= 0; i--) {
+        const s = this.shockwaves[i];
+        s.r += (s.maxR - s.r) * Math.min(1, dt * 8.5);
+        s.alpha -= dt * 1.9;
+        if (s.alpha <= 0) this.shockwaves.splice(i, 1);
+      }
+
+      // Floating text
+      for (let i = this.floatingTexts.length - 1; i >= 0; i--) {
+        const f = this.floatingTexts[i];
+        f.life -= dt;
+        if (f.life <= 0) { this.floatingTexts.splice(i, 1); continue; }
+        f.y += f.vy * dt;
+        f.vy *= Math.exp(-2.2 * dt);
+      }
+
+      // Golden Wyvern
+      if (this.wyvern) {
+        this.wyvern.x += this.wyvern.vx * dt;
+        this.wyvern.phase += dt * 5;
+        this.wyvern.y = this.wyvern.baseY + Math.sin(this.wyvern.phase) * 18;
+        if (Math.random() < 0.45) {
+          this.particles.push({
+            x: this.wyvern.x, y: this.wyvern.y,
+            vx: -this.wyvern.vx * 0.2 + (Math.random() * 30 - 15),
+            vy: Math.random() * 30 - 15,
+            r: 3 + Math.random() * 2.5,
+            life: 0.45, maxLife: 0.45,
+            color: '#ffe680', isCoin: false, rot: 0
+          });
+        }
+        if (this.wyvern.x < -80 || this.wyvern.x > this.width + 80) this.wyvern = null;
+      }
+    }
+
+    getFighterPos(idx, total, c) {
+      const orbitRx = Math.min(this.width * 0.41, c.radius * 1.95);
+      const orbitRy = Math.min(this.height * 0.37, c.radius * 1.48);
+      const baseAngle = (idx / Math.max(1, total)) * Math.PI * 2 + this.time * 0.25;
+      const hop = Math.abs(Math.sin(this.time * 5.2 + idx * 1.7)) * 10;
+      return {
+        x: c.x + Math.cos(baseAngle) * orbitRx,
+        y: c.y + Math.sin(baseAngle) * orbitRy - hop
+      };
+    }
+
+    draw(state) {
+      const ctx = this.ctx;
+      const w = this.width;
+      const h = this.height;
+      const c = this.getCenter();
+      const evoIdx = Math.min(window.GameData.evolutions.length - 1, Math.floor((state.stage - 1) / 3));
+      const evo = window.GameData.evolutions[evoIdx];
+      const skin = window.GameData.skins.find((s) => s.id === state.equippedSkin) || window.GameData.skins[0];
+
+      ctx.clearRect(0, 0, w, h);
+      ctx.save();
+      if (this.shake > 0.2) {
+        ctx.translate((Math.random() - 0.5) * this.shake, (Math.random() - 0.5) * this.shake);
+      }
+
+      // Commercial Dungeon Vault Arches & Flickering Torches Background
+      ctx.save();
+      ctx.strokeStyle = 'rgba(130, 100, 210, 0.14)';
+      ctx.lineWidth = 10;
+      ctx.beginPath();
+      ctx.arc(c.x, h * 0.92, Math.min(w, h) * 0.68, Math.PI, 0);
+      ctx.stroke();
+      ctx.strokeStyle = 'rgba(255, 200, 61, 0.08)';
+      ctx.lineWidth = 3;
+      ctx.beginPath();
+      ctx.arc(c.x, h * 0.92, Math.min(w, h) * 0.56, Math.PI, 0);
+      ctx.stroke();
+
+      // Flickering Wall Torches (Left & Right)
+      const flicker = 0.85 + Math.sin(this.time * 14) * 0.15;
+      [w * 0.14, w * 0.86].forEach((tx) => {
+        const ty = h * 0.32;
+        const tg = ctx.createRadialGradient(tx, ty, 4, tx, ty, 65 * flicker);
+        tg.addColorStop(0, 'rgba(255, 190, 70, 0.42)');
+        tg.addColorStop(0.5, 'rgba(255, 95, 30, 0.14)');
+        tg.addColorStop(1, 'rgba(255, 60, 0, 0)');
+        ctx.fillStyle = tg;
+        ctx.beginPath();
+        ctx.arc(tx, ty, 65 * flicker, 0, Math.PI * 2);
+        ctx.fill();
+        // Torch sconce
+        ctx.fillStyle = '#3b2c59';
+        ctx.fillRect(tx - 4, ty + 6, 8, 22);
+        // Flame
+        ctx.fillStyle = '#ff9f1c';
+        ctx.beginPath();
+        ctx.ellipse(tx, ty, 6 * flicker, 11 * flicker, 0, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = '#fff3b0';
+        ctx.beginPath();
+        ctx.ellipse(tx, ty + 2, 3, 6 * flicker, 0, 0, Math.PI * 2);
+        ctx.fill();
+      });
+
+      // Reflective Vault Floor
+      const floorGrad = ctx.createLinearGradient(0, c.y + c.radius * 0.65, 0, h);
+      floorGrad.addColorStop(0, 'rgba(255, 200, 61, 0.10)');
+      floorGrad.addColorStop(1, 'rgba(8, 6, 18, 0.72)');
+      ctx.fillStyle = floorGrad;
+      ctx.fillRect(0, c.y + c.radius * 0.65, w, h - (c.y + c.radius * 0.65));
+      ctx.restore();
+
+      // Boss or Fever vignette
+      if (state.isBoss || state.feverActive) {
+        const fg = ctx.createRadialGradient(c.x, c.y, c.radius * 0.4, c.x, c.y, Math.max(w, h) * 0.65);
+        fg.addColorStop(0, state.isBoss ? 'rgba(255, 40, 80, 0.24)' : 'rgba(255, 110, 40, 0.22)');
+        fg.addColorStop(1, 'rgba(255, 30, 50, 0.05)');
+        ctx.fillStyle = fg;
+        ctx.fillRect(0, 0, w, h);
+      }
+
+      // Ambient embers
+      for (const d of this.ambientDots) {
+        ctx.beginPath();
+        ctx.arc(d.x * w, d.y * h, d.r, 0, Math.PI * 2);
+        ctx.fillStyle = state.isBoss
+          ? `rgba(255, 90, 120, ${d.alpha})`
+          : `rgba(255, 224, 128, ${d.alpha * 0.7})`;
+        ctx.fill();
+      }
+
+      // Rotating God-Rays
+      ctx.save();
+      ctx.translate(c.x, c.y);
+      ctx.rotate(this.rayAngle);
+      const rayLen = Math.max(w, h) * 0.55;
+      for (let i = 0; i < 12; i++) {
+        ctx.rotate((Math.PI * 2) / 12);
+        const grad = ctx.createLinearGradient(0, 0, rayLen, 0);
+        grad.addColorStop(0, state.isBoss ? 'rgba(255, 65, 95, 0.28)' : 'rgba(255, 204, 64, 0.18)');
+        grad.addColorStop(1, 'rgba(255, 204, 64, 0)');
+        ctx.fillStyle = grad;
+        ctx.beginPath();
+        ctx.moveTo(0, 0);
+        ctx.lineTo(rayLen, -18);
+        ctx.lineTo(rayLen, 18);
+        ctx.closePath();
+        ctx.fill();
+      }
+      ctx.restore();
+
+      // Skin Aura Halo
+      const haloColor = state.isBoss ? '#ff3b5c' : (skin.aura || evo.glow);
+      const halo = ctx.createRadialGradient(c.x, c.y, c.radius * 0.2, c.x, c.y, c.radius * 1.5);
+      halo.addColorStop(0, haloColor + '70');
+      halo.addColorStop(0.6, evo.color + '22');
+      halo.addColorStop(1, 'rgba(0,0,0,0)');
+      ctx.fillStyle = halo;
+      ctx.beginPath();
+      ctx.arc(c.x, c.y, c.radius * 1.5, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Animated Swarm Fighters
+      const fighters = this.getSwarmFighters(state);
+      fighters.forEach((f) => {
+        const pos = this.getFighterPos(f.idx, fighters.length, c);
+        ctx.save();
+        ctx.beginPath();
+        ctx.arc(pos.x, pos.y, 16, 0, Math.PI * 2);
+        ctx.fillStyle = 'rgba(22, 19, 41, 0.92)';
+        ctx.fill();
+        ctx.strokeStyle = f.color;
+        ctx.lineWidth = 2;
+        ctx.stroke();
+
+        ctx.font = '16px "Segoe UI Emoji", "Apple Color Emoji", sans-serif';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText(f.icon, pos.x, pos.y + 1);
+        ctx.restore();
+      });
+
+      // Swarm Projectiles flying into Vault
+      for (const pr of this.projectiles) {
+        const px = pr.x + (pr.tx - pr.x) * pr.t;
+        const py = pr.y + (pr.ty - pr.y) * pr.t - Math.sin(pr.t * Math.PI) * 24;
+        ctx.save();
+        ctx.fillStyle = pr.color;
+        ctx.shadowColor = pr.color;
+        ctx.shadowBlur = 10;
+        ctx.beginPath();
+        ctx.arc(px, py, 4.5, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+      }
+
+      // Centerpiece Vault / Boss with squash-and-stretch
+      const idleBob = Math.sin(this.time * (state.isBoss ? 4.2 : 2.6)) * 4;
+      ctx.save();
+      ctx.translate(c.x, c.y + idleBob);
+      const bossScale = state.isBoss ? 1.12 : 1.0;
+      const stretchX = (1 + (1 - this.scale) * 0.55) * bossScale;
+      const stretchY = this.scale * bossScale;
+      ctx.scale(stretchX, stretchY);
+      this.drawEvolutionArt(ctx, evoIdx, c.radius, evo, state.isBoss, skin);
+      if (this.hitFlash > 0) {
+        ctx.globalAlpha = this.hitFlash * 2.2;
+        ctx.fillStyle = '#ffffff';
+        ctx.beginPath();
+        ctx.arc(0, 0, c.radius * 0.88, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      ctx.restore();
+
+      // Shockwaves
+      for (const s of this.shockwaves) {
+        ctx.save();
+        ctx.globalAlpha = Math.max(0, s.alpha);
+        ctx.strokeStyle = s.color;
+        ctx.lineWidth = s.lineWidth;
+        ctx.beginPath();
+        ctx.arc(s.x, s.y, s.r, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.restore();
+      }
+
+      // Particles
+      for (const p of this.particles) {
+        ctx.save();
+        ctx.globalAlpha = Math.max(0, Math.min(1, p.life / p.maxLife));
+        ctx.translate(p.x, p.y);
+        ctx.rotate(p.rot);
+        if (p.isCoin) {
+          ctx.fillStyle = '#ffc83d';
+          ctx.beginPath();
+          ctx.ellipse(0, 0, p.r, p.r * 0.72, 0, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.strokeStyle = '#fff5b8';
+          ctx.lineWidth = 1.2;
+          ctx.stroke();
+        } else {
+          ctx.fillStyle = p.color;
+          ctx.beginPath();
+          ctx.arc(0, 0, p.r * 0.7, 0, Math.PI * 2);
+          ctx.fill();
+        }
+        ctx.restore();
+      }
+
+      // Golden Wyvern
+      if (this.wyvern) this.drawWyvern(ctx, this.wyvern);
+
+      // Floating damage/gold numbers
+      for (const f of this.floatingTexts) {
+        ctx.save();
+        ctx.globalAlpha = Math.max(0, Math.min(1, f.life / f.maxLife));
+        ctx.font = f.isCrit
+          ? '900 22px "Segoe UI", system-ui, sans-serif'
+          : '800 16px "Segoe UI", system-ui, sans-serif';
+        ctx.textAlign = 'center';
+        ctx.lineWidth = 4;
+        ctx.strokeStyle = 'rgba(13, 11, 24, 0.92)';
+        ctx.strokeText(f.text, f.x, f.y);
+        ctx.fillStyle = f.isCrit ? '#ff914d' : '#ffe680';
+        ctx.fillText(f.text, f.x, f.y);
+        ctx.restore();
+      }
+
+      ctx.restore();
+    }
+
+    drawWyvern(ctx, wv) {
+      ctx.save();
+      ctx.translate(wv.x, wv.y);
+      const glow = ctx.createRadialGradient(0, 0, 6, 0, 0, 34);
+      glow.addColorStop(0, 'rgba(255, 230, 100, 0.92)');
+      glow.addColorStop(1, 'rgba(255, 180, 0, 0)');
+      ctx.fillStyle = glow;
+      ctx.beginPath();
+      ctx.arc(0, 0, 34, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.beginPath();
+      ctx.arc(0, 0, 22, 0, Math.PI * 2);
+      ctx.fillStyle = '#ffbe0b';
+      ctx.fill();
+      ctx.lineWidth = 3;
+      ctx.strokeStyle = '#fff8d6';
+      ctx.stroke();
+
+      ctx.font = '24px "Segoe UI Emoji", "Apple Color Emoji", sans-serif';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText('🐉', 0, 1);
+
+      ctx.font = '900 10px "Segoe UI", sans-serif';
+      ctx.fillStyle = '#fff5b8';
+      ctx.fillText('BONUS!', 0, -28);
+      ctx.restore();
+    }
+
+    drawEvolutionArt(ctx, tier, r, evo, isBoss, skin) {
+      // Pedestal coin pile
+      ctx.fillStyle = '#e09f1f';
+      ctx.beginPath();
+      ctx.ellipse(0, r * 0.72, r * 0.95, r * 0.25, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = '#ffd54f';
+      ctx.beginPath();
+      ctx.ellipse(0, r * 0.68, r * 0.82, r * 0.19, 0, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Boss Horns behind centerpiece
+      if (isBoss) {
+        ctx.fillStyle = '#ff2e54';
+        ctx.strokeStyle = '#ffd166';
+        ctx.lineWidth = 3;
+        ctx.beginPath();
+        ctx.moveTo(-r * 0.45, -r * 0.4);
+        ctx.lineTo(-r * 0.95, -r * 0.98);
+        ctx.lineTo(-r * 0.18, -r * 0.62);
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+
+        ctx.beginPath();
+        ctx.moveTo(r * 0.45, -r * 0.4);
+        ctx.lineTo(r * 0.95, -r * 0.98);
+        ctx.lineTo(r * 0.18, -r * 0.62);
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+      }
+
+      const borderCol = isBoss ? '#ff4b6e' : (skin.aura || evo.glow);
+
+      if (tier <= 3) {
+        const bw = r * 1.45;
+        const bh = r * 1.02;
+        const x = -bw / 2;
+        const y = -bh / 2 + r * 0.08;
+
+        const grad = ctx.createLinearGradient(0, y, 0, y + bh);
+        grad.addColorStop(0, isBoss ? '#991b3b' : evo.color);
+        grad.addColorStop(1, '#22141a');
+        ctx.fillStyle = grad;
+        this.roundRect(ctx, x, y, bw, bh, 14);
+        ctx.fill();
+        ctx.lineWidth = 4;
+        ctx.strokeStyle = borderCol;
+        ctx.stroke();
+
+        ctx.fillStyle = isBoss ? '#b91c3b' : evo.color;
+        ctx.beginPath();
+        ctx.ellipse(0, y + 6, bw * 0.5, bh * 0.26, 0, Math.PI, 0);
+        ctx.fill();
+        ctx.stroke();
+
+        ctx.fillStyle = '#ffd046';
+        ctx.fillRect(x + bw * 0.16, y - bh * 0.14, bw * 0.11, bh * 1.14);
+        ctx.fillRect(x + bw * 0.73, y - bh * 0.14, bw * 0.11, bh * 1.14);
+
+        if (tier === 3 || isBoss) {
+          ctx.fillStyle = '#ff2a6d';
+          ctx.beginPath();
+          ctx.arc(-bw * 0.18, y + bh * 0.28, 9, 0, Math.PI * 2);
+          ctx.arc(bw * 0.18, y + bh * 0.28, 9, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.fillStyle = '#ffffff';
+          for (let i = -3; i <= 3; i++) {
+            ctx.beginPath();
+            ctx.moveTo(i * 11 - 4, y + bh * 0.52);
+            ctx.lineTo(i * 11, y + bh * 0.67);
+            ctx.lineTo(i * 11 + 4, y + bh * 0.52);
+            ctx.fill();
+          }
+        } else {
+          ctx.fillStyle = '#fff0a8';
+          ctx.beginPath();
+          ctx.arc(0, y + bh * 0.42, r * 0.2, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.lineWidth = 3;
+          ctx.strokeStyle = '#9e6800';
+          ctx.stroke();
+          ctx.fillStyle = '#1c1200';
+          ctx.fillRect(-3, y + bh * 0.37, 6, 12);
+        }
+      } else if (tier === 4) {
+        ctx.beginPath();
+        ctx.moveTo(0, -r * 0.92);
+        ctx.lineTo(r * 0.72, -r * 0.12);
+        ctx.lineTo(0, r * 0.7);
+        ctx.lineTo(-r * 0.72, -r * 0.12);
+        ctx.closePath();
+        const cg = ctx.createLinearGradient(-r, -r, r, r);
+        cg.addColorStop(0, '#c8f8ff');
+        cg.addColorStop(0.5, isBoss ? '#ff3b5c' : '#34d8ff');
+        cg.addColorStop(1, '#1c4ed8');
+        ctx.fillStyle = cg;
+        ctx.fill();
+        ctx.lineWidth = 3.5;
+        ctx.strokeStyle = borderCol;
+        ctx.stroke();
+      } else if (tier === 5) {
+        ctx.beginPath();
+        ctx.ellipse(0, 0, r * 0.65, r * 0.86, 0, 0, Math.PI * 2);
+        const eg = ctx.createRadialGradient(-r * 0.2, -r * 0.25, 8, 0, 0, r * 0.9);
+        eg.addColorStop(0, '#ff8a65');
+        eg.addColorStop(0.5, '#d91e36');
+        eg.addColorStop(1, '#59091a');
+        ctx.fillStyle = eg;
+        ctx.fill();
+        ctx.lineWidth = 4;
+        ctx.strokeStyle = borderCol;
+        ctx.stroke();
+      } else {
+        const outerR = r * 0.82;
+        ctx.beginPath();
+        ctx.arc(0, 0, outerR, 0, Math.PI * 2);
+        const dg = ctx.createRadialGradient(0, -outerR * 0.3, 10, 0, 0, outerR);
+        dg.addColorStop(0, '#fff7c2');
+        dg.addColorStop(0.5, isBoss ? '#ff2e54' : evo.color);
+        dg.addColorStop(1, tier === 7 ? '#2c0759' : '#7a4900');
+        ctx.fillStyle = dg;
+        ctx.fill();
+        ctx.lineWidth = 5;
+        ctx.strokeStyle = borderCol;
+        ctx.stroke();
+
+        ctx.font = `${Math.floor(r * 0.9)}px "Segoe UI Emoji", "Apple Color Emoji", sans-serif`;
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText(isBoss ? '👹' : (tier === 7 ? '👑' : '🐉'), 0, 4);
+      }
+
+      // Equipped Skin Hat / Cosmetic Accessory on top!
+      if (skin && skin.hat) {
+        ctx.font = `${Math.floor(r * 0.62)}px "Segoe UI Emoji", "Apple Color Emoji", sans-serif`;
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText(skin.hat, 0, -r * 0.78);
+      }
+    }
+
+    roundRect(ctx, x, y, w, h, r) {
+      ctx.beginPath();
+      ctx.moveTo(x + r, y);
+      ctx.arcTo(x + w, y, x + w, y + h, r);
+      ctx.arcTo(x + w, y + h, x, y + h, r);
+      ctx.arcTo(x, y + h, x, y, r);
+      ctx.arcTo(x, y, x + w, y, r);
+      ctx.closePath();
+    }
+  }
+
+  window.HoardRenderer = HoardRenderer;
+})();
+
+// --- retention.js ---
+/**
+ * Universal Retention Booster Module (Playtime Milestone Chests + 7-Day Daily Login Streak)
+ * Designed to maximize CrazyGames & Poki Average Session Length + D1/D7 Retention + Rewarded Ad CTR
+ */
+(function () {
+  const MILESTONES = [
+    { id: 'm1',  sec: 60,  label: '1m',  mult: 1,   title: '1-Min Warmup Chest' },
+    { id: 'm3',  sec: 180, label: '3m',  mult: 2.5, title: '3-Min Veteran Chest' },
+    { id: 'm5',  sec: 300, label: '5m',  mult: 5,   title: '5-Min Epic Chest' },
+    { id: 'm10', sec: 600, label: '10m', mult: 12,  title: '10-Min Legend Chest' }
+  ];
+
+  const DAILY_REWARDS = [1, 1.5, 2, 3, 4, 6, 10]; // Multipliers of baseUnit
+
+  window.initRetentionModule = function (cfg) {
+    const key = 'retention_' + cfg.gameId;
+    const todayStr = new Date().toISOString().slice(0, 10);
+
+    let data = {
+      lastClaimDate: '',
+      streakDay: 0, // 0..6
+      sessionSec: 0,
+      claimedMilestones: {}
+    };
+    try {
+      const raw = localStorage.getItem(key);
+      if (raw) Object.assign(data, JSON.parse(raw));
+    } catch (_) {}
+
+    function save() {
+      try { localStorage.setItem(key, JSON.stringify(data)); } catch (_) {}
+    }
+
+    // Inject sleek floating CSS
+    const style = document.createElement('style');
+    style.textContent = `
+      .ret-dock {
+        position: fixed; bottom: 12px; left: 12px; z-index: 45;
+        display: flex; gap: 7px; align-items: center; pointer-events: auto;
+      }
+      .ret-pill {
+        display: flex; align-items: center; gap: 5px;
+        padding: 6px 11px; border-radius: 99px;
+        background: rgba(14, 12, 30, 0.92);
+        border: 1.5px solid rgba(255, 200, 61, 0.45);
+        color: #fff6d1; font-family: 'Segoe UI', system-ui, sans-serif;
+        font-size: 11px; font-weight: 800; cursor: pointer;
+        box-shadow: 0 4px 14px rgba(0,0,0,0.5);
+        transition: transform 0.12s, border-color 0.15s;
+      }
+      .ret-pill:hover { transform: translateY(-2px); border-color: #ffc83d; }
+      .ret-pill.ready {
+        background: linear-gradient(135deg, #d98200, #ffc83d);
+        color: #1c1100; border-color: #fff;
+        animation: retPulse 0.8s infinite alternate;
+      }
+      @keyframes retPulse {
+        from { box-shadow: 0 0 8px rgba(255, 200, 61, 0.6); transform: scale(1); }
+        to   { box-shadow: 0 0 20px rgba(255, 220, 90, 0.98); transform: scale(1.05); }
+      }
+      .ret-overlay {
+        position: fixed; inset: 0; background: rgba(4, 3, 12, 0.82);
+        backdrop-filter: blur(4px); display: flex; align-items: center;
+        justify-content: center; z-index: 250; padding: 14px;
+      }
+      .ret-overlay.hidden { display: none; }
+      .ret-modal {
+        width: 100%; max-width: 400px; background: #16132b;
+        border: 2px solid #ffc83d; border-radius: 16px; padding: 20px;
+        text-align: center; color: #f7f4ff;
+        font-family: 'Segoe UI', system-ui, sans-serif;
+        box-shadow: 0 20px 50px rgba(0,0,0,0.75);
+      }
+      .ret-modal h3 { font-size: 18px; color: #ffe680; margin-bottom: 6px; }
+      .ret-modal p { font-size: 12px; color: #b2aacf; margin-bottom: 12px; }
+      .ret-days { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; margin-bottom: 14px; }
+      .ret-day {
+        padding: 7px 4px; border-radius: 9px; background: #211d3f;
+        border: 1px solid rgba(255,255,255,0.1); font-size: 10px; font-weight: 800;
+      }
+      .ret-day.done { opacity: 0.5; border-color: #2ee59d; }
+      .ret-day.today { border: 2px solid #ffc83d; background: rgba(255, 200, 61, 0.18); color: #ffe680; }
+      .ret-btn {
+        width: 100%; padding: 10px; border-radius: 10px; border: none;
+        font-size: 13px; font-weight: 900; cursor: pointer; margin-bottom: 7px;
+      }
+      .ret-btn-ad { background: linear-gradient(135deg, #c98600, #ffc83d); color: #1a1000; }
+      .ret-btn-ok { background: #2c2654; color: #fff; border: 1px solid rgba(255,255,255,0.2); }
+      @media (max-width: 820px) { .ret-dock { bottom: auto; top: 52px; left: 8px; } }
+    `;
+    document.head.appendChild(style);
+
+    // Dock UI
+    const dock = document.createElement('div');
+    dock.className = 'ret-dock';
+    dock.innerHTML = `
+      <button id="ret-chest-btn" class="ret-pill" title="Playtime Milestone Chest">🎁 <span id="ret-chest-txt">01:00</span></button>
+      <button id="ret-daily-btn" class="ret-pill" title="7-Day Daily Rewards">📅 <span id="ret-daily-txt">DAILY</span></button>
+    `;
+    document.body.appendChild(dock);
+
+    // Daily Modal
+    const modal = document.createElement('div');
+    modal.id = 'ret-daily-modal';
+    modal.className = 'ret-overlay hidden';
+    modal.innerHTML = `
+      <div class="ret-modal">
+        <h3>📅 7-Day Login Streak</h3>
+        <p id="ret-daily-sub">Come back every day for bigger ${cfg.currencyName} rewards!</p>
+        <div id="ret-days-grid" class="ret-days"></div>
+        <button id="ret-daily-2x" class="ret-btn ret-btn-ad">▶ AD · Claim 2x Today's Reward!</button>
+        <button id="ret-daily-claim" class="ret-btn ret-btn-ok">Claim Normal Reward</button>
+        <button id="ret-daily-close" class="ret-btn ret-btn-ok" style="display:none;">Close</button>
+      </div>
+    `;
+    document.body.appendChild(modal);
+
+    function getNextMilestone() {
+      return MILESTONES.find((m) => !data.claimedMilestones[m.id]) || null;
+    }
+
+    function canClaimDaily() {
+      return data.lastClaimDate !== todayStr;
+    }
+
+    function updateDock() {
+      const m = getNextMilestone();
+      const cBtn = document.getElementById('ret-chest-btn');
+      const cTxt = document.getElementById('ret-chest-txt');
+      if (!m) {
+        cBtn.style.display = 'none';
+      } else {
+        const left = Math.max(0, Math.ceil(m.sec - data.sessionSec));
+        if (left <= 0) {
+          cBtn.classList.add('ready');
+          cTxt.textContent = `CLAIM ${m.label}!`;
+        } else {
+          cBtn.classList.remove('ready');
+          const mm = Math.floor(left / 60);
+          const ss = (left % 60).toString().padStart(2, '0');
+          cTxt.textContent = `${mm}:${ss}`;
+        }
+      }
+
+      const dBtn = document.getElementById('ret-daily-btn');
+      const dTxt = document.getElementById('ret-daily-txt');
+      if (canClaimDaily()) {
+        dBtn.classList.add('ready');
+        dTxt.textContent = `DAY ${data.streakDay + 1}!`;
+      } else {
+        dBtn.classList.remove('ready');
+        dTxt.textContent = `DAY ${data.streakDay}/7`;
+      }
+    }
+
+    function openDailyModal() {
+      const claimable = canClaimDaily();
+      const base = cfg.getBaseReward();
+      const curIdx = Math.min(6, data.streakDay);
+      const todayAmt = Math.round(base * DAILY_REWARDS[curIdx]);
+
+      document.getElementById('ret-days-grid').innerHTML = DAILY_REWARDS.map((mult, idx) => {
+        const done = idx < data.streakDay || (!claimable && idx === data.streakDay - 1);
+        const isToday = claimable && idx === curIdx;
+        const amt = Math.round(base * mult);
+        return `<div class="ret-day ${done ? 'done' : ''} ${isToday ? 'today' : ''}">DAY ${idx + 1}<br/>${cfg.symbol}${amt}</div>`;
+      }).join('');
+
+      document.getElementById('ret-daily-sub').textContent = claimable
+        ? `Day ${curIdx + 1} Reward Ready: +${cfg.symbol}${todayAmt} ${cfg.currencyName}!`
+        : `You already claimed today's reward! Come back tomorrow for Day ${Math.min(7, data.streakDay + 1)}.`;
+
+      document.getElementById('ret-daily-2x').style.display = claimable ? 'block' : 'none';
+      document.getElementById('ret-daily-claim').style.display = claimable ? 'block' : 'none';
+      document.getElementById('ret-daily-close').style.display = claimable ? 'none' : 'block';
+      modal.classList.remove('hidden');
+      if (window.GameSDK) window.GameSDK.gameplayStop();
+    }
+
+    function finishDaily(mult) {
+      const curIdx = Math.min(6, data.streakDay);
+      const amt = Math.round(cfg.getBaseReward() * DAILY_REWARDS[curIdx] * mult);
+      data.lastClaimDate = todayStr;
+      data.streakDay = (data.streakDay + 1) % 7;
+      save();
+      cfg.grant(amt, `📅 Daily Streak Reward: +${cfg.symbol}${amt} ${cfg.currencyName}!`);
+      modal.classList.add('hidden');
+      updateDock();
+      if (window.GameSDK) window.GameSDK.gameplayStart();
+    }
+
+    document.getElementById('ret-chest-btn').addEventListener('click', () => {
+      const m = getNextMilestone();
+      if (!m || data.sessionSec < m.sec) return;
+      data.claimedMilestones[m.id] = true;
+      save();
+      const amt = Math.round(cfg.getBaseReward() * m.mult);
+      cfg.grant(amt, `🎁 ${m.title}: +${cfg.symbol}${amt} ${cfg.currencyName}!`);
+      if (window.GameSDK) window.GameSDK.happytime();
+      updateDock();
+    });
+
+    document.getElementById('ret-daily-btn').addEventListener('click', openDailyModal);
+    document.getElementById('ret-daily-close').addEventListener('click', () => {
+      modal.classList.add('hidden');
+      if (window.GameSDK) window.GameSDK.gameplayStart();
+    });
+    document.getElementById('ret-daily-claim').addEventListener('click', () => finishDaily(1));
+    document.getElementById('ret-daily-2x').addEventListener('click', () => {
+      modal.classList.add('hidden');
+      if (window.GameSDK && window.GameSDK.requestRewardedAd) {
+        window.GameSDK.requestRewardedAd(() => finishDaily(2), () => finishDaily(1));
+      } else {
+        finishDaily(2);
+      }
+    });
+
+    // Tick playtime counter every second
+    setInterval(() => {
+      if (document.hidden) return;
+      data.sessionSec += 1;
+      if (data.sessionSec % 10 === 0) save();
+      updateDock();
+    }, 1000);
+
+    updateDock();
+  };
+})();
+
+// --- game.js ---
+/**
+ * Dragon Hoard Clicker v2.0 - Boss Rush, Swarm DPS & Gacha Skins Engine
+ */
+(function () {
+  const ASCEND_BASE = 100000;
+  const BOSS_TIME_LIMIT = 30;
+
+  function formatNum(n) {
+    if (!isFinite(n)) return '0';
+    if (n < 1000) return Math.floor(n).toString();
+    const suffixes = ['', 'K', 'M', 'B', 'T', 'Qa', 'Qi', 'Sx', 'Sp', 'Oc'];
+    const tier = Math.floor(Math.log10(Math.abs(n)) / 3);
+    if (tier >= suffixes.length) return n.toExponential(2);
+    const scaled = n / Math.pow(1000, tier);
+    return (scaled >= 100 ? scaled.toFixed(0) : scaled >= 10 ? scaled.toFixed(1) : scaled.toFixed(2)) + suffixes[tier];
+  }
+
+  const state = {
+    gold: 0,
+    lifetimeGold: 0,
+    runGold: 0,
+    totalClicks: 0,
+    scales: 0,
+    ascensions: 0,
+    feversTriggered: 0,
+    wyvernsCaught: 0,
+    bossesDefeated: 0,
+    cratesOpened: 0,
+
+    // Stage & Boss state
+    stage: 1,
+    stageHp: 40,
+    stageMaxHp: 40,
+    isBoss: false,
+    bossTimeLeft: BOSS_TIME_LIMIT,
+
+    minions: {},
+    upgrades: {},
+    relics: {},
+    achievements: {},
+    unlockedSkins: { classic: true },
+    equippedSkin: 'classic',
+    buyQty: 1,
+
+    // Runtime buffs
+    feverCharge: 0,
+    feverActive: false,
+    feverTimeLeft: 0,
+    feverMult: 3,
+    ad2xTimeLeft: 0,
+    wyvernCooldown: 30,
+    lastSavedAt: Date.now(),
+
+    totalMinions() {
+      return Object.values(this.minions).reduce((a, b) => a + b, 0);
+    }
+  };
+
+  let renderer = null;
+  let lastFrame = performance.now();
+  let uiTimer = 0;
+  let saveTimer = 0;
+  let pendingOfflineGold = 0;
+  let lastUnboxedSkinId = null;
+
+  // --- Stage & Boss Scaling ---
+  function calcStageMaxHp(stageNum) {
+    const isBoss = (stageNum % 5 === 0);
+    const base = Math.floor(40 * Math.pow(1.52, stageNum - 1));
+    return isBoss ? Math.floor(base * 2.8) : base;
+  }
+
+  function setupStage(stageNum) {
+    state.stage = stageNum;
+    state.isBoss = (stageNum % 5 === 0);
+    state.stageMaxHp = calcStageMaxHp(stageNum);
+    state.stageHp = state.stageMaxHp;
+    state.bossTimeLeft = BOSS_TIME_LIMIT;
+
+    const warnEl = document.getElementById('boss-warning');
+    const wrapEl = document.getElementById('stage-hp-wrap');
+    const timerEl = document.getElementById('boss-timer-badge');
+    if (state.isBoss) {
+      warnEl.classList.remove('hidden');
+      wrapEl.classList.add('boss-mode');
+      timerEl.classList.remove('hidden');
+      window.AudioFX.bossWarning();
+    } else {
+      warnEl.classList.add('hidden');
+      wrapEl.classList.remove('boss-mode');
+      timerEl.classList.add('hidden');
+    }
+  }
+
+  function getStageDisplayName() {
+    if (state.isBoss) {
+      const idx = Math.floor(state.stage / 5 - 1) % window.GameData.bossNames.length;
+      return `BOSS Stage ${state.stage} · ${window.GameData.bossNames[idx]}`;
+    }
+    const evoIdx = Math.min(window.GameData.evolutions.length - 1, Math.floor((state.stage - 1) / 3));
+    return `Stage ${state.stage} · ${window.GameData.evolutions[evoIdx].name}`;
+  }
+
+  // --- Economy Calculations ---
+  function getSkinsBonusMult() {
+    let bonus = 0;
+    for (const sk of window.GameData.skins) {
+      if (state.unlockedSkins[sk.id]) bonus += sk.bonus;
+    }
+    return 1 + bonus;
+  }
+
+  function getGlobalMultiplier() {
+    let mult = 1;
+    mult *= (1 + state.scales * 0.20);
+    mult *= (1 + Object.keys(state.achievements).length * 0.05);
+    mult *= getSkinsBonusMult();
+    for (const u of window.GameData.upgrades) {
+      if (state.upgrades[u.id] && u.type === 'globalMult') mult *= u.value;
+    }
+    if (state.relics['relic_greed']) mult *= 2.5;
+    if (state.ad2xTimeLeft > 0) mult *= 2;
+    if (state.feverActive) mult *= state.feverMult;
+    return mult;
+  }
+
+  function getMinionGps(minion) {
+    let gps = minion.baseGps;
+    for (const u of window.GameData.upgrades) {
+      if (state.upgrades[u.id] && u.type === 'minionMult' && u.target === minion.id) gps *= u.value;
+    }
+    return gps;
+  }
+
+  function getTotalGps() {
+    let base = 0;
+    for (const m of window.GameData.minions) {
+      const owned = state.minions[m.id] || 0;
+      if (owned > 0) base += owned * getMinionGps(m);
+    }
+    return base * getGlobalMultiplier();
+  }
+
+  function getClickPower() {
+    let base = 2;
+    for (const u of window.GameData.upgrades) {
+      if (state.upgrades[u.id] && u.type === 'clickMult') base *= u.value;
+    }
+    if (state.relics['relic_click']) base *= 3;
+
+    let gpsRatio = 0;
+    for (const u of window.GameData.upgrades) {
+      if (state.upgrades[u.id] && u.type === 'clickFromGps') gpsRatio += u.value;
+    }
+    const baseGpsNoGlobal = getTotalGps() / Math.max(1, getGlobalMultiplier());
+    return (base + baseGpsNoGlobal * gpsRatio) * getGlobalMultiplier();
+  }
+
+  function getCritStats() {
+    let chance = 0.06;
+    let mult = 4;
+    for (const u of window.GameData.upgrades) {
+      if (state.upgrades[u.id]) {
+        if (u.type === 'critChance') chance += u.value;
+        if (u.type === 'critMult') mult += u.value;
+      }
+    }
+    if (state.feverActive) chance = 1.0;
+    return { chance: Math.min(1, chance), mult };
+  }
+
+  function getCrateCost() {
+    return Math.floor(2500 * Math.pow(2.2, state.cratesOpened));
+  }
+
+  function getMinionCost(minion, qtyMode) {
+    const owned = state.minions[minion.id] || 0;
+    const growth = 1.15;
+    if (qtyMode === 1) return { qty: 1, cost: Math.floor(minion.baseCost * Math.pow(growth, owned)) };
+    if (qtyMode === 10) {
+      let total = 0;
+      for (let i = 0; i < 10; i++) total += Math.floor(minion.baseCost * Math.pow(growth, owned + i));
+      return { qty: 10, cost: total };
+    }
+    let total = 0, count = 0;
+    let nextCost = Math.floor(minion.baseCost * Math.pow(growth, owned));
+    while (state.gold >= total + nextCost && count < 100) {
+      total += nextCost;
+      count++;
+      nextCost = Math.floor(minion.baseCost * Math.pow(growth, owned + count));
+    }
+    return count === 0 ? { qty: 1, cost: nextCost } : { qty: count, cost: total };
+  }
+
+  function getClaimableScales() {
+    if (state.runGold < ASCEND_BASE) return 0;
+    return Math.floor(Math.sqrt(state.runGold / ASCEND_BASE));
+  }
+
+  // --- Combat, Gold & Unboxing ---
+  function addGold(amount) {
+    if (amount <= 0) return;
+    state.gold += amount;
+    state.runGold += amount;
+    state.lifetimeGold += amount;
+  }
+
+  function dealDamage(dmg) {
+    if (dmg <= 0) return;
+    state.stageHp -= dmg;
+    if (state.stageHp <= 0) {
+      onStageCleared();
+    }
+  }
+
+  function onStageCleared() {
+    const wasBoss = state.isBoss;
+    const clearBonus = Math.max(25, Math.floor(state.stageMaxHp * (wasBoss ? 1.5 : 0.65)));
+    addGold(clearBonus);
+    window.AudioFX.shatter();
+    renderer.celebrateBurst(wasBoss);
+
+    if (wasBoss) {
+      state.bossesDefeated += 1;
+      window.GameSDK.happytime();
+      showToast(`🐉 BOSS DEFEATED! +${formatNum(clearBonus)} Gold + FREE CRATE!`);
+      setupStage(state.stage + 1);
+      openMysteryCrate(true);
+    } else {
+      showToast(`💥 Vault Shattered! +${formatNum(clearBonus)} Bonus Gold!`);
+      setupStage(state.stage + 1);
+    }
+    checkAchievements();
+    renderAllUI();
+  }
+
+  function openMysteryCrate(isFree = false) {
+    const pool = window.GameData.skins.filter((s) => s.weight > 0);
+    const lockedPool = pool.filter((s) => !state.unlockedSkins[s.id]);
+    // Heavily favor unowned skins so players feel awesome progression!
+    const pickPool = (lockedPool.length > 0 && Math.random() < 0.85) ? lockedPool : pool;
+    const totalW = pickPool.reduce((a, b) => a + b.weight, 0);
+    let r = Math.random() * totalW;
+    let picked = pickPool[0];
+    for (const item of pickPool) {
+      r -= item.weight;
+      if (r <= 0) { picked = item; break; }
+    }
+
+    const isNew = !state.unlockedSkins[picked.id];
+    state.unlockedSkins[picked.id] = true;
+    lastUnboxedSkinId = picked.id;
+
+    const bonusGold = isNew
+      ? Math.max(250, Math.floor(getTotalGps() * 20 + state.stageMaxHp * 0.5))
+      : Math.max(600, Math.floor(getTotalGps() * 60 + state.stageMaxHp * 1.5));
+    addGold(bonusGold);
+
+    window.AudioFX.unbox();
+    renderer.celebrateBurst(true);
+    window.GameSDK.happytime();
+
+    const tagEl = document.getElementById('crate-rarity-tag');
+    tagEl.className = `rarity-tag rarity-${picked.rarity}`;
+    tagEl.textContent = isNew ? `${picked.rarity.toUpperCase()} SKIN UNLOCKED!` : `${picked.rarity.toUpperCase()} DUPLICATE JACKPOT!`;
+    document.getElementById('crate-reward-icon').textContent = picked.icon;
+    document.getElementById('crate-reward-name').textContent = picked.name;
+    document.getElementById('crate-reward-desc').textContent = isNew
+      ? `Permanent +${Math.round(picked.bonus * 100)}% Global Gold & DPS added!`
+      : `Already owned — converted into a massive Gold Jackpot!`;
+
+    const bgEl = document.getElementById('crate-bonus-gold');
+    bgEl.textContent = `+${formatNum(bonusGold)} Bonus Gold!`;
+    bgEl.classList.remove('hidden');
+
+    document.getElementById('modal-crate').classList.remove('hidden');
+    window.GameSDK.gameplayStop();
+    checkAchievements();
+    renderAllUI();
+  }
+
+  function triggerFever(durationSec = 12, mult = 3) {
+    const relicBonus = state.relics['relic_fever'] ? 2 : 1;
+    state.feverActive = true;
+    state.feverTimeLeft = Math.max(state.feverTimeLeft, durationSec * relicBonus);
+    state.feverMult = Math.max(state.feverMult, mult);
+    state.feverCharge = 100;
+    state.feversTriggered += 1;
+    window.AudioFX.fever();
+    renderer.celebrateBurst(false);
+    showToast(`🔥 DRAGON FEVER! ${state.feverMult}x GOLD & DPS + 100% CRITS!`);
+  }
+
+  function handleCanvasTap(clientX, clientY) {
+    const rect = renderer.canvas.getBoundingClientRect();
+    const x = clientX - rect.left;
+    const y = clientY - rect.top;
+
+    const hint = document.getElementById('tap-hint');
+    if (hint && !hint.classList.contains('hidden')) hint.classList.add('hidden');
+
+    const wyvernHit = renderer.hitTestWyvern(x, y);
+    if (wyvernHit) {
+      const reward = Math.max(300, Math.floor(getTotalGps() * 30 + getClickPower() * 30));
+      addGold(reward);
+      state.wyvernsCaught += 1;
+      window.AudioFX.wyvern();
+      renderer.pulseClick(wyvernHit.x, wyvernHit.y, `🐉 +${formatNum(reward)}!`, true, '#ffe680');
+      showToast(`🐉 Golden Wyvern Caught! +${formatNum(reward)} Gold!`);
+      checkAchievements();
+      return;
+    }
+
+    state.totalClicks += 1;
+    const critStats = getCritStats();
+    const isCrit = Math.random() < critStats.chance;
+    let power = getClickPower();
+    if (isCrit) power *= critStats.mult;
+
+    addGold(power);
+    dealDamage(power);
+
+    if (!state.feverActive) {
+      const chargeStep = state.relics['relic_fever'] ? 6.5 : 4.5;
+      state.feverCharge = Math.min(100, state.feverCharge + chargeStep);
+      if (state.feverCharge >= 100) triggerFever(12, 3);
+    }
+
+    if (isCrit) window.AudioFX.crit();
+    else window.AudioFX.click(state.feverCharge / 100);
+
+    const label = isCrit ? `CRIT! +${formatNum(power)}` : `+${formatNum(power)}`;
+    renderer.pulseClick(x, y, label, isCrit, state.isBoss ? '#ff4b6e' : '#ffc83d');
+    checkAchievements();
+    renderHudQuick();
+  }
+
+  function buyMinion(id) {
+    const m = window.GameData.minions.find((x) => x.id === id);
+    if (!m) return;
+    const { qty, cost } = getMinionCost(m, state.buyQty);
+    if (state.gold < cost) return;
+    state.gold -= cost;
+    state.minions[id] = (state.minions[id] || 0) + qty;
+    window.AudioFX.buy();
+    checkAchievements();
+    renderAllUI();
+  }
+
+  function buyUpgrade(id) {
+    if (state.upgrades[id]) return;
+    const u = window.GameData.upgrades.find((x) => x.id === id);
+    if (!u || state.gold < u.cost) return;
+    state.gold -= u.cost;
+    state.upgrades[id] = true;
+    window.AudioFX.buy();
+    showToast(`⚡ Unlocked: ${u.name}!`);
+    renderAllUI();
+  }
+
+  function buyRelic(id) {
+    if (state.relics[id]) return;
+    const r = window.GameData.relics.find((x) => x.id === id);
+    if (!r || state.scales < r.cost) return;
+    state.scales -= r.cost;
+    state.relics[id] = true;
+    window.AudioFX.evolve();
+    showToast(`👑 Permanent Relic Unlocked: ${r.name}!`);
+    renderAllUI();
+  }
+
+  function doAscend() {
+    const claimable = getClaimableScales();
+    if (claimable <= 0) return;
+    state.scales += claimable;
+    state.ascensions += 1;
+    state.gold = state.relics['relic_start'] ? 2500 : 0;
+    state.runGold = 0;
+    state.minions = {};
+    state.upgrades = {};
+    state.feverCharge = 0;
+    state.feverActive = false;
+    state.feverTimeLeft = 0;
+    setupStage(1);
+
+    window.AudioFX.evolve();
+    renderer.celebrateBurst(true);
+    window.GameSDK.happytime();
+    showToast(`👑 Ascended! Earned +${claimable} Dragon Scales!`);
+    checkAchievements();
+    saveGame();
+    renderAllUI();
+  }
+
+  function checkAchievements() {
+    let unlockedAny = false;
+    for (const a of window.GameData.achievements) {
+      if (!state.achievements[a.id] && a.check(state)) {
+        state.achievements[a.id] = true;
+        unlockedAny = true;
+        window.AudioFX.achievement();
+        showToast(`🏆 Achievement: ${a.name} (+5% All)`);
+      }
+    }
+    if (unlockedAny) renderAchievements();
+  }
+
+  // --- Rewarded Ad Hooks ---
+  function bindAdButtons() {
+    document.getElementById('ad-btn-2x').addEventListener('click', () => {
+      window.GameSDK.requestRewardedAd(() => {
+        state.ad2xTimeLeft += 180;
+        window.AudioFX.evolve();
+        showToast('⚡ 2x Gold & Swarm DPS Activated for 3 Minutes!');
+        renderAllUI();
+      });
+    });
+
+    document.getElementById('ad-btn-fever').addEventListener('click', () => {
+      window.GameSDK.requestRewardedAd(() => {
+        triggerFever(15, 4);
+        renderAllUI();
+      });
+    });
+
+    document.getElementById('ad-btn-crate').addEventListener('click', () => {
+      window.GameSDK.requestRewardedAd(() => {
+        openMysteryCrate(true);
+      });
+    });
+  }
+
+  // --- Save / Load / Offline ---
+  function saveGame(manual = false) {
+    state.lastSavedAt = Date.now();
+    window.GameSDK.saveData({
+      gold: state.gold,
+      lifetimeGold: state.lifetimeGold,
+      runGold: state.runGold,
+      totalClicks: state.totalClicks,
+      scales: state.scales,
+      ascensions: state.ascensions,
+      feversTriggered: state.feversTriggered,
+      wyvernsCaught: state.wyvernsCaught,
+      bossesDefeated: state.bossesDefeated,
+      cratesOpened: state.cratesOpened,
+      stage: state.stage,
+      stageHp: state.stageHp,
+      minions: state.minions,
+      upgrades: state.upgrades,
+      relics: state.relics,
+      achievements: state.achievements,
+      unlockedSkins: state.unlockedSkins,
+      equippedSkin: state.equippedSkin,
+      lastSavedAt: state.lastSavedAt
+    });
+    if (manual) showToast('💾 Vault Progress Saved!');
+  }
+
+  function loadGame() {
+    const saved = window.GameSDK.loadData();
+    if (!saved) { setupStage(1); return; }
+    Object.assign(state, {
+      gold: saved.gold || 0,
+      lifetimeGold: saved.lifetimeGold || 0,
+      runGold: saved.runGold || 0,
+      totalClicks: saved.totalClicks || 0,
+      scales: saved.scales || 0,
+      ascensions: saved.ascensions || 0,
+      feversTriggered: saved.feversTriggered || 0,
+      wyvernsCaught: saved.wyvernsCaught || 0,
+      bossesDefeated: saved.bossesDefeated || 0,
+      cratesOpened: saved.cratesOpened || 0,
+      minions: saved.minions || {},
+      upgrades: saved.upgrades || {},
+      relics: saved.relics || {},
+      achievements: saved.achievements || {},
+      unlockedSkins: saved.unlockedSkins || { classic: true },
+      equippedSkin: saved.equippedSkin || 'classic',
+      lastSavedAt: saved.lastSavedAt || Date.now()
+    });
+    setupStage(saved.stage || 1);
+    if (saved.stageHp && saved.stageHp > 0 && saved.stageHp <= state.stageMaxHp) {
+      state.stageHp = saved.stageHp;
+    }
+
+    const elapsedSec = Math.min(4 * 3600, Math.floor((Date.now() - state.lastSavedAt) / 1000));
+    const gps = getTotalGps();
+    if (elapsedSec >= 60 && gps > 0) {
+      pendingOfflineGold = Math.floor(gps * elapsedSec * 0.5);
+      if (pendingOfflineGold > 0) {
+        const mins = Math.floor(elapsedSec / 60);
+        document.getElementById('offline-time-text').textContent =
+          `Your swarm raided vaults for ${mins} minute${mins === 1 ? '' : 's'} while you were away!`;
+        document.getElementById('offline-gold-amount').textContent = `+${formatNum(pendingOfflineGold)}`;
+        document.getElementById('modal-offline').classList.remove('hidden');
+        window.GameSDK.gameplayStop();
+      }
+    }
+  }
+
+  // --- UI Rendering ---
+  function showToast(msg) {
+    const wrap = document.getElementById('toast-container');
+    const el = document.createElement('div');
+    el.className = 'toast';
+    el.textContent = msg;
+    wrap.appendChild(el);
+    setTimeout(() => {
+      el.style.opacity = '0';
+      el.style.transition = 'opacity 0.3s';
+      setTimeout(() => el.remove(), 320);
+    }, 2600);
+  }
+
+  function renderHudQuick() {
+    document.getElementById('gold-display').textContent = formatNum(state.gold);
+    document.getElementById('gps-display').textContent = `${formatNum(getTotalGps())}/s`;
+
+    const scalesPill = document.getElementById('scales-pill');
+    if (state.scales > 0 || state.ascensions > 0) {
+      scalesPill.style.display = 'flex';
+      document.getElementById('scales-display').textContent = formatNum(state.scales);
+    }
+
+    const stageLabel = getStageDisplayName();
+    document.getElementById('tier-badge').textContent = stageLabel;
+    document.getElementById('stage-name-label').textContent = stageLabel;
+    const hpPct = Math.max(0, Math.min(100, (state.stageHp / state.stageMaxHp) * 100));
+    document.getElementById('hp-bar-fill').style.width = `${hpPct}%`;
+    document.getElementById('stage-hp-text').textContent = `${formatNum(Math.ceil(state.stageHp))} / ${formatNum(state.stageMaxHp)} HP`;
+
+    const feverAdBtn = document.getElementById('ad-btn-fever');
+    if (state.isBoss) {
+      document.getElementById('boss-timer-badge').textContent = `⏱️ ${Math.max(0, state.bossTimeLeft).toFixed(1)}s`;
+      if (state.bossTimeLeft <= 14 && !state.feverActive) {
+        feverAdBtn.classList.add('pulse-urgent');
+      } else {
+        feverAdBtn.classList.remove('pulse-urgent');
+      }
+    } else {
+      feverAdBtn.classList.remove('pulse-urgent');
+    }
+
+    // Fever Bar
+    const feverBox = document.querySelector('.fever-container');
+    const feverFill = document.getElementById('fever-bar-fill');
+    const feverStatus = document.getElementById('fever-status');
+    if (state.feverActive) {
+      feverBox.classList.add('fever-active');
+      feverFill.style.width = '100%';
+      feverStatus.textContent = `${state.feverMult}x ACTIVE (${Math.ceil(state.feverTimeLeft)}s)`;
+    } else {
+      feverBox.classList.remove('fever-active');
+      feverFill.style.width = `${state.feverCharge}%`;
+      feverStatus.textContent = `${Math.floor(state.feverCharge)}%`;
+    }
+
+    const boostsEl = document.getElementById('active-boosts');
+    let chipsHtml = '';
+    if (state.ad2xTimeLeft > 0) {
+      const m = Math.floor(state.ad2xTimeLeft / 60);
+      const s = Math.floor(state.ad2xTimeLeft % 60).toString().padStart(2, '0');
+      chipsHtml += `<span class="boost-chip">⚡ 2x All ${m}:${s}</span>`;
+    }
+    if (state.feverActive) {
+      chipsHtml += `<span class="boost-chip fire">🔥 ${state.feverMult}x Fever ${Math.ceil(state.feverTimeLeft)}s</span>`;
+    }
+    boostsEl.innerHTML = chipsHtml;
+  }
+
+  function renderMinions() {
+    const list = document.getElementById('minions-list');
+    const globalMult = getGlobalMultiplier();
+    list.innerHTML = window.GameData.minions.map((m) => {
+      const owned = state.minions[m.id] || 0;
+      const { qty, cost } = getMinionCost(m, state.buyQty);
+      const canBuy = state.gold >= cost;
+      const gpsEach = getMinionGps(m) * globalMult;
+      return `
+        <div class="shop-card ${canBuy ? 'affordable' : 'locked'}" data-minion="${m.id}">
+          <div class="card-icon">${m.icon}</div>
+          <div class="card-info">
+            <div class="card-title-row">
+              <span class="card-name">${m.name}</span>
+              <span class="card-owned">x${owned}</span>
+            </div>
+            <div class="card-desc">${m.desc}</div>
+          </div>
+          <div class="card-price-col">
+            <div class="card-price">🪙 ${formatNum(cost)}</div>
+            <div class="card-price-sub">+${formatNum(gpsEach * qty)}/s${qty > 1 ? ` (x${qty})` : ''}</div>
+          </div>
+        </div>
+      `;
+    }).join('');
+  }
+
+  function renderUpgrades() {
+    const list = document.getElementById('upgrades-list');
+    let hasAffordable = false;
+    const sorted = [...window.GameData.upgrades].sort((a, b) => {
+      const pa = state.upgrades[a.id] ? 1 : 0;
+      const pb = state.upgrades[b.id] ? 1 : 0;
+      return pa !== pb ? pa - pb : a.cost - b.cost;
+    });
+
+    list.innerHTML = sorted.map((u) => {
+      const bought = !!state.upgrades[u.id];
+      const canBuy = !bought && state.gold >= u.cost;
+      if (canBuy) hasAffordable = true;
+      const cls = bought ? 'purchased' : (canBuy ? 'affordable' : 'locked');
+      return `
+        <div class="shop-card ${cls}" data-upgrade="${u.id}">
+          <div class="card-icon">${u.icon}</div>
+          <div class="card-info">
+            <div class="card-title-row">
+              <span class="card-name">${u.name}</span>
+              ${bought ? '<span class="card-owned">OWNED</span>' : ''}
+            </div>
+            <div class="card-desc">${u.desc}</div>
+          </div>
+          <div class="card-price-col">
+            <div class="card-price">${bought ? '✓' : `🪙 ${formatNum(u.cost)}`}</div>
+          </div>
+        </div>
+      `;
+    }).join('');
+    document.getElementById('upgrade-dot').style.display = hasAffordable ? 'inline-block' : 'none';
+  }
+
+  function renderSkins() {
+    const unlockedCount = Object.keys(state.unlockedSkins).length;
+    document.getElementById('skins-count').textContent = `${unlockedCount}/${window.GameData.skins.length}`;
+    document.getElementById('skins-bonus').textContent = `+${Math.round((getSkinsBonusMult() - 1) * 100)}%`;
+
+    const crateCost = getCrateCost();
+    const buyBtn = document.getElementById('btn-buy-crate');
+    document.getElementById('crate-cost-text').textContent = formatNum(crateCost);
+    buyBtn.disabled = state.gold < crateCost;
+    document.getElementById('skins-dot').style.display = (state.gold >= crateCost) ? 'inline-block' : 'none';
+
+    const grid = document.getElementById('skins-grid');
+    grid.innerHTML = window.GameData.skins.map((sk) => {
+      const unlocked = !!state.unlockedSkins[sk.id];
+      const equipped = state.equippedSkin === sk.id;
+      return `
+        <div class="skin-card ${unlocked ? 'unlocked' : 'locked'} ${equipped ? 'equipped' : ''}" data-skin="${sk.id}">
+          <div class="rarity-tag rarity-${sk.rarity}">${sk.rarity}</div>
+          <div class="skin-emoji">${unlocked ? sk.icon : '🔒'}</div>
+          <div class="skin-name">${unlocked ? sk.name : '???'}</div>
+          <div class="skin-bonus">${equipped ? 'EQUIPPED' : (sk.bonus > 0 ? `+${Math.round(sk.bonus * 100)}% All` : 'Default')}</div>
+        </div>
+      `;
+    }).join('');
+  }
+
+  function renderAscension() {
+    const claimable = getClaimableScales();
+    document.getElementById('ascend-current-scales').textContent = formatNum(state.scales);
+    document.getElementById('ascend-pending-scales').textContent = `+${formatNum(claimable)}`;
+    document.getElementById('btn-ascend').disabled = claimable <= 0;
+    document.getElementById('ascend-dot').style.display = claimable > 0 ? 'inline-block' : 'none';
+
+    const reqEl = document.getElementById('ascend-next-req');
+    if (claimable <= 0) {
+      reqEl.textContent = `Run Gold: ${formatNum(state.runGold)} / ${formatNum(ASCEND_BASE)} for your first Scale`;
+    } else {
+      const nextScaleGoal = Math.pow(claimable + 1, 2) * ASCEND_BASE;
+      reqEl.textContent = `Next Scale at ${formatNum(nextScaleGoal)} Run Gold`;
+    }
+
+    document.getElementById('relics-list').innerHTML = window.GameData.relics.map((r) => {
+      const bought = !!state.relics[r.id];
+      const canBuy = !bought && state.scales >= r.cost;
+      const cls = bought ? 'purchased' : (canBuy ? 'affordable' : 'locked');
+      return `
+        <div class="shop-card ${cls}" data-relic="${r.id}">
+          <div class="card-icon">${r.icon}</div>
+          <div class="card-info">
+            <div class="card-title-row">
+              <span class="card-name">${r.name}</span>
+              ${bought ? '<span class="card-owned">OWNED</span>' : ''}
+            </div>
+            <div class="card-desc">${r.desc}</div>
+          </div>
+          <div class="card-price-col">
+            <div class="card-price">${bought ? '✓' : `👑 ${r.cost}`}</div>
+          </div>
+        </div>
+      `;
+    }).join('');
+  }
+
+  function renderAchievements() {
+    const unlockedCount = Object.keys(state.achievements).length;
+    document.getElementById('ach-count').textContent = `${unlockedCount}/${window.GameData.achievements.length}`;
+    document.getElementById('achievements-list').innerHTML = window.GameData.achievements.map((a) => {
+      const done = !!state.achievements[a.id];
+      return `
+        <div class="shop-card ${done ? 'purchased' : 'locked'}">
+          <div class="card-icon">${done ? a.icon : '🔒'}</div>
+          <div class="card-info">
+            <div class="card-title-row">
+              <span class="card-name">${a.name}</span>
+              <span class="card-owned">${done ? 'DONE' : '+5%'}</span>
+            </div>
+            <div class="card-desc">${a.desc}</div>
+          </div>
+        </div>
+      `;
+    }).join('');
+  }
+
+  function renderAllUI() {
+    renderHudQuick();
+    renderMinions();
+    renderUpgrades();
+    renderSkins();
+    renderAscension();
+    renderAchievements();
+  }
+
+  // --- Main Loop ---
+  function gameLoop(now) {
+    const dt = Math.min(0.1, (now - lastFrame) / 1000);
+    lastFrame = now;
+
+    if (!window.GameSDK.isAdPlaying) {
+      const gps = getTotalGps();
+      if (gps > 0) {
+        addGold(gps * dt);
+        dealDamage(gps * dt);
+      }
+
+      // Boss 30s countdown
+      if (state.isBoss) {
+        state.bossTimeLeft -= dt;
+        if (state.bossTimeLeft <= 0) {
+          showToast('⏱️ Boss Escaped! Upgrade your Swarm & try again!');
+          setupStage(state.stage); // Reset boss HP & 30s timer so player can retry without losing progress
+        }
+      }
+
+      // Fever timer
+      if (state.feverActive) {
+        state.feverTimeLeft -= dt;
+        if (state.feverTimeLeft <= 0) {
+          state.feverActive = false;
+          state.feverTimeLeft = 0;
+          state.feverCharge = 0;
+          state.feverMult = 3;
+        }
+      } else if (state.feverCharge > 0) {
+        state.feverCharge = Math.max(0, state.feverCharge - dt * 5.2);
+      }
+
+      if (state.ad2xTimeLeft > 0) state.ad2xTimeLeft = Math.max(0, state.ad2xTimeLeft - dt);
+
+      state.wyvernCooldown -= dt;
+      if (state.wyvernCooldown <= 0 && !renderer.wyvern) {
+        renderer.spawnWyvern();
+        state.wyvernCooldown = 35 + Math.random() * 20;
+      }
+
+      renderer.update(dt, state);
+      renderer.draw(state);
+
+      uiTimer += dt;
+      if (uiTimer >= 0.2) {
+        uiTimer = 0;
+        checkAchievements();
+        renderHudQuick();
+        renderMinions();
+        renderUpgrades();
+        renderSkins();
+        renderAscension();
+      }
+
+      saveTimer += dt;
+      if (saveTimer >= 10) {
+        saveTimer = 0;
+        saveGame(false);
+      }
+    }
+
+    requestAnimationFrame(gameLoop);
+  }
+
+  // --- Init ---
+  function init() {
+    const canvas = document.getElementById('game-canvas');
+    const stage = document.getElementById('canvas-stage');
+    renderer = new HoardRenderer(canvas, stage);
+
+    loadGame();
+    window.GameSDK.init();
+    renderAllUI();
+
+    canvas.addEventListener('pointerdown', (e) => {
+      e.preventDefault();
+      handleCanvasTap(e.clientX, e.clientY);
+    });
+
+    // Spacebar tap / hold support
+    let spaceCooldown = 0;
+    window.addEventListener('keydown', (e) => {
+      if (e.code === 'Space') {
+        e.preventDefault();
+        const now = performance.now();
+        if (now - spaceCooldown < 95) return;
+        spaceCooldown = now;
+        const rect = canvas.getBoundingClientRect();
+        handleCanvasTap(rect.left + rect.width / 2, rect.top + rect.height / 2);
+      }
+    });
+
+    document.querySelectorAll('.tab-btn').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        document.querySelectorAll('.tab-btn').forEach((b) => b.classList.remove('active'));
+        document.querySelectorAll('.tab-content').forEach((c) => c.classList.remove('active'));
+        btn.classList.add('active');
+        document.getElementById(`tab-${btn.dataset.tab}`).classList.add('active');
+      });
+    });
+
+    document.querySelectorAll('.qty-btn').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        document.querySelectorAll('.qty-btn').forEach((b) => b.classList.remove('active'));
+        btn.classList.add('active');
+        state.buyQty = btn.dataset.qty === 'max' ? 'max' : parseInt(btn.dataset.qty, 10);
+        renderMinions();
+      });
+    });
+
+    document.getElementById('minions-list').addEventListener('click', (e) => {
+      const card = e.target.closest('[data-minion]');
+      if (card) buyMinion(card.dataset.minion);
+    });
+    document.getElementById('upgrades-list').addEventListener('click', (e) => {
+      const card = e.target.closest('[data-upgrade]');
+      if (card) buyUpgrade(card.dataset.upgrade);
+    });
+    document.getElementById('relics-list').addEventListener('click', (e) => {
+      const card = e.target.closest('[data-relic]');
+      if (card) buyRelic(card.dataset.relic);
+    });
+    document.getElementById('skins-grid').addEventListener('click', (e) => {
+      const card = e.target.closest('[data-skin]');
+      if (!card) return;
+      const sid = card.dataset.skin;
+      if (state.unlockedSkins[sid]) {
+        state.equippedSkin = sid;
+        window.AudioFX.buy();
+        renderSkins();
+      }
+    });
+
+    document.getElementById('btn-buy-crate').addEventListener('click', () => {
+      const cost = getCrateCost();
+      if (state.gold < cost) return;
+      state.gold -= cost;
+      state.cratesOpened += 1;
+      openMysteryCrate(false);
+    });
+
+    document.getElementById('btn-crate-equip').addEventListener('click', () => {
+      if (lastUnboxedSkinId) state.equippedSkin = lastUnboxedSkinId;
+      document.getElementById('modal-crate').classList.add('hidden');
+      window.GameSDK.gameplayStart();
+      renderSkins();
+    });
+    document.getElementById('btn-crate-close').addEventListener('click', () => {
+      document.getElementById('modal-crate').classList.add('hidden');
+      window.GameSDK.gameplayStart();
+    });
+
+    document.getElementById('btn-ascend').addEventListener('click', doAscend);
+
+    const muteBtn = document.getElementById('btn-mute');
+    muteBtn.addEventListener('click', () => {
+      const muted = window.AudioFX.toggleMute();
+      muteBtn.textContent = muted ? '🔇' : '🔊';
+    });
+    document.getElementById('btn-save').addEventListener('click', () => saveGame(true));
+
+    document.getElementById('btn-settings').addEventListener('click', () => {
+      window.GameSDK.gameplayStop();
+      document.getElementById('stats-summary').innerHTML = `
+        <div class="stats-row"><span>Current Stage</span><strong>Stage ${state.stage}</strong></div>
+        <div class="stats-row"><span>Bosses Defeated</span><strong>${state.bossesDefeated}</strong></div>
+        <div class="stats-row"><span>Skins Unlocked</span><strong>${Object.keys(state.unlockedSkins).length}/${window.GameData.skins.length}</strong></div>
+        <div class="stats-row"><span>Lifetime Gold</span><strong>${formatNum(state.lifetimeGold)}</strong></div>
+        <div class="stats-row"><span>Click Power</span><strong>${formatNum(getClickPower())}</strong></div>
+        <div class="stats-row"><span>Global Multiplier</span><strong>x${getGlobalMultiplier().toFixed(2)}</strong></div>
+        <div class="stats-row"><span>Ascensions</span><strong>${state.ascensions}</strong></div>
+      `;
+      document.getElementById('modal-settings').classList.remove('hidden');
+    });
+    document.getElementById('btn-close-settings').addEventListener('click', () => {
+      document.getElementById('modal-settings').classList.add('hidden');
+      window.GameSDK.gameplayStart();
+    });
+    document.getElementById('btn-hard-reset').addEventListener('click', () => {
+      if (confirm('Erase all progress including Dragon Scales & Skins?')) {
+        window.GameSDK.clearData();
+        location.reload();
+      }
+    });
+
+    document.getElementById('btn-offline-claim').addEventListener('click', () => {
+      addGold(pendingOfflineGold);
+      pendingOfflineGold = 0;
+      document.getElementById('modal-offline').classList.add('hidden');
+      window.AudioFX.buy();
+      window.GameSDK.gameplayStart();
+      renderAllUI();
+    });
+    document.getElementById('btn-offline-2x').addEventListener('click', () => {
+      const doubled = pendingOfflineGold * 2;
+      document.getElementById('modal-offline').classList.add('hidden');
+      window.GameSDK.requestRewardedAd(() => {
+        addGold(doubled);
+        pendingOfflineGold = 0;
+        window.AudioFX.evolve();
+        showToast(`💰 Claimed 2x Offline Gold: +${formatNum(doubled)}!`);
+        renderAllUI();
+      }, () => {
+        addGold(pendingOfflineGold);
+        pendingOfflineGold = 0;
+        renderAllUI();
+      });
+    });
+
+    bindAdButtons();
+    if (window.initRetentionModule) {
+      window.initRetentionModule({
+        gameId: 'dragon_hoard',
+        currencyName: 'Gold',
+        symbol: '🪙',
+        getBaseReward: () => Math.max(400, Math.floor(getTotalGps() * 25 + state.stageMaxHp)),
+        grant: (amt, msg) => { addGold(amt); window.AudioFX.evolve(); showToast(msg); renderAllUI(); saveGame(false); }
+      });
+    }
+    window.addEventListener('beforeunload', () => saveGame(false));
+    requestAnimationFrame(gameLoop);
+  }
+
+  window.addEventListener('DOMContentLoaded', init);
+})();
+
+</script>
+</body>
+</html>

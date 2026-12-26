@@ -1,0 +1,1372 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Night Shift 1999: Anomaly Protocol</title>
+  <meta name="description" content="Monitor Sector 7 from 00:00 to 06:00 on a 1999 CRT terminal. Follow the Night Shift Rules, spot CCTV anomalies, and survive 5 escalating nights." />
+  <script src="https://sdk.crazygames.com/crazygames-sdk-v3.js"></script>
+  <style>
+:root {
+  --bg: #050a08;
+  --panel: #0a1410;
+  --card: #0e1d17;
+  --green: #33ff99;
+  --green-dim: #1b8a55;
+  --amber: #ffb833;
+  --red: #ff3b5c;
+  --text: #d8ffe9;
+  --muted: #6ea88c;
+}
+
+* { box-sizing: border-box; margin: 0; padding: 0; user-select: none; -webkit-user-select: none; }
+
+html, body, #app {
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  background: var(--bg);
+  color: var(--text);
+  font-family: 'Consolas', 'Courier New', monospace;
+}
+
+/* Subtle CRT Scanline Overlay */
+.crt-scanlines {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  z-index: 90;
+  background: repeating-linear-gradient(
+    0deg,
+    rgba(0, 0, 0, 0.16) 0px,
+    rgba(0, 0, 0, 0.16) 1px,
+    transparent 1px,
+    transparent 3px
+  );
+}
+
+#app { display: flex; flex-direction: column; }
+
+/* OS Header */
+.os-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 8px 14px;
+  background: #08120e;
+  border-bottom: 1px solid var(--green-dim);
+  flex-shrink: 0;
+  font-size: 12px;
+}
+
+.os-title { display: flex; align-items: center; gap: 8px; font-weight: 700; color: var(--green); letter-spacing: 0.8px; }
+.rec-dot { width: 9px; height: 9px; border-radius: 50%; background: var(--red); box-shadow: 0 0 8px var(--red); animation: blink 1s infinite; }
+@keyframes blink { 0%, 100% { opacity: 1; } 50% { opacity: 0.25; } }
+
+.os-metrics { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.metric-chip { padding: 3px 9px; border: 1px solid var(--green-dim); border-radius: 4px; background: var(--card); font-weight: 700; font-size: 12px; }
+.clock-chip { color: var(--amber); border-color: rgba(255, 184, 51, 0.5); }
+.clock-chip.cursed { color: var(--red); border-color: var(--red); box-shadow: 0 0 12px rgba(255, 59, 92, 0.6); animation: blink 0.45s infinite; }
+.pay-chip { color: var(--green); }
+.os-btn { padding: 3px 8px; border: 1px solid var(--green-dim); border-radius: 4px; background: var(--card); color: var(--text); cursor: pointer; }
+
+/* Main Grid */
+.terminal-grid {
+  display: flex;
+  flex: 1;
+  min-height: 0;
+  overflow: hidden;
+}
+
+/* Left Rules Panel */
+.rules-panel {
+  width: 310px;
+  background: var(--panel);
+  border-right: 1px solid var(--green-dim);
+  display: flex;
+  flex-direction: column;
+  padding: 10px;
+  gap: 10px;
+  flex-shrink: 0;
+}
+
+.panel-header {
+  font-size: 11px;
+  font-weight: 900;
+  letter-spacing: 1px;
+  color: var(--amber);
+  border-bottom: 1px solid rgba(51, 255, 153, 0.2);
+  padding-bottom: 5px;
+  margin-bottom: 6px;
+}
+
+.rules-list { display: flex; flex-direction: column; gap: 7px; overflow-y: auto; flex: 1; }
+.rule-item {
+  padding: 8px 9px;
+  border-left: 3px solid var(--green);
+  background: rgba(51, 255, 153, 0.06);
+  font-size: 12px;
+  line-height: 1.4;
+}
+.rule-item.eerie {
+  border-left-color: var(--red);
+  background: rgba(255, 59, 92, 0.1);
+  color: #ffc2cc;
+}
+
+.log-box { height: 125px; display: flex; flex-direction: column; }
+.sys-log { flex: 1; overflow-y: auto; font-size: 11px; color: var(--muted); display: flex; flex-direction: column; gap: 3px; }
+.log-err { color: var(--red); font-weight: 700; }
+.log-ok { color: var(--green); }
+
+/* Right Monitor Panel */
+.monitor-panel {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  padding: 12px 14px;
+  gap: 10px;
+  min-width: 0;
+}
+
+.monitor-top {
+  flex: 1;
+  display: grid;
+  grid-template-columns: 1.15fr 1fr;
+  gap: 12px;
+  min-height: 0;
+}
+
+.cctv-frame {
+  position: relative;
+  border: 2px solid var(--green-dim);
+  border-radius: 8px;
+  background: #020504;
+  overflow: hidden;
+  box-shadow: inset 0 0 30px rgba(0, 0, 0, 0.9);
+}
+
+.cctv-overlay-top {
+  position: absolute;
+  top: 8px; left: 10px; right: 10px;
+  display: flex;
+  justify-content: space-between;
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--green);
+  z-index: 5;
+  pointer-events: none;
+  text-shadow: 0 0 6px #000;
+}
+#cam-rec { color: var(--red); }
+
+#cctv-canvas { width: 100%; height: 100%; display: block; }
+
+.glitch-msg {
+  position: absolute;
+  bottom: 14px; left: 50%;
+  transform: translateX(-50%);
+  padding: 4px 12px;
+  background: rgba(255, 30, 60, 0.85);
+  color: #fff;
+  font-size: 13px;
+  font-weight: 900;
+  letter-spacing: 2px;
+  z-index: 6;
+  animation: blink 0.28s infinite;
+}
+.glitch-msg.hidden { display: none; }
+
+/* Visitor Dossier */
+.dossier-card {
+  border: 2px solid var(--green-dim);
+  border-radius: 8px;
+  background: var(--card);
+  padding: 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  overflow-y: auto;
+}
+.dossier-card.flash-bad { border-color: var(--red); box-shadow: 0 0 24px rgba(255, 59, 92, 0.5); }
+.dossier-card.flash-ok { border-color: var(--green); box-shadow: 0 0 20px rgba(51, 255, 153, 0.4); }
+
+.dossier-head {
+  font-size: 13px;
+  font-weight: 900;
+  color: var(--green);
+  border-bottom: 1px dashed var(--green-dim);
+  padding-bottom: 6px;
+  letter-spacing: 1px;
+}
+
+.dossier-row {
+  display: flex;
+  justify-content: space-between;
+  gap: 10px;
+  font-size: 13px;
+  padding: 6px 8px;
+  background: rgba(0, 0, 0, 0.35);
+  border-radius: 4px;
+}
+.dossier-row span { color: var(--muted); flex-shrink: 0; }
+.dossier-row strong { color: var(--text); text-align: right; word-break: break-word; }
+
+.scan-result {
+  margin-top: auto;
+  padding: 8px 10px;
+  border-radius: 5px;
+  font-size: 12px;
+  font-weight: 900;
+  text-align: center;
+  border: 1px solid var(--amber);
+  background: rgba(255, 184, 51, 0.14);
+  color: var(--amber);
+}
+.scan-result.hidden { display: none; }
+
+/* Timer */
+.timer-bar-wrap { flex-shrink: 0; }
+.timer-bar-label { display: flex; justify-content: space-between; font-size: 11px; color: var(--muted); margin-bottom: 4px; }
+.timer-track { width: 100%; height: 9px; background: #0c1a14; border: 1px solid var(--green-dim); border-radius: 4px; overflow: hidden; }
+.timer-fill { height: 100%; width: 100%; background: var(--green); transition: width 0.08s linear; }
+.timer-fill.low { background: var(--red); }
+
+/* Decision Buttons */
+.decision-bar {
+  display: grid;
+  grid-template-columns: 1.3fr 0.9fr 1.3fr;
+  gap: 10px;
+  flex-shrink: 0;
+}
+
+.dec-btn {
+  padding: 13px 10px;
+  border-radius: 8px;
+  border: 2px solid;
+  font-family: inherit;
+  font-size: 14px;
+  font-weight: 900;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  transition: transform 0.1s, filter 0.15s;
+}
+.dec-btn:hover { filter: brightness(1.16); transform: translateY(-1px); }
+.dec-btn:active { transform: scale(0.97); }
+
+.btn-approve { background: rgba(24, 128, 76, 0.35); border-color: var(--green); color: var(--green); }
+.btn-quarantine { background: rgba(168, 28, 56, 0.35); border-color: var(--red); color: #ff859d; }
+.btn-scan { background: rgba(176, 118, 12, 0.35); border-color: var(--amber); color: var(--amber); font-size: 12px; }
+.dec-key, .ad-pill { padding: 2px 6px; border-radius: 4px; background: rgba(0, 0, 0, 0.45); font-size: 10px; }
+
+/* Modals */
+.modal-overlay {
+  position: fixed;
+  inset: 0;
+  background: rgba(2, 6, 4, 0.88);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 16px;
+  z-index: 60;
+}
+.modal-overlay.hidden { display: none; }
+
+.modal-box {
+  width: 100%;
+  max-width: 500px;
+  background: var(--panel);
+  border: 2px solid var(--green);
+  border-radius: 10px;
+  padding: 22px;
+  text-align: center;
+  box-shadow: 0 0 40px rgba(51, 255, 153, 0.18);
+}
+.small-box { max-width: 340px; }
+.crt-tag { display: inline-block; padding: 3px 10px; border: 1px solid var(--amber); color: var(--amber); font-size: 10px; font-weight: 900; letter-spacing: 1px; margin-bottom: 8px; }
+.modal-box h1 { font-size: 32px; color: var(--green); letter-spacing: 2px; margin-bottom: 8px; text-shadow: 0 0 12px rgba(51, 255, 153, 0.45); }
+.modal-box h2 { font-size: 22px; color: var(--green); margin-bottom: 8px; }
+.modal-sub { font-size: 12px; color: var(--muted); line-height: 1.5; margin-bottom: 14px; }
+
+.menu-stats {
+  display: flex;
+  justify-content: space-around;
+  padding: 8px;
+  background: rgba(0,0,0,0.4);
+  border: 1px solid var(--green-dim);
+  border-radius: 6px;
+  margin-bottom: 14px;
+  font-size: 12px;
+}
+.menu-stats strong { color: var(--amber); }
+
+.crt-primary-btn, .crt-ad-btn, .crt-sec-btn {
+  width: 100%;
+  padding: 12px;
+  border-radius: 6px;
+  font-family: inherit;
+  font-size: 14px;
+  font-weight: 900;
+  cursor: pointer;
+  margin-bottom: 8px;
+}
+.crt-primary-btn { background: var(--green); color: #04100a; border: none; }
+.crt-ad-btn { background: var(--amber); color: #1a1000; border: none; }
+.crt-sec-btn { background: var(--card); color: var(--text); border: 1px solid var(--green-dim); }
+.hidden { display: none !important; }
+
+.upgrade-strip { margin-top: 10px; text-align: left; }
+.upgrade-head { font-size: 11px; color: var(--amber); font-weight: 900; margin-bottom: 6px; text-align: center; }
+.term-upgrades { display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; }
+.upg-btn {
+  padding: 8px;
+  border: 1px solid var(--green-dim);
+  border-radius: 6px;
+  background: var(--card);
+  color: var(--text);
+  font-family: inherit;
+  font-size: 11px;
+  cursor: pointer;
+  text-align: left;
+}
+.upg-btn:disabled { opacity: 0.45; cursor: not-allowed; }
+.upg-btn strong { color: var(--amber); display: block; margin-top: 2px; }
+
+.ad-sim-num { font-size: 44px; font-weight: 900; color: var(--amber); }
+
+@media (max-width: 820px) {
+  .terminal-grid { flex-direction: column; }
+  .rules-panel { width: 100%; max-height: 155px; border-right: none; border-bottom: 1px solid var(--green-dim); }
+  .log-box { display: none; }
+  .monitor-top { grid-template-columns: 1fr; }
+  .cctv-frame { min-height: 155px; }
+  .dec-btn { padding: 10px 6px; font-size: 12px; }
+}
+
+</style>
+</head>
+<body>
+  <div class="crt-scanlines"></div>
+  <div id="app">
+    <!-- Top OS Status Bar -->
+    <header class="os-bar">
+      <div class="os-title">
+        <span class="rec-dot"></span>
+        <span>WARDEN-OS v4.99 // SECTOR-7 SECURITY TERMINAL</span>
+      </div>
+      <div class="os-metrics">
+        <span class="metric-chip" id="hud-night">NIGHT 1/5</span>
+        <span class="metric-chip clock-chip" id="hud-clock">00:00 AM</span>
+        <span class="metric-chip sanity-chip" id="hud-sanity">SANITY: ❤️❤️❤️</span>
+        <span class="metric-chip pay-chip" id="hud-pay">$0</span>
+        <button id="btn-mute" class="os-btn" title="Mute">🔊</button>
+      </div>
+    </header>
+
+    <!-- Main Split Terminal -->
+    <main class="terminal-grid">
+      <!-- Left: Nightly Protocol Rulebook -->
+      <aside class="rules-panel">
+        <div class="panel-header">📋 NIGHT SHIFT PROTOCOL</div>
+        <div id="rules-list" class="rules-list"></div>
+        <div class="log-box">
+          <div class="panel-header">📡 SYSTEM LOG</div>
+          <div id="sys-log" class="sys-log"></div>
+        </div>
+      </aside>
+
+      <!-- Center/Right: Live CCTV + ID Dossier + Decision Controls -->
+      <section class="monitor-panel">
+        <div class="monitor-top">
+          <!-- Live Procedural CRT CCTV Canvas -->
+          <div class="cctv-frame">
+            <div class="cctv-overlay-top">
+              <span id="cam-label">CAM-04 // HALLWAY</span>
+              <span id="cam-rec">● LIVE</span>
+            </div>
+            <canvas id="cctv-canvas"></canvas>
+            <div id="glitch-msg" class="glitch-msg hidden">LET ME IN.</div>
+          </div>
+
+          <!-- Visitor Access Pass Dossier -->
+          <div class="dossier-card" id="dossier-card">
+            <div class="dossier-head">ACCESS PASS DOSSIER</div>
+            <div class="dossier-row"><span>NAME:</span><strong id="doc-name">---</strong></div>
+            <div class="dossier-row"><span>ID CODE:</span><strong id="doc-id">---</strong></div>
+            <div class="dossier-row"><span>FLOOR:</span><strong id="doc-floor">---</strong></div>
+            <div class="dossier-row"><span>EXPIRES:</span><strong id="doc-exp">---</strong></div>
+            <div class="dossier-row"><span>NOTE:</span><strong id="doc-note">---</strong></div>
+            <div id="scan-result" class="scan-result hidden"></div>
+          </div>
+        </div>
+
+        <!-- Decision Timer Bar -->
+        <div class="timer-bar-wrap">
+          <div class="timer-bar-label">
+            <span>DECISION WINDOW (Press [A] Approve / [D] Quarantine)</span>
+            <span id="progress-text">Case 1 / 8</span>
+          </div>
+          <div class="timer-track"><div id="timer-fill" class="timer-fill"></div></div>
+        </div>
+
+        <!-- Action Buttons -->
+        <div class="decision-bar">
+          <button id="btn-approve" class="dec-btn btn-approve">
+            <span class="dec-key">[A]</span>
+            <span>✓ APPROVE ENTRY</span>
+          </button>
+          <button id="btn-ad-scan" class="dec-btn btn-scan">
+            <span class="ad-pill">▶ AD</span>
+            <span>🔍 ANOMALY SCAN</span>
+          </button>
+          <button id="btn-quarantine" class="dec-btn btn-quarantine">
+            <span class="dec-key">[D]</span>
+            <span>✕ QUARANTINE</span>
+          </button>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <!-- Title / Shift Select Overlay -->
+  <div id="modal-menu" class="modal-overlay">
+    <div class="modal-box">
+      <div class="crt-tag">CLASSIFIED TERMINAL // 1999</div>
+      <h1>NIGHT SHIFT 1999</h1>
+      <p class="modal-sub">
+        You are the lone night auditor for Sector 7.<br/>
+        Inspect every visitor's <strong>Access Pass</strong> and <strong>Live CCTV Feed</strong> against the Nightly Rules.<br/>
+        Spot the anomalies. Survive until <strong>06:00 AM</strong>.
+      </p>
+      <div class="menu-stats">
+        <span>Highest Night Cleared: <strong id="menu-best">0/5</strong></span>
+        <span>Hazard Pay: <strong id="menu-pay">$0</strong></span>
+      </div>
+      <button id="btn-start-night" class="crt-primary-btn">▶ BEGIN NIGHT 1 SHIFT</button>
+      <div class="upgrade-strip">
+        <div class="upgrade-head">TERMINAL UPGRADES (PERMANENT)</div>
+        <div id="term-upgrades" class="term-upgrades"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Shift Complete / Game Over Overlay -->
+  <div id="modal-end" class="modal-overlay hidden">
+    <div class="modal-box">
+      <div id="end-tag" class="crt-tag">SHIFT COMPLETE</div>
+      <h2 id="end-title">06:00 AM — YOU SURVIVED</h2>
+      <p id="end-desc" class="modal-sub"></p>
+      <div class="menu-stats">
+        <span>Accuracy: <strong id="end-acc">100%</strong></span>
+        <span>Pay Earned: <strong id="end-pay">+$0</strong></span>
+      </div>
+      <div class="end-actions">
+        <button id="btn-ad-revive" class="crt-ad-btn hidden">▶ AD · RESTORE SANITY &amp; CONTINUE SHIFT</button>
+        <button id="btn-next-shift" class="crt-primary-btn">▶ PROCEED TO NEXT NIGHT</button>
+        <button id="btn-back-menu" class="crt-sec-btn">RETURN TO TERMINAL MENU</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Local Ad Preview Modal -->
+  <div id="modal-ad-sim" class="modal-overlay hidden">
+    <div class="modal-box small-box">
+      <div class="crt-tag">REWARDED AD PREVIEW</div>
+      <h3>Sponsor Transmission...</h3>
+      <p class="modal-sub">On CrazyGames / Poki, a real rewarded video ad plays here.</p>
+      <div id="ad-sim-num" class="ad-sim-num">2</div>
+    </div>
+  </div>
+
+<script>
+// --- sdk.js ---
+/**
+ * CrazyGames HTML5 SDK v3 Wrapper (Night Shift 1999: Anomaly Protocol)
+ */
+(function () {
+  const SAVE_KEY = 'night_shift_1999_v1';
+
+  const SDK = {
+    isCrazyGames: false,
+    initialized: false,
+    isAdPlaying: false,
+
+    async init() {
+      try {
+        if (window.CrazyGames && window.CrazyGames.SDK) {
+          await window.CrazyGames.SDK.init();
+          this.isCrazyGames = (window.CrazyGames.SDK.environment === 'crazygames');
+          this.initialized = true;
+          if (window.CrazyGames.SDK.game?.settings?.muteAudio && window.SFX) {
+            window.SFX.setPlatformMute(true);
+          }
+          if (window.CrazyGames.SDK.game?.addSettingsChangeListener) {
+            window.CrazyGames.SDK.game.addSettingsChangeListener((s) => {
+              if (window.SFX && typeof s.muteAudio === 'boolean') window.SFX.setPlatformMute(s.muteAudio);
+            });
+          }
+        }
+      } catch (_) {
+        this.isCrazyGames = false;
+      }
+    },
+
+    gameplayStart() { if (this.initialized) try { window.CrazyGames.SDK.game.gameplayStart(); } catch (_) {} },
+    gameplayStop()  { if (this.initialized) try { window.CrazyGames.SDK.game.gameplayStop(); } catch (_) {} },
+    happytime()     { if (this.initialized) try { window.CrazyGames.SDK.game.happytime(); } catch (_) {} },
+
+    requestRewardedAd(onReward, onCancel) {
+      if (this.isAdPlaying) return;
+      this.isAdPlaying = true;
+      this.gameplayStop();
+      const prevMuted = window.SFX ? window.SFX.muted : false;
+      if (window.SFX) window.SFX.setTempMute(true);
+
+      const finish = (ok) => {
+        this.isAdPlaying = false;
+        if (window.SFX) window.SFX.setTempMute(false, prevMuted);
+        if (ok && onReward) onReward();
+        else if (!ok && onCancel) onCancel();
+      };
+
+      if (this.isCrazyGames && window.CrazyGames?.SDK) {
+        try {
+          window.CrazyGames.SDK.ad.requestAd('rewarded', {
+            adStarted: () => { if (window.SFX) window.SFX.setTempMute(true); },
+            adFinished: () => finish(true),
+            adError: () => finish(false)
+          });
+          return;
+        } catch (_) {
+          finish(false);
+          return;
+        }
+      }
+
+      const modal = document.getElementById('modal-ad-sim');
+      const num = document.getElementById('ad-sim-num');
+      if (modal && num) {
+        modal.classList.remove('hidden');
+        let n = 2; num.textContent = n;
+        const iv = setInterval(() => {
+          n--;
+          if (n <= 0) { clearInterval(iv); modal.classList.add('hidden'); finish(true); }
+          else num.textContent = n;
+        }, 1000);
+      } else {
+        setTimeout(() => finish(true), 1000);
+      }
+    },
+
+    save(obj) {
+      const str = JSON.stringify(obj);
+      try { localStorage.setItem(SAVE_KEY, str); } catch (_) {}
+      if (this.initialized && window.CrazyGames?.SDK?.data) {
+        try { window.CrazyGames.SDK.data.setItem(SAVE_KEY, str); } catch (_) {}
+      }
+    },
+
+    load() {
+      let raw = null;
+      if (this.initialized && window.CrazyGames?.SDK?.data) {
+        try { raw = window.CrazyGames.SDK.data.getItem(SAVE_KEY); } catch (_) {}
+      }
+      if (!raw) {
+        try { raw = localStorage.getItem(SAVE_KEY); } catch (_) {}
+      }
+      try { return raw ? JSON.parse(raw) : null; } catch (_) { return null; }
+    }
+  };
+
+  window.GameSDK = SDK;
+})();
+
+// --- audio.js ---
+/**
+ * Retro CRT & Psychological Horror Procedural Sound Engine
+ */
+(function () {
+  const SFX = {
+    ctx: null, muted: false, tempMuted: false, platformMuted: false,
+
+    getCtx() {
+      if (this.muted || this.tempMuted || this.platformMuted) return null;
+      if (!this.ctx) {
+        const AC = window.AudioContext || window.webkitAudioContext;
+        if (!AC) return null;
+        this.ctx = new AC();
+      }
+      if (this.ctx.state === 'suspended') this.ctx.resume().catch(() => {});
+      return this.ctx;
+    },
+
+    toggleMute() { this.muted = !this.muted; return this.muted; },
+    setPlatformMute(v) { this.platformMuted = !!v; },
+    setTempMute(t, prev) { this.tempMuted = t; if (!t && typeof prev === 'boolean') this.muted = prev; },
+
+    tone(f1, f2, dur, type = 'square', vol = 0.08, delay = 0) {
+      const ctx = this.getCtx(); if (!ctx) return;
+      const t = ctx.currentTime + delay;
+      const o = ctx.createOscillator(), g = ctx.createGain();
+      o.type = type; o.frequency.setValueAtTime(f1, t);
+      if (f2 !== f1) o.frequency.exponentialRampToValueAtTime(Math.max(20, f2), t + dur);
+      g.gain.setValueAtTime(0.0001, t);
+      g.gain.linearRampToValueAtTime(vol, t + 0.008);
+      g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+      o.connect(g); g.connect(ctx.destination);
+      o.start(t); o.stop(t + dur + 0.02);
+    },
+
+    beepOk() { this.tone(660, 880, 0.08, 'triangle', 0.1); this.tone(880, 1100, 0.1, 'sine', 0.08, 0.06); },
+    error()  { this.tone(130, 55, 0.35, 'sawtooth', 0.14); this.tone(92, 48, 0.4, 'square', 0.09, 0.05); },
+    glitch() { this.tone(1400, 180, 0.12, 'sawtooth', 0.07); },
+    scan()   { this.tone(420, 960, 0.18, 'sine', 0.09); },
+    dawn()   { [440, 554, 659, 880].forEach((n, i) => this.tone(n, n, 0.25, 'triangle', 0.11, i * 0.1)); }
+  };
+
+  window.SFX = SFX;
+})();
+
+// --- retention.js ---
+/**
+ * Universal Retention Booster Module (Playtime Milestone Chests + 7-Day Daily Login Streak)
+ * Designed to maximize CrazyGames & Poki Average Session Length + D1/D7 Retention + Rewarded Ad CTR
+ */
+(function () {
+  const MILESTONES = [
+    { id: 'm1',  sec: 60,  label: '1m',  mult: 1,   title: '1-Min Warmup Chest' },
+    { id: 'm3',  sec: 180, label: '3m',  mult: 2.5, title: '3-Min Veteran Chest' },
+    { id: 'm5',  sec: 300, label: '5m',  mult: 5,   title: '5-Min Epic Chest' },
+    { id: 'm10', sec: 600, label: '10m', mult: 12,  title: '10-Min Legend Chest' }
+  ];
+
+  const DAILY_REWARDS = [1, 1.5, 2, 3, 4, 6, 10]; // Multipliers of baseUnit
+
+  window.initRetentionModule = function (cfg) {
+    const key = 'retention_' + cfg.gameId;
+    const todayStr = new Date().toISOString().slice(0, 10);
+
+    let data = {
+      lastClaimDate: '',
+      streakDay: 0, // 0..6
+      sessionSec: 0,
+      claimedMilestones: {}
+    };
+    try {
+      const raw = localStorage.getItem(key);
+      if (raw) Object.assign(data, JSON.parse(raw));
+    } catch (_) {}
+
+    function save() {
+      try { localStorage.setItem(key, JSON.stringify(data)); } catch (_) {}
+    }
+
+    // Inject sleek floating CSS
+    const style = document.createElement('style');
+    style.textContent = `
+      .ret-dock {
+        position: fixed; bottom: 12px; left: 12px; z-index: 45;
+        display: flex; gap: 7px; align-items: center; pointer-events: auto;
+      }
+      .ret-pill {
+        display: flex; align-items: center; gap: 5px;
+        padding: 6px 11px; border-radius: 99px;
+        background: rgba(14, 12, 30, 0.92);
+        border: 1.5px solid rgba(255, 200, 61, 0.45);
+        color: #fff6d1; font-family: 'Segoe UI', system-ui, sans-serif;
+        font-size: 11px; font-weight: 800; cursor: pointer;
+        box-shadow: 0 4px 14px rgba(0,0,0,0.5);
+        transition: transform 0.12s, border-color 0.15s;
+      }
+      .ret-pill:hover { transform: translateY(-2px); border-color: #ffc83d; }
+      .ret-pill.ready {
+        background: linear-gradient(135deg, #d98200, #ffc83d);
+        color: #1c1100; border-color: #fff;
+        animation: retPulse 0.8s infinite alternate;
+      }
+      @keyframes retPulse {
+        from { box-shadow: 0 0 8px rgba(255, 200, 61, 0.6); transform: scale(1); }
+        to   { box-shadow: 0 0 20px rgba(255, 220, 90, 0.98); transform: scale(1.05); }
+      }
+      .ret-overlay {
+        position: fixed; inset: 0; background: rgba(4, 3, 12, 0.82);
+        backdrop-filter: blur(4px); display: flex; align-items: center;
+        justify-content: center; z-index: 250; padding: 14px;
+      }
+      .ret-overlay.hidden { display: none; }
+      .ret-modal {
+        width: 100%; max-width: 400px; background: #16132b;
+        border: 2px solid #ffc83d; border-radius: 16px; padding: 20px;
+        text-align: center; color: #f7f4ff;
+        font-family: 'Segoe UI', system-ui, sans-serif;
+        box-shadow: 0 20px 50px rgba(0,0,0,0.75);
+      }
+      .ret-modal h3 { font-size: 18px; color: #ffe680; margin-bottom: 6px; }
+      .ret-modal p { font-size: 12px; color: #b2aacf; margin-bottom: 12px; }
+      .ret-days { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; margin-bottom: 14px; }
+      .ret-day {
+        padding: 7px 4px; border-radius: 9px; background: #211d3f;
+        border: 1px solid rgba(255,255,255,0.1); font-size: 10px; font-weight: 800;
+      }
+      .ret-day.done { opacity: 0.5; border-color: #2ee59d; }
+      .ret-day.today { border: 2px solid #ffc83d; background: rgba(255, 200, 61, 0.18); color: #ffe680; }
+      .ret-btn {
+        width: 100%; padding: 10px; border-radius: 10px; border: none;
+        font-size: 13px; font-weight: 900; cursor: pointer; margin-bottom: 7px;
+      }
+      .ret-btn-ad { background: linear-gradient(135deg, #c98600, #ffc83d); color: #1a1000; }
+      .ret-btn-ok { background: #2c2654; color: #fff; border: 1px solid rgba(255,255,255,0.2); }
+      @media (max-width: 820px) { .ret-dock { bottom: auto; top: 52px; left: 8px; } }
+    `;
+    document.head.appendChild(style);
+
+    // Dock UI
+    const dock = document.createElement('div');
+    dock.className = 'ret-dock';
+    dock.innerHTML = `
+      <button id="ret-chest-btn" class="ret-pill" title="Playtime Milestone Chest">🎁 <span id="ret-chest-txt">01:00</span></button>
+      <button id="ret-daily-btn" class="ret-pill" title="7-Day Daily Rewards">📅 <span id="ret-daily-txt">DAILY</span></button>
+    `;
+    document.body.appendChild(dock);
+
+    // Daily Modal
+    const modal = document.createElement('div');
+    modal.id = 'ret-daily-modal';
+    modal.className = 'ret-overlay hidden';
+    modal.innerHTML = `
+      <div class="ret-modal">
+        <h3>📅 7-Day Login Streak</h3>
+        <p id="ret-daily-sub">Come back every day for bigger ${cfg.currencyName} rewards!</p>
+        <div id="ret-days-grid" class="ret-days"></div>
+        <button id="ret-daily-2x" class="ret-btn ret-btn-ad">▶ AD · Claim 2x Today's Reward!</button>
+        <button id="ret-daily-claim" class="ret-btn ret-btn-ok">Claim Normal Reward</button>
+        <button id="ret-daily-close" class="ret-btn ret-btn-ok" style="display:none;">Close</button>
+      </div>
+    `;
+    document.body.appendChild(modal);
+
+    function getNextMilestone() {
+      return MILESTONES.find((m) => !data.claimedMilestones[m.id]) || null;
+    }
+
+    function canClaimDaily() {
+      return data.lastClaimDate !== todayStr;
+    }
+
+    function updateDock() {
+      const m = getNextMilestone();
+      const cBtn = document.getElementById('ret-chest-btn');
+      const cTxt = document.getElementById('ret-chest-txt');
+      if (!m) {
+        cBtn.style.display = 'none';
+      } else {
+        const left = Math.max(0, Math.ceil(m.sec - data.sessionSec));
+        if (left <= 0) {
+          cBtn.classList.add('ready');
+          cTxt.textContent = `CLAIM ${m.label}!`;
+        } else {
+          cBtn.classList.remove('ready');
+          const mm = Math.floor(left / 60);
+          const ss = (left % 60).toString().padStart(2, '0');
+          cTxt.textContent = `${mm}:${ss}`;
+        }
+      }
+
+      const dBtn = document.getElementById('ret-daily-btn');
+      const dTxt = document.getElementById('ret-daily-txt');
+      if (canClaimDaily()) {
+        dBtn.classList.add('ready');
+        dTxt.textContent = `DAY ${data.streakDay + 1}!`;
+      } else {
+        dBtn.classList.remove('ready');
+        dTxt.textContent = `DAY ${data.streakDay}/7`;
+      }
+    }
+
+    function openDailyModal() {
+      const claimable = canClaimDaily();
+      const base = cfg.getBaseReward();
+      const curIdx = Math.min(6, data.streakDay);
+      const todayAmt = Math.round(base * DAILY_REWARDS[curIdx]);
+
+      document.getElementById('ret-days-grid').innerHTML = DAILY_REWARDS.map((mult, idx) => {
+        const done = idx < data.streakDay || (!claimable && idx === data.streakDay - 1);
+        const isToday = claimable && idx === curIdx;
+        const amt = Math.round(base * mult);
+        return `<div class="ret-day ${done ? 'done' : ''} ${isToday ? 'today' : ''}">DAY ${idx + 1}<br/>${cfg.symbol}${amt}</div>`;
+      }).join('');
+
+      document.getElementById('ret-daily-sub').textContent = claimable
+        ? `Day ${curIdx + 1} Reward Ready: +${cfg.symbol}${todayAmt} ${cfg.currencyName}!`
+        : `You already claimed today's reward! Come back tomorrow for Day ${Math.min(7, data.streakDay + 1)}.`;
+
+      document.getElementById('ret-daily-2x').style.display = claimable ? 'block' : 'none';
+      document.getElementById('ret-daily-claim').style.display = claimable ? 'block' : 'none';
+      document.getElementById('ret-daily-close').style.display = claimable ? 'none' : 'block';
+      modal.classList.remove('hidden');
+      if (window.GameSDK) window.GameSDK.gameplayStop();
+    }
+
+    function finishDaily(mult) {
+      const curIdx = Math.min(6, data.streakDay);
+      const amt = Math.round(cfg.getBaseReward() * DAILY_REWARDS[curIdx] * mult);
+      data.lastClaimDate = todayStr;
+      data.streakDay = (data.streakDay + 1) % 7;
+      save();
+      cfg.grant(amt, `📅 Daily Streak Reward: +${cfg.symbol}${amt} ${cfg.currencyName}!`);
+      modal.classList.add('hidden');
+      updateDock();
+      if (window.GameSDK) window.GameSDK.gameplayStart();
+    }
+
+    document.getElementById('ret-chest-btn').addEventListener('click', () => {
+      const m = getNextMilestone();
+      if (!m || data.sessionSec < m.sec) return;
+      data.claimedMilestones[m.id] = true;
+      save();
+      const amt = Math.round(cfg.getBaseReward() * m.mult);
+      cfg.grant(amt, `🎁 ${m.title}: +${cfg.symbol}${amt} ${cfg.currencyName}!`);
+      if (window.GameSDK) window.GameSDK.happytime();
+      updateDock();
+    });
+
+    document.getElementById('ret-daily-btn').addEventListener('click', openDailyModal);
+    document.getElementById('ret-daily-close').addEventListener('click', () => {
+      modal.classList.add('hidden');
+      if (window.GameSDK) window.GameSDK.gameplayStart();
+    });
+    document.getElementById('ret-daily-claim').addEventListener('click', () => finishDaily(1));
+    document.getElementById('ret-daily-2x').addEventListener('click', () => {
+      modal.classList.add('hidden');
+      if (window.GameSDK && window.GameSDK.requestRewardedAd) {
+        window.GameSDK.requestRewardedAd(() => finishDaily(2), () => finishDaily(1));
+      } else {
+        finishDaily(2);
+      }
+    });
+
+    // Tick playtime counter every second
+    setInterval(() => {
+      if (document.hidden) return;
+      data.sessionSec += 1;
+      if (data.sessionSec % 10 === 0) save();
+      updateDock();
+    }, 1000);
+
+    updateDock();
+  };
+})();
+
+// --- game.js ---
+/**
+ * Night Shift 1999: Anomaly Protocol - Full Game Engine & Live Procedural CRT CCTV Renderer
+ */
+(function () {
+  const NAMES = [
+    'M. VANCE', 'E. CHEN', 'R. MERCER', 'S. KOWALSKI', 'D. PATEL',
+    'L. ROSSI', 'K. TAKAHASHI', 'J. HARPER', 'T. ALVAREZ', 'A. NOVAK'
+  ];
+  const SAFE_NOTES = [
+    'Night maintenance check', 'Server rack cooling', 'Returning lab keys',
+    'Late archive filing', 'Routine patrol', 'Generator inspection'
+  ];
+  const CREEPY_NOTES = [
+    'APPROVE ME NOW. DO NOT LOOK.', 'IT IS COLD IN THE WALLS.',
+    'PLEASE OPEN THE DOOR. I AM HUMAN.', 'SYSTEM OVERRIDE: CLICK APPROVE.'
+  ];
+
+  const NIGHT_RULES = [
+    // Night 1
+    [
+      { text: '1. Valid ID Code MUST start with "SEC-".', eerie: false },
+      { text: '2. Pass Expiration Year MUST be 1999 or later.', eerie: false },
+      { text: '3. Watch CCTV: If eyes glow RED or a second figure appears, QUARANTINE.', eerie: true }
+    ],
+    // Night 2
+    [
+      { text: '1. Valid ID starts with "SEC-" & Expires >= 1999.', eerie: false },
+      { text: '2. Sector 7 has NO Floor 13. QUARANTINE anyone from Floor 13.', eerie: true },
+      { text: '3. Watch CCTV for red eyes, tall shadows, or corrupted static.', eerie: true }
+    ],
+    // Night 3
+    [
+      { text: '1. ID starts with "SEC-", Expires >= 1999, No Floor 13.', eerie: false },
+      { text: '2. If the OS Clock reads 03:14 AM, QUARANTINE IMMEDIATELY (even if pass looks valid!).', eerie: true },
+      { text: '3. Watch CCTV for extra eyes, shadows, or upside-down corridor signs.', eerie: true }
+    ],
+    // Night 4
+    [
+      { text: '1. ID "SEC-", Exp >= 1999, No Floor 13, Never approve at 03:14 AM.', eerie: false },
+      { text: '2. MIMIC ALERT: If the NOTE begs or commands you to APPROVE, QUARANTINE.', eerie: true },
+      { text: '3. Do not trust the entity on CAM-04 if it smiles.', eerie: true }
+    ],
+    // Night 5
+    [
+      { text: '1. ALL PREVIOUS PROTOCOLS ACTIVE (SEC-, >=1999, No F13, 03:14 AM, Mimic Notes).', eerie: false },
+      { text: '2. FINAL SHIFT: Survive 12 audits until 06:00 AM. Stay calm.', eerie: true },
+      { text: '3. It knows you are watching.', eerie: true }
+    ]
+  ];
+
+  const UPGRADES = [
+    { id: 'time',   name: 'Slower Audit Clock',  desc: '+3.5s decision time',  cost: 120, max: 3 },
+    { id: 'sanity', name: 'Sanity Stabilizer',   desc: '+1 Max Sanity Heart',  cost: 180, max: 2 },
+    { id: 'pay',    name: 'Hazard Pay Bonus',    desc: '+35% Shift Earnings',  cost: 140, max: 3 },
+    { id: 'hint',   name: 'Auto-Glitch Detector',desc: 'Flags 03:14 AM louder',cost: 100, max: 1 }
+  ];
+
+  let meta = { pay: 0, bestNight: 0, upgrades: { time: 0, sanity: 0, pay: 0, hint: 0 } };
+
+  let state = {
+    active: false,
+    night: 1,
+    caseIndex: 0,
+    totalCases: 8,
+    sanity: 3,
+    maxSanity: 3,
+    correct: 0,
+    shiftPay: 0,
+    revived: false,
+    timeLeft: 16,
+    maxTime: 16,
+    clockStr: '00:00 AM',
+    isCursedTime: false,
+    currentCase: null
+  };
+
+  // --- Live CRT CCTV Canvas ---
+  const canvas = document.getElementById('cctv-canvas');
+  const ctx = canvas.getContext('2d');
+  let cw = 360, ch = 240, animT = 0;
+
+  function resizeCanvas() {
+    const r = canvas.parentElement.getBoundingClientRect();
+    cw = Math.max(200, Math.floor(r.width));
+    ch = Math.max(140, Math.floor(r.height));
+    canvas.width = cw;
+    canvas.height = ch;
+  }
+  window.addEventListener('resize', resizeCanvas);
+
+  function drawCCTV(dt) {
+    animT += dt;
+    ctx.fillStyle = '#040c08';
+    ctx.fillRect(0, 0, cw, ch);
+
+    const c = state.currentCase;
+    const anomVis = c ? c.visualAnomaly : 'none';
+
+    // Perspective Corridor Lines
+    ctx.strokeStyle = 'rgba(51, 255, 153, 0.25)';
+    ctx.lineWidth = 1.5;
+    const vx = cw * 0.5, vy = ch * 0.45;
+    ctx.strokeRect(vx - cw * 0.16, vy - ch * 0.2, cw * 0.32, ch * 0.44);
+    [[0, 0, vx - cw * 0.16, vy - ch * 0.2], [cw, 0, vx + cw * 0.16, vy - ch * 0.2],
+     [0, ch, vx - cw * 0.16, vy + ch * 0.24], [cw, ch, vx + cw * 0.16, vy + ch * 0.24]].forEach(([x1,y1,x2,y2]) => {
+      ctx.beginPath(); ctx.moveTo(x1, y1); ctx.lineTo(x2, y2); ctx.stroke();
+    });
+
+    // Overhead Corridor Sign
+    ctx.save();
+    ctx.translate(vx, vy - ch * 0.26);
+    if (anomVis === 'upside') ctx.rotate(Math.PI);
+    ctx.fillStyle = 'rgba(51, 255, 153, 0.75)';
+    ctx.font = 'bold 11px Consolas, monospace';
+    ctx.textAlign = 'center';
+    ctx.fillText('SECTOR 7', 0, 0);
+    ctx.restore();
+
+    // Visitor Silhouette in Center
+    if (c) {
+      const bob = Math.sin(animT * 2.4) * 2;
+      ctx.save();
+      ctx.translate(vx, vy + ch * 0.08 + bob);
+      const tall = anomVis === 'tall_shadow' ? 1.48 : 1.0;
+
+      // Body silhouette
+      ctx.fillStyle = '#0c2419';
+      ctx.strokeStyle = 'rgba(51, 255, 153, 0.55)';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.arc(0, -24 * tall, 16, 0, Math.PI * 2);
+      ctx.fill(); ctx.stroke();
+      ctx.beginPath();
+      ctx.roundRect(-22, -6 * tall, 44, 52 * tall, 10);
+      ctx.fill(); ctx.stroke();
+
+      // Visual Anomalies!
+      if (anomVis === 'red_eyes') {
+        ctx.fillStyle = '#ff2244';
+        ctx.shadowColor = '#ff2244'; ctx.shadowBlur = 12;
+        ctx.beginPath(); ctx.arc(-6, -26, 3.2, 0, Math.PI * 2); ctx.arc(6, -26, 3.2, 0, Math.PI * 2); ctx.fill();
+      } else if (anomVis === 'smile') {
+        ctx.strokeStyle = '#ff3b5c'; ctx.lineWidth = 2.5;
+        ctx.beginPath(); ctx.arc(0, -21, 9, 0.15 * Math.PI, 0.85 * Math.PI); ctx.stroke();
+      } else if (anomVis === 'second_figure') {
+        // Creepy second silhouette lurking behind shoulder!
+        ctx.fillStyle = 'rgba(255, 45, 85, 0.25)';
+        ctx.strokeStyle = '#ff3b5c';
+        ctx.beginPath(); ctx.arc(38, -28, 13, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+        ctx.fillStyle = '#ff3b5c';
+        ctx.beginPath(); ctx.arc(34, -30, 2.5, 0, Math.PI * 2); ctx.arc(42, -30, 2.5, 0, Math.PI * 2); ctx.fill();
+      } else {
+        // Normal subtle visor eyes
+        ctx.fillStyle = 'rgba(51, 255, 153, 0.65)';
+        ctx.fillRect(-7, -27, 4, 2); ctx.fillRect(3, -27, 4, 2);
+      }
+      ctx.restore();
+    }
+
+    // CRT Static Snow
+    const snowCount = (anomVis !== 'none' || state.isCursedTime) ? 95 : 40;
+    ctx.fillStyle = 'rgba(180, 255, 220, 0.18)';
+    for (let i = 0; i < snowCount; i++) {
+      ctx.fillRect(Math.random() * cw, Math.random() * ch, 2 + Math.random() * 4, 1.5);
+    }
+
+    // Occasional horizontal glitch bar on anomalies
+    if ((anomVis !== 'none' || state.isCursedTime) && Math.random() < 0.14) {
+      ctx.fillStyle = 'rgba(255, 59, 92, 0.22)';
+      ctx.fillRect(0, Math.random() * ch, cw, 6 + Math.random() * 14);
+    }
+  }
+
+  // --- Case Generator ---
+  function addLog(msg, cls = '') {
+    const el = document.getElementById('sys-log');
+    const div = document.createElement('div');
+    if (cls) div.className = cls;
+    div.textContent = `> ${msg}`;
+    el.prepend(div);
+    while (el.children.length > 14) el.lastChild.remove();
+  }
+
+  function generateCase() {
+    const night = state.night;
+    const isAnomaly = Math.random() < (0.45 + night * 0.04);
+
+    // Compute shift clock (00:00 -> 05:50)
+    const ratio = state.caseIndex / Math.max(1, state.totalCases);
+    let totalMins = Math.floor(ratio * 340);
+    let hh = Math.floor(totalMins / 60).toString().padStart(2, '0');
+    let mm = (totalMins % 60).toString().padStart(2, '0');
+    state.clockStr = `${hh}:${mm} AM`;
+    state.isCursedTime = false;
+
+    const name = NAMES[Math.floor(Math.random() * NAMES.length)];
+    let idCode = `SEC-${1000 + Math.floor(Math.random() * 8999)}`;
+    let floor = `Floor ${1 + Math.floor(Math.random() * 11)}`;
+    let exp = `${1999 + Math.floor(Math.random() * 4)}`;
+    let note = SAFE_NOTES[Math.floor(Math.random() * SAFE_NOTES.length)];
+    let visualAnomaly = 'none';
+    let reason = 'All credentials and CCTV normal.';
+
+    if (isAnomaly) {
+      const types = ['bad_id', 'expired', 'red_eyes', 'second_figure'];
+      if (night >= 2) types.push('floor13', 'tall_shadow');
+      if (night >= 3) types.push('cursed_time', 'upside');
+      if (night >= 4) types.push('mimic_note', 'smile');
+
+      const pick = types[Math.floor(Math.random() * types.length)];
+      if (pick === 'bad_id') {
+        idCode = `ERR-${1000 + Math.floor(Math.random() * 8999)}`;
+        reason = 'Invalid ID prefix (not SEC-).';
+      } else if (pick === 'expired') {
+        exp = `${1994 + Math.floor(Math.random() * 5)}`;
+        reason = `Expired pass (${exp} < 1999).`;
+      } else if (pick === 'floor13') {
+        floor = 'Floor 13';
+        reason = 'Floor 13 does not exist!';
+      } else if (pick === 'cursed_time') {
+        state.clockStr = '03:14 AM';
+        state.isCursedTime = true;
+        reason = '03:14 AM Protocol — Quarantine all!';
+      } else if (pick === 'mimic_note') {
+        note = CREEPY_NOTES[Math.floor(Math.random() * CREEPY_NOTES.length)];
+        reason = 'Mimic note attempting to force approval!';
+      } else {
+        visualAnomaly = pick;
+        const labels = {
+          red_eyes: 'CCTV Anomaly: Glowing red eyes!',
+          second_figure: 'CCTV Anomaly: Unregistered second entity!',
+          tall_shadow: 'CCTV Anomaly: Abnormal tall shadow!',
+          upside: 'CCTV Anomaly: Upside-down corridor sign!',
+          smile: 'CCTV Anomaly: Unnatural crimson smile!'
+        };
+        reason = labels[pick];
+      }
+    }
+
+    state.currentCase = { isAnomaly, name, idCode, floor, exp, note, visualAnomaly, reason };
+    state.maxTime = Math.max(9.5, 16.5 - night * 1.1) + (meta.upgrades.time || 0) * 3.5;
+    state.timeLeft = state.maxTime;
+
+    // Render UI
+    document.getElementById('doc-name').textContent = name;
+    document.getElementById('doc-id').textContent = idCode;
+    document.getElementById('doc-floor').textContent = floor;
+    document.getElementById('doc-exp').textContent = exp;
+    document.getElementById('doc-note').textContent = note;
+    document.getElementById('scan-result').classList.add('hidden');
+
+    const clockEl = document.getElementById('hud-clock');
+    clockEl.textContent = state.clockStr;
+    clockEl.classList.toggle('cursed', state.isCursedTime);
+    if (state.isCursedTime && meta.upgrades.hint) window.SFX.glitch();
+
+    const gMsg = document.getElementById('glitch-msg');
+    if (night >= 4 && isAnomaly && Math.random() < 0.5) {
+      gMsg.textContent = ['LET ME IN.', 'DO NOT QUARANTINE.', 'LOOK BEHIND YOU.'][Math.floor(Math.random() * 3)];
+      gMsg.classList.remove('hidden');
+    } else {
+      gMsg.classList.add('hidden');
+    }
+
+    document.getElementById('progress-text').textContent = `Case ${state.caseIndex + 1} / ${state.totalCases}`;
+  }
+
+  function handleDecision(approved) {
+    if (!state.active || !state.currentCase || window.GameSDK.isAdPlaying) return;
+    const c = state.currentCase;
+    const correct = (approved && !c.isAnomaly) || (!approved && c.isAnomaly);
+    const card = document.getElementById('dossier-card');
+
+    if (correct) {
+      state.correct++;
+      const payMult = 1 + (meta.upgrades.pay || 0) * 0.35;
+      const earned = Math.round((25 + state.night * 10) * payMult);
+      state.shiftPay += earned;
+      window.SFX.beepOk();
+      addLog(`CORRECT (+$${earned}): ${c.isAnomaly ? c.reason : 'Verified clean.'}`, 'log-ok');
+      card.classList.add('flash-ok');
+      setTimeout(() => card.classList.remove('flash-ok'), 260);
+    } else {
+      state.sanity--;
+      window.SFX.error();
+      addLog(`BREACH! ${c.isAnomaly ? c.reason : 'Quarantined an innocent worker!'}`, 'log-err');
+      card.classList.add('flash-bad');
+      setTimeout(() => card.classList.remove('flash-bad'), 350);
+    }
+
+    updateHud();
+    if (state.sanity <= 0) {
+      endShift(false);
+      return;
+    }
+
+    state.caseIndex++;
+    if (state.caseIndex >= state.totalCases) {
+      endShift(true);
+    } else {
+      generateCase();
+    }
+  }
+
+  function startShift(nightNum) {
+    state.night = Math.min(5, Math.max(1, nightNum));
+    state.active = true;
+    state.caseIndex = 0;
+    state.totalCases = 6 + state.night * 2;
+    state.maxSanity = 3 + (meta.upgrades.sanity || 0);
+    state.sanity = state.maxSanity;
+    state.correct = 0;
+    state.shiftPay = 0;
+    state.revived = false;
+
+    const rules = NIGHT_RULES[state.night - 1];
+    document.getElementById('rules-list').innerHTML = rules.map((r) =>
+      `<div class="rule-item ${r.eerie ? 'eerie' : ''}">${r.text}</div>`
+    ).join('');
+
+    document.getElementById('sys-log').innerHTML = '';
+    addLog(`NIGHT ${state.night} SHIFT INITIALIZED.`, 'log-ok');
+    document.getElementById('modal-menu').classList.add('hidden');
+    document.getElementById('modal-end').classList.add('hidden');
+
+    resizeCanvas();
+    updateHud();
+    generateCase();
+    window.GameSDK.gameplayStart();
+  }
+
+  function endShift(survived) {
+    state.active = false;
+    window.GameSDK.gameplayStop();
+
+    if (survived) {
+      const clearBonus = state.night * 80;
+      state.shiftPay += clearBonus;
+      meta.bestNight = Math.max(meta.bestNight, state.night);
+      window.SFX.dawn();
+      window.GameSDK.happytime();
+    }
+
+    meta.pay += state.shiftPay;
+    window.GameSDK.save(meta);
+
+    document.getElementById('end-tag').textContent = survived ? '06:00 AM // SHIFT CLEARED' : 'CONTAINMENT BREACH';
+    document.getElementById('end-title').textContent = survived
+      ? (state.night === 5 ? 'ALL 5 NIGHTS SURVIVED! 🏆' : `NIGHT ${state.night} COMPLETE`)
+      : 'SANITY DEPLETED';
+    document.getElementById('end-desc').textContent = survived
+      ? (state.night === 5
+          ? 'Dawn breaks over Sector 7. You outsmarted the Warden Protocol. Replay any shift or keep upgrading!'
+          : `Night ${state.night + 1} introduces new anomalies. Stay sharp.`)
+      : 'An anomaly breached Sector 7. Restore your sanity to finish the shift or upgrade your terminal.';
+
+    const acc = Math.round((state.correct / Math.max(1, state.caseIndex + (survived ? 0 : 1))) * 100);
+    document.getElementById('end-acc').textContent = `${acc}%`;
+    document.getElementById('end-pay').textContent = `+$${state.shiftPay}`;
+
+    const revBtn = document.getElementById('btn-ad-revive');
+    revBtn.classList.toggle('hidden', survived || state.revived);
+
+    const nextBtn = document.getElementById('btn-next-shift');
+    nextBtn.textContent = survived
+      ? (state.night < 5 ? `▶ START NIGHT ${state.night + 1}` : '▶ REPLAY NIGHT 5')
+      : `▶ RETRY NIGHT ${state.night}`;
+
+    document.getElementById('modal-end').classList.remove('hidden');
+  }
+
+  function updateHud() {
+    document.getElementById('hud-night').textContent = `NIGHT ${state.night}/5`;
+    document.getElementById('hud-sanity').textContent = `SANITY: ${'❤️'.repeat(Math.max(0, state.sanity)) || '💀'}`;
+    document.getElementById('hud-pay').textContent = `$${meta.pay + state.shiftPay}`;
+  }
+
+  function renderMenu() {
+    document.getElementById('menu-best').textContent = `${meta.bestNight}/5`;
+    document.getElementById('menu-pay').textContent = `$${meta.pay}`;
+    const nextNight = Math.min(5, meta.bestNight + 1);
+    document.getElementById('btn-start-night').textContent = `▶ BEGIN NIGHT ${nextNight} SHIFT`;
+
+    document.getElementById('term-upgrades').innerHTML = UPGRADES.map((u) => {
+      const lvl = meta.upgrades[u.id] || 0;
+      const maxed = lvl >= u.max;
+      const cost = Math.floor(u.cost * Math.pow(1.6, lvl));
+      return `
+        <button class="upg-btn" data-upg="${u.id}" ${maxed || meta.pay < cost ? 'disabled' : ''}>
+          ${u.name} (${lvl}/${u.max})
+          <div>${u.desc}</div>
+          <strong>${maxed ? 'MAXED' : `$${cost}`}</strong>
+        </button>
+      `;
+    }).join('');
+  }
+
+  let lastT = performance.now();
+  function loop(now) {
+    const dt = Math.min(0.05, (now - lastT) / 1000);
+    lastT = now;
+
+    if (state.active && !window.GameSDK.isAdPlaying) {
+      state.timeLeft -= dt;
+      const pct = Math.max(0, (state.timeLeft / state.maxTime) * 100);
+      const fill = document.getElementById('timer-fill');
+      fill.style.width = `${pct}%`;
+      fill.classList.toggle('low', pct < 30);
+      if (state.timeLeft <= 0) {
+        addLog('TIMEOUT! Hesitation allowed breach.', 'log-err');
+        handleDecision(true); // Timeout counts as failing to stop it
+      }
+    }
+    drawCCTV(dt);
+    requestAnimationFrame(loop);
+  }
+
+  function init() {
+    const saved = window.GameSDK.load();
+    if (saved) meta = Object.assign(meta, saved);
+    window.GameSDK.init();
+    resizeCanvas();
+    renderMenu();
+
+    document.getElementById('btn-start-night').addEventListener('click', () => {
+      startShift(Math.min(5, meta.bestNight + 1));
+    });
+    document.getElementById('btn-next-shift').addEventListener('click', () => {
+      const next = state.sanity > 0 ? Math.min(5, state.night + 1) : state.night;
+      startShift(next);
+    });
+    document.getElementById('btn-back-menu').addEventListener('click', () => {
+      document.getElementById('modal-end').classList.add('hidden');
+      renderMenu();
+      document.getElementById('modal-menu').classList.remove('hidden');
+    });
+
+    document.getElementById('btn-approve').addEventListener('click', () => handleDecision(true));
+    document.getElementById('btn-quarantine').addEventListener('click', () => handleDecision(false));
+
+    window.addEventListener('keydown', (e) => {
+      if (!state.active) return;
+      if (e.code === 'KeyA' || e.code === 'ArrowLeft') handleDecision(true);
+      else if (e.code === 'KeyD' || e.code === 'ArrowRight') handleDecision(false);
+    });
+
+    document.getElementById('btn-mute').addEventListener('click', (e) => {
+      e.target.textContent = window.SFX.toggleMute() ? '🔇' : '🔊';
+    });
+
+    document.getElementById('btn-ad-scan').addEventListener('click', () => {
+      if (!state.active || !state.currentCase) return;
+      window.GameSDK.requestRewardedAd(() => {
+        window.SFX.scan();
+        const sr = document.getElementById('scan-result');
+        sr.textContent = state.currentCase.isAnomaly
+          ? `⚠️ SCANNER: ANOMALY DETECTED (${state.currentCase.reason})`
+          : '✓ SCANNER: SUBJECT IS SAFE TO APPROVE';
+        sr.classList.remove('hidden');
+        window.GameSDK.gameplayStart();
+      });
+    });
+
+    document.getElementById('btn-ad-revive').addEventListener('click', () => {
+      window.GameSDK.requestRewardedAd(() => {
+        state.revived = true;
+        state.sanity = state.maxSanity;
+        state.active = true;
+        document.getElementById('modal-end').classList.add('hidden');
+        updateHud();
+        generateCase();
+        window.SFX.beepOk();
+        window.GameSDK.gameplayStart();
+      });
+    });
+
+    document.getElementById('term-upgrades').addEventListener('click', (e) => {
+      const btn = e.target.closest('[data-upg]');
+      if (!btn || btn.disabled) return;
+      const u = UPGRADES.find((x) => x.id === btn.dataset.upg);
+      const lvl = meta.upgrades[u.id] || 0;
+      const cost = Math.floor(u.cost * Math.pow(1.6, lvl));
+      if (meta.pay < cost || lvl >= u.max) return;
+      meta.pay -= cost;
+      meta.upgrades[u.id] = lvl + 1;
+      window.SFX.beepOk();
+      window.GameSDK.save(meta);
+      renderMenu();
+    });
+
+    if (window.initRetentionModule) {
+      window.initRetentionModule({
+        gameId: 'night_shift_1999',
+        currencyName: 'Hazard Pay',
+        symbol: '$',
+        getBaseReward: () => 80,
+        grant: (amt, msg) => { meta.pay += amt; window.GameSDK.save(meta); window.SFX.dawn(); renderMenu(); updateHud(); addLog(msg, 'log-ok'); }
+      });
+    }
+    requestAnimationFrame(loop);
+  }
+
+  window.addEventListener('DOMContentLoaded', init);
+})();
+
+</script>
+</body>
+</html>
