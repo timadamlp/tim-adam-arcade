@@ -14,6 +14,11 @@
       title: 'Night Shift 1999: Anomaly Protocol',
       genre: 'Retro CRT Anomaly Thriller',
       src: 'games/night-shift-1999/index.html'
+    },
+    'rune-deck': {
+      title: 'Rune Deck: Dungeon Roguelike',
+      genre: 'Tactical Deckbuilder · 10 Floors',
+      src: 'games/rune-deck/index.html'
     }
   };
 
