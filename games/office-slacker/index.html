@@ -38,7 +38,15 @@ html, body, #app {
 .brand h1 { font-size: 16px; font-weight: 900; color: var(--gold); line-height: 1.1; }
 .sub-badge { font-size: 11px; color: var(--muted); font-weight: 700; }
 
-.hud-stats { display: flex; gap: 8px; }
+.hud-stats { display: flex; gap: 8px; flex-wrap: wrap; }
+@media (max-width: 680px) {
+  .top-bar { flex-wrap: wrap; gap: 6px; padding: 6px 8px; }
+  .hud-stats { order: 3; width: 100%; justify-content: center; gap: 4px; }
+  .hud-stats .pill { padding: 4px 6px; font-size: 11px; }
+  .office-stage { padding: 8px; gap: 8px; }
+  .excel-table { font-size: 10px; }
+  .excel-table th, .excel-table td { padding: 4px 3px; }
+}
 .pill { padding: 5px 11px; border-radius: 99px; background: var(--card); border: 1px solid rgba(255,255,255,0.12); font-size: 12px; font-weight: 800; }
 .pill strong { color: var(--gold); }
 .hud-btns { display: flex; gap: 6px; }
@@ -105,7 +113,7 @@ html, body, #app {
 /* Giant Hold Button */
 .action-dock { width: 100%; flex-shrink: 0; }
 .slack-hold-btn {
-  width: 100%; padding: 16px; border-radius: 16px; border: 2px solid var(--gold);
+  width: 100%; padding: 16px; touch-action: none; border-radius: 16px; border: 2px solid var(--gold);
   background: linear-gradient(135deg, #8a52ff, #ec4899);
   color: #fff; cursor: pointer; display: flex; flex-direction: column; align-items: center; gap: 3px;
   box-shadow: 0 8px 26px rgba(236, 72, 153, 0.45); transition: transform 0.08s, filter 0.1s;
@@ -169,6 +177,7 @@ html, body, #app {
         <div class="pill">💵 <strong id="hud-cash">$0</strong></div>
         <div class="pill">🔥 COMBO: <strong id="hud-combo">x1</strong></div>
         <div class="pill">⏱️ <strong id="hud-time">45s</strong></div>
+        <div class="pill">🎯 SLACK GOAL: <strong id="hud-target">$0 / $60</strong></div>
       </div>
       <div class="hud-btns">
         <button id="btn-mute" class="icon-btn" title="Mute">🔊</button>
@@ -235,7 +244,7 @@ html, body, #app {
       <p class="modal-sub">
         <strong>HOLD</strong> Mouse, Touch, or <strong>SPACEBAR</strong> to slack off and earn Slacking Cash.<br/>
         <strong>RELEASE</strong> the instant the Boss approaches to snap back to Fake Excel!<br/>
-        Survive Monday through Friday (watch out for Boss Fake-Outs!).
+        Earn the displayed Slack Goal and survive Monday through Friday (watch out for Boss Fake-Outs!).
       </p>
       <div class="stats-row">
         <span>Best Day: <strong id="menu-best">Monday</strong></span>
@@ -502,6 +511,7 @@ html, body, #app {
       .ret-btn-ad { background: linear-gradient(135deg, #c98600, #ffc83d); color: #1a1000; }
       .ret-btn-ok { background: #2c2654; color: #fff; border: 1px solid rgba(255,255,255,0.2); }
       @media (max-width: 820px) { .ret-dock { bottom: auto; top: 52px; left: 8px; } }
+      @media (max-width: 680px) { .ret-dock { top: auto; bottom: 84px; left: 8px; } }
     `;
     document.head.appendChild(style);
 
@@ -661,11 +671,12 @@ html, body, #app {
     { id: 'radar', name: 'Footstep Radar',  desc: '+0.35s earlier warning', cost: 150, max: 3 }
   ];
 
+  const slackGoal = (dayIdx) => 60 + dayIdx * 20;
   let meta = { cash: 0, bestDay: 0, upg: { rate: 0, radar: 0 } };
 
   let run = {
     active: false, dayIdx: 0, timeLeft: 40, shiftCash: 0, combo: 1, closeCalls: 0,
-    holding: false, bribed: false, doubled: false,
+    holding: false, bribed: false, doubled: false, settledCash: 0, awardDelta: 0, adPending: false, endReason: null,
     bossState: 'safe', // safe | warn | stare
     bossTimer: 2.5,
     warnLeft: 0,
@@ -682,10 +693,10 @@ html, body, #app {
     setTimeout(() => el.remove(), 1600);
   }
 
-  function setHolding(flag) {
+  function setHolding(flag, allowCloseCall = true) {
     if (!run.active || window.GameSDK.isAdPlaying) flag = false;
     // Close Call bonus if releasing right before boss stares!
-    if (run.holding && !flag && run.bossState === 'warn' && run.warnLeft < 0.45) {
+    if (allowCloseCall && run.active && run.holding && !flag && run.bossState === 'warn' && run.warnLeft < 0.45) {
       run.combo = Math.min(5, run.combo + 1);
       run.closeCalls++;
       const bonus = Math.round(30 * run.combo);
@@ -703,7 +714,7 @@ html, body, #app {
     run = {
       active: true, dayIdx: Math.min(4, Math.max(0, dayIdx)),
       timeLeft: 38 + dayIdx * 4, shiftCash: 0, combo: 1, closeCalls: 0,
-      holding: false, bribed: false, doubled: false,
+      holding: false, bribed: false, doubled: false, settledCash: 0, awardDelta: 0, adPending: false, endReason: null,
       bossState: 'safe', bossTimer: 2.2 + Math.random() * 2.0, warnLeft: 0,
       tickSoundAcc: 0, memeTimer: 0
     };
@@ -744,8 +755,12 @@ html, body, #app {
   }
 
   function endShift(survived) {
+    if (!run.active) return;
+    const goalMissed = survived && Math.floor(run.shiftCash) < slackGoal(run.dayIdx);
+    survived = survived && !goalMissed;
     run.active = false;
-    setHolding(false);
+    run.endReason = survived ? "cleared" : goalMissed ? "goal" : "caught";
+    setHolding(false, false);
     window.GameSDK.gameplayStop();
 
     if (survived) {
@@ -758,22 +773,25 @@ html, body, #app {
       window.SFX.caught();
     }
 
-    const earned = Math.floor(run.shiftCash);
+    const earned = Math.max(0, Math.floor(run.shiftCash) - run.settledCash);
+    run.settledCash = Math.floor(run.shiftCash);
+    run.awardDelta = earned;
     meta.cash += earned;
     window.GameSDK.save(meta);
 
-    document.getElementById('end-tag').textContent = survived ? '05:00 PM · SHIFT SURVIVED!' : 'CAUGHT SLACKING!';
+    document.getElementById('end-tag').textContent = survived ? '05:00 PM · SHIFT SURVIVED!' : goalMissed ? '05:00 PM · SLACK GOAL MISSED' : 'CAUGHT SLACKING!';
     document.getElementById('end-title').textContent = survived
       ? `${DAYS[run.dayIdx]} CLEARED! 🎉`
-      : 'THE BOSS CAUGHT YOU!! 😡';
+      : goalMissed ? 'SLACK GOAL MISSED!' : 'THE BOSS CAUGHT YOU!! 😡';
     document.getElementById('end-desc').textContent = survived
       ? (run.dayIdx === 4 ? 'WEEKEND UNLOCKED! You slacked off all week without getting fired!' : `Survived ${DAYS[run.dayIdx]}! Tomorrow the Boss patrols even faster.`)
+      : goalMissed ? `Earn at least $${slackGoal(run.dayIdx)} in Slacking Cash before time runs out to unlock the next day.`
       : 'You were caught watching cat videos instead of doing Excel! Bribe the Boss with coffee to continue!';
 
     document.getElementById('end-cash').textContent = `+$${earned}`;
     document.getElementById('end-close').textContent = run.closeCalls;
 
-    document.getElementById('btn-ad-bribe').classList.toggle('hidden', survived || run.bribed);
+    document.getElementById('btn-ad-bribe').classList.toggle('hidden', survived || goalMissed || run.bribed);
     document.getElementById('btn-ad-2x').classList.toggle('hidden', earned <= 0 || run.doubled);
 
     const nextBtn = document.getElementById('btn-next');
@@ -787,9 +805,10 @@ html, body, #app {
 
   function updateHud() {
     document.getElementById('hud-day').textContent = `${DAYS[run.dayIdx]} SHIFT`;
-    document.getElementById('hud-cash').textContent = `$${Math.floor(meta.cash + run.shiftCash)}`;
+    document.getElementById('hud-cash').textContent = `$${Math.floor(meta.cash) + Math.max(0, Math.floor(run.shiftCash) - run.settledCash)}`;
     document.getElementById('hud-combo').textContent = `x${run.combo}`;
-    document.getElementById('hud-time').textContent = `${Math.ceil(run.timeLeft)}s`;
+    document.getElementById('hud-time').textContent = `${Math.max(0, Math.ceil(run.timeLeft))}s`;
+    document.getElementById('hud-target').textContent = `$${Math.min(slackGoal(run.dayIdx), Math.floor(run.shiftCash))} / $${slackGoal(run.dayIdx)}`;
     const pct = Math.min(100, ((run.shiftCash % 150) / 150) * 100);
     document.getElementById('slack-progress-fill').style.width = `${pct}%`;
   }
@@ -821,7 +840,7 @@ html, body, #app {
 
     if (run.active && !window.GameSDK.isAdPlaying) {
       run.timeLeft -= dt;
-      if (run.timeLeft <= 0) { endShift(true); }
+      if (run.timeLeft <= 0) { endShift(true); updateHud(); }
       else {
         // Slacking earnings
         if (run.holding) {
@@ -880,46 +899,102 @@ html, body, #app {
     renderMenu();
 
     const holdBtn = document.getElementById('btn-slack');
-    holdBtn.addEventListener('pointerdown', (e) => { e.preventDefault(); setHolding(true); });
-    window.addEventListener('pointerup', () => setHolding(false));
-    window.addEventListener('pointercancel', () => setHolding(false));
+    let pointerId = null, spaceHeld = false;
+    let inputRun = null;
+    function syncInput(allowCloseCall = true) {
+      setHolding(inputRun === run && (pointerId !== null || spaceHeld), allowCloseCall);
+    }
+    function resetInput() {
+      const id = pointerId;
+      pointerId = null;
+      spaceHeld = false;
+      inputRun = null;
+      if (id !== null && holdBtn.hasPointerCapture(id)) holdBtn.releasePointerCapture(id);
+      syncInput(false);
+    }
+    holdBtn.addEventListener('pointerdown', (e) => {
+      if (!run.active || window.GameSDK.isAdPlaying || !e.isPrimary || e.button !== 0) return;
+      e.preventDefault();
+      if (inputRun !== run) resetInput();
+      inputRun = run;
+      holdBtn.focus({ preventScroll: true });
+      pointerId = e.pointerId;
+      holdBtn.setPointerCapture(e.pointerId);
+      syncInput();
+    });
+    function releasePointer(e, allowCloseCall) {
+      if (pointerId !== e.pointerId) return;
+      pointerId = null;
+      syncInput(allowCloseCall);
+    }
+    window.addEventListener('pointerup', (e) => releasePointer(e, true));
+    window.addEventListener('pointercancel', resetInput);
+    holdBtn.addEventListener('lostpointercapture', (e) => releasePointer(e, false));
+    window.addEventListener('blur', resetInput);
+    document.addEventListener('visibilitychange', resetInput);
+    document.addEventListener('focusin', (e) => {
+      if (e.target !== holdBtn && e.target !== document.body) resetInput();
+    });
 
     window.addEventListener('keydown', (e) => {
-      if (e.code === 'Space' && !e.repeat && run.active) { e.preventDefault(); setHolding(true); }
+      if (e.code !== 'Space' || e.defaultPrevented || !run.active || document.hidden || window.GameSDK.isAdPlaying) return;
+      if (e.target !== holdBtn && e.target !== document.body && e.target !== document.documentElement) return;
+      e.preventDefault();
+      if (e.repeat) return;
+      if (inputRun !== run) resetInput();
+      inputRun = run;
+      spaceHeld = true;
+      syncInput();
     });
     window.addEventListener('keyup', (e) => {
-      if (e.code === 'Space') setHolding(false);
+      if (e.code === 'Space' && spaceHeld) {
+        spaceHeld = false;
+        syncInput();
+      }
     });
 
-    document.getElementById('btn-start').addEventListener('click', () => startShift(Math.min(4, meta.bestDay)));
-    document.getElementById('btn-next').addEventListener('click', (e) => startShift(parseInt(e.target.dataset.day || '0', 10)));
-    document.getElementById('btn-home').addEventListener('click', () => { run.active = false; setHolding(false); window.GameSDK.gameplayStop(); renderMenu(); document.getElementById('modal-menu').classList.remove('hidden'); });
+    document.getElementById('btn-start').addEventListener('click', () => { resetInput(); startShift(Math.min(4, meta.bestDay)); holdBtn.focus({ preventScroll: true }); });
+    document.getElementById('btn-next').addEventListener('click', (e) => { resetInput(); startShift(parseInt(e.currentTarget.dataset.day || '0', 10)); holdBtn.focus({ preventScroll: true }); });
+    document.getElementById('btn-home').addEventListener('click', () => { run.active = false; resetInput(); window.GameSDK.gameplayStop(); renderMenu(); document.getElementById('modal-menu').classList.remove('hidden'); });
     document.getElementById('btn-end-menu').addEventListener('click', () => { document.getElementById('modal-end').classList.add('hidden'); renderMenu(); document.getElementById('modal-menu').classList.remove('hidden'); });
     document.getElementById('btn-mute').addEventListener('click', (e) => { e.target.textContent = window.SFX.toggleMute() ? '🔇' : '🔊'; });
 
     document.getElementById('btn-ad-bribe').addEventListener('click', () => {
+      if (run.active || run.bribed || run.adPending || window.GameSDK.isAdPlaying || run.endReason !== 'caught') return;
+      const endedRun = run;
+      run.adPending = true;
       window.GameSDK.requestRewardedAd(() => {
+        if (run !== endedRun || run.active || run.bribed || run.endReason !== 'caught') return;
+        run.adPending = false;
+        resetInput();
         run.bribed = true;
         run.active = true;
         run.bossState = 'safe';
         run.bossTimer = 2.6;
         document.getElementById('modal-end').classList.add('hidden');
         updateBossUI();
+        holdBtn.focus({ preventScroll: true });
         showToast('☕ Boss Accepted Your Bribe! Keep Slacking!');
         window.GameSDK.gameplayStart();
-      });
+      }, () => { if (run === endedRun) run.adPending = false; });
     });
 
     document.getElementById('btn-ad-2x').addEventListener('click', () => {
+      if (run.active || run.doubled || run.adPending || window.GameSDK.isAdPlaying || run.awardDelta <= 0) return;
+      const endedRun = run;
+      run.adPending = true;
       window.GameSDK.requestRewardedAd(() => {
+        if (run !== endedRun || run.active || run.doubled) return;
+        run.adPending = false;
         run.doubled = true;
-        const extra = Math.floor(run.shiftCash);
+        const extra = run.awardDelta;
         meta.cash += extra;
         window.GameSDK.save(meta);
         document.getElementById('end-cash').textContent = `+$${extra * 2} (2x!)`;
+        updateHud();
         document.getElementById('btn-ad-2x').classList.add('hidden');
         window.SFX.win();
-      });
+      }, () => { if (run === endedRun) run.adPending = false; });
     });
 
     document.getElementById('upg-grid').addEventListener('click', (e) => {

@@ -46,7 +46,8 @@ html, body, #app {
 .block-pill strong { color: var(--cyan); }
 .shard-pill strong { color: #d8b4fe; }
 
-.hud-controls { display: flex; gap: 6px; }
+.hud-controls { display: flex; gap: 6px; margin-right: auto; margin-left: 14px; }
+.hud-stats { margin-right: auto; }
 .icon-btn { width: 34px; height: 34px; border-radius: 9px; border: 1px solid rgba(255,255,255,0.16); background: var(--card); color: #fff; font-size: 15px; cursor: pointer; }
 
 /* Battle Arena */
@@ -173,10 +174,16 @@ html, body, #app {
 .ad-sim-num { font-size: 46px; font-weight: 900; color: var(--gold); }
 
 @media (max-width: 720px) {
+  .top-hud { flex-wrap: wrap; justify-content: flex-start; padding: 5px 8px; gap: 5px; }
+  .hud-controls { margin-left: 4px; }
+  .hud-stats { gap: 4px; }
+  .pill { padding: 3px 6px; font-size: 11px; }
   .combatants { grid-template-columns: 1fr 90px 1fr; gap: 6px; }
   .unit-avatar { font-size: 42px; }
   .energy-orb { width: 58px; height: 58px; font-size: 14px; }
   .rune-card { width: 112px; min-width: 108px; height: 146px; padding: 8px; }
+  .hand-cards { justify-content: flex-start; }
+  .modal-card { max-height: 100%; overflow-y: auto; }
 }
 
 </style>
@@ -192,15 +199,16 @@ html, body, #app {
           <span id="hud-floor" class="floor-badge">Floor 1 / 10</span>
         </div>
       </div>
+      <div class="hud-controls">
+        <button id="btn-mute" class="icon-btn" title="Mute" aria-label="Mute sound" aria-pressed="false">🔊</button>
+        <button id="btn-menu" class="icon-btn" title="Pause and save" aria-label="Pause and save">🏠</button>
+      </div>
       <div class="hud-stats">
         <div class="pill hp-pill">❤️ <strong id="hud-hp">60/60</strong></div>
         <div class="pill block-pill">🛡️ <strong id="hud-block">0</strong></div>
         <div class="pill shard-pill">💎 <strong id="hud-shards">0</strong></div>
       </div>
-      <div class="hud-controls">
-        <button id="btn-mute" class="icon-btn" title="Mute">🔊</button>
-        <button id="btn-menu" class="icon-btn" title="Menu">🏠</button>
-      </div>
+
     </header>
 
     <!-- Battle Arena -->
@@ -254,9 +262,20 @@ html, body, #app {
         <span>Best Floor: <strong id="menu-best">0/10</strong></span>
         <span>Rune Shards: <strong id="menu-shards">💎 0</strong></span>
       </div>
+      <button id="btn-continue-run" class="primary-btn hidden">▶ CONTINUE SAVED RUN</button>
       <button id="btn-start-run" class="primary-btn">▶ ENTER DUNGEON (FLOOR 1)</button>
+      <p id="run-save-note" class="sub hidden">Saved adventure. Continue or confirm a new run.</p>
       <div class="meta-title">✨ PERMANENT RUNE SANCTUM</div>
       <div id="meta-grid" class="meta-grid"></div>
+    </div>
+  </div>
+
+  <div id="modal-abandon" class="modal-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="abandon-title">
+    <div class="modal-card small-card">
+      <h2 id="abandon-title">Abandon saved run?</h2>
+      <p class="sub">Current adventure progress will be lost. Earned shards and permanent upgrades will be kept.</p>
+      <button id="btn-cancel-abandon" class="primary-btn">Keep saved adventure</button>
+      <button id="btn-confirm-abandon" class="sec-btn">Abandon and start new run</button>
     </div>
   </div>
 
@@ -710,7 +729,8 @@ html, body, #app {
     { id: 'shards', name: 'Shard Greed',     desc: '+30% Shard Drops', cost: 40, max: 4 }
   ];
 
-  let meta = { shards: 0, bestFloor: 0, upg: { hp: 0, str: 0, energy: 0, shards: 0 } };
+  let meta = { shards: 0, bestFloor: 0, upg: { hp: 0, str: 0, energy: 0, shards: 0 }, muted: false };
+  let phase = null, rewardPicks = [], rewardDrop = 0;
 
   let run = {
     active: false, floor: 1, hp: 60, maxHp: 60, block: 0, str: 0,
@@ -718,6 +738,68 @@ html, body, #app {
     deck: [], drawPile: [], hand: [], discardPile: [],
     enemy: null, enemyIntent: null
   };
+
+  // Save permanent progress and the current adventure in one record.
+  // Floor rewards and their draft state are committed together.
+  const int = (v, lo, hi) => Number.isSafeInteger(v) && v >= lo && v <= hi;
+  const cardList = (arr, max) => Array.isArray(arr) && arr.length <= max &&
+    arr.every(id => typeof id === 'string' && Object.prototype.hasOwnProperty.call(CARDS, id));
+  function saveGame() {
+    const checkpoint = phase ? { version: 1, phase, run, rewardPicks, rewardDrop } : null;
+    window.GameSDK.save({ ...meta, checkpoint });
+  }
+  function restoreCheckpoint(c) {
+    if (!c || c.version !== 1 || !['combat', 'reward'].includes(c.phase)) return false;
+    const r = c.run;
+    if (!r || !int(r.floor, 1, 10) || !int(r.maxHp, 60, 120) ||
+        !int(r.hp, 1, r.maxHp) || !int(r.block, 0, 1000000) ||
+        !int(r.str, 0, 1000000) || r.maxEnergy !== 3 ||
+        !int(r.energy, 0, 1000000) || !int(r.shardsEarned, 0, 1000000) ||
+        typeof r.revived !== 'boolean' || !cardList(r.deck, 18) || r.deck.length < 9 ||
+        !cardList(r.hand, 8) || !cardList(r.drawPile, 18) || !cardList(r.discardPile, 18) ||
+        [...r.hand, ...r.drawPile, ...r.discardPile].sort().join(',') !== [...r.deck].sort().join(',')) return false;
+    const tpl = ENEMIES[r.floor - 1];
+    const e = r.enemy, i = r.enemyIntent;
+    if (!e || e.name !== tpl.name || e.maxHp !== tpl.hp || !int(e.hp, 0, tpl.hp) ||
+        !int(e.atk, 3, tpl.atk) || !int(e.block, 0, 1000000) ||
+        !i || !['attack', 'shield'].includes(i.type) || !int(i.val, 1, 100) ||
+        !(typeof i.label === 'string' && i.label.length < 40)) return false;
+    if (c.phase === 'combat' && e.hp === 0) return false;
+    if (c.phase === 'reward' && (e.hp !== 0 || r.floor >= 10 ||
+        !int(c.rewardDrop, 1, 1000000) || !cardList(c.rewardPicks, 3) ||
+        c.rewardPicks.length !== 3 || new Set(c.rewardPicks).size !== 3 ||
+        !c.rewardPicks.every(id => REWARD_POOL.includes(id)))) return false;
+    run = { ...r, active: false, enemy: { ...e, icon: tpl.icon, boss: !!tpl.boss } };
+    phase = c.phase;
+    rewardPicks = phase === 'reward' ? c.rewardPicks.slice() : [];
+    rewardDrop = phase === 'reward' ? c.rewardDrop : 0;
+    return true;
+  }
+  function menuOpen() { return !document.getElementById('modal-menu').classList.contains('hidden'); }
+  function canPlay() { return phase === 'combat' && run.active && !menuOpen() && !window.GameSDK.isAdPlaying; }
+  function canDraft() { return phase === 'reward' && !menuOpen() && !window.GameSDK.isAdPlaying; }
+  function showSavedReward() {
+    document.getElementById('reward-title').textContent = `Floor ${run.floor} Cleared! (+${rewardDrop} 💎)`;
+    renderRewardDraft();
+    document.getElementById('modal-reward').classList.remove('hidden');
+  }
+  function resumeRun() {
+    if (!phase) return;
+    document.getElementById('modal-menu').classList.add('hidden');
+    document.getElementById('modal-abandon').classList.add('hidden');
+    run.active = phase === 'combat';
+    renderBattle();
+    if (phase === 'reward') showSavedReward();
+    else window.GameSDK.gameplayStart();
+    saveGame();
+  }
+  function updateMute() {
+    const btn = document.getElementById('btn-mute');
+    btn.textContent = meta.muted ? '🔇' : '🔊';
+    btn.setAttribute('aria-pressed', String(meta.muted));
+    btn.title = meta.muted ? 'Unmute' : 'Mute';
+    btn.setAttribute('aria-label', meta.muted ? 'Unmute sound' : 'Mute sound');
+  }
 
   function shuffle(arr) {
     for (let i = arr.length - 1; i > 0; i--) {
@@ -743,6 +825,8 @@ html, body, #app {
       drawPile: [], hand: [], discardPile: [],
       enemy: null, enemyIntent: null
     };
+    phase = 'combat'; rewardPicks = []; rewardDrop = 0;
+    document.getElementById('modal-abandon').classList.add('hidden');
     document.getElementById('modal-menu').classList.add('hidden');
     document.getElementById('modal-end').classList.add('hidden');
     document.getElementById('modal-reward').classList.add('hidden');
@@ -751,6 +835,7 @@ html, body, #app {
   }
 
   function startFloor(floorNum) {
+    phase = 'combat'; run.active = true; rewardPicks = []; rewardDrop = 0;
     run.floor = floorNum;
     const tpl = ENEMIES[Math.min(ENEMIES.length - 1, floorNum - 1)];
     run.enemy = { name: tpl.name, icon: tpl.icon, hp: tpl.hp, maxHp: tpl.hp, atk: tpl.atk, block: 0, boss: !!tpl.boss };
@@ -794,10 +879,11 @@ html, body, #app {
     run.energy = run.maxEnergy + (isFirstTurn ? (meta.upg.energy || 0) : 0);
     drawCards(5);
     renderBattle();
+    saveGame();
   }
 
   function playCard(handIdx) {
-    if (!run.active || window.GameSDK.isAdPlaying) return;
+    if (!canPlay()) return;
     const cid = run.hand[handIdx];
     const c = CARDS[cid];
     if (!c || run.energy < c.cost) return;
@@ -861,11 +947,11 @@ html, body, #app {
 
     if (run.enemy.hp <= 0) {
       onFloorCleared();
-    }
+    } else saveGame();
   }
 
   function endTurn() {
-    if (!run.active || window.GameSDK.isAdPlaying) return;
+    if (!canPlay()) return;
     // Discard remaining hand
     while (run.hand.length > 0) run.discardPile.push(run.hand.pop());
 
@@ -894,6 +980,7 @@ html, body, #app {
     }
 
     if (run.hp <= 0) {
+      renderBattle();
       endRun(false);
       return;
     }
@@ -903,12 +990,12 @@ html, body, #app {
   }
 
   function onFloorCleared() {
+    if (phase !== 'combat') return;
     const mult = 1 + (meta.upg.shards || 0) * 0.3;
     const drop = Math.round((run.enemy.boss ? 45 : 14 + run.floor * 3) * mult);
     run.shardsEarned += drop;
     meta.shards += drop;
     meta.bestFloor = Math.max(meta.bestFloor, run.floor);
-    window.GameSDK.save(meta);
     window.SFX.victory();
 
     if (run.floor >= ENEMIES.length) {
@@ -917,14 +1004,16 @@ html, body, #app {
       return;
     }
 
+    phase = 'reward'; run.active = false;
+    rewardDrop = drop; rewardPicks = shuffle([...REWARD_POOL]).slice(0, 3);
+    saveGame();
     window.GameSDK.gameplayStop();
-    document.getElementById('reward-title').textContent = `Floor ${run.floor} Cleared! (+${drop} 💎)`;
-    renderRewardDraft();
-    document.getElementById('modal-reward').classList.remove('hidden');
+    renderBattle();
+    showSavedReward();
   }
 
   function renderRewardDraft() {
-    const picks = shuffle([...REWARD_POOL]).slice(0, 3);
+    const picks = rewardPicks;
     const wrap = document.getElementById('reward-cards');
     wrap.innerHTML = picks.map((cid) => {
       const c = CARDS[cid];
@@ -940,7 +1029,9 @@ html, body, #app {
   }
 
   function endRun(victory) {
-    run.active = false;
+    run.active = false; phase = null; rewardPicks = []; rewardDrop = 0;
+    saveGame();
+    renderBattle();
     window.GameSDK.gameplayStop();
     document.getElementById('end-tag').textContent = victory ? '🏆 DUNGEON CONQUERED!' : 'DEFEATED';
     document.getElementById('end-title').textContent = victory ? 'Obsidian Dragon Slain!' : `Fallen on Floor ${run.floor}`;
@@ -991,6 +1082,11 @@ html, body, #app {
   }
 
   function renderMenu() {
+    const resume = document.getElementById('btn-continue-run');
+    resume.classList.toggle('hidden', !phase);
+    if (phase) resume.textContent = `▶ CONTINUE SAVED RUN (FLOOR ${run.floor})`;
+    document.getElementById('btn-start-run').textContent = phase ? 'Start new run…' : '▶ ENTER DUNGEON (FLOOR 1)';
+    document.getElementById('run-save-note').classList.toggle('hidden', !phase);
     document.getElementById('menu-best').textContent = `${meta.bestFloor}/10`;
     document.getElementById('menu-shards').textContent = `💎 ${meta.shards}`;
     document.getElementById('meta-grid').innerHTML = META_UPGRADES.map((u) => {
@@ -998,7 +1094,7 @@ html, body, #app {
       const maxed = lvl >= u.max;
       const cost = Math.floor(u.cost * Math.pow(1.65, lvl));
       return `
-        <button class="meta-btn" data-meta="${u.id}" ${maxed || meta.shards < cost ? 'disabled' : ''}>
+        <button class="meta-btn" data-meta="${u.id}" ${phase || maxed || meta.shards < cost ? 'disabled' : ''}>
           ${u.name} (${lvl}/${u.max})
           <div>${u.desc}</div>
           <strong>${maxed ? 'MAXED' : `💎 ${cost}`}</strong>
@@ -1009,16 +1105,34 @@ html, body, #app {
 
   function init() {
     const saved = window.GameSDK.load();
-    if (saved) meta = Object.assign(meta, saved);
+    if (saved && typeof saved === 'object') {
+      if (int(saved.shards, 0, Number.MAX_SAFE_INTEGER)) meta.shards = saved.shards;
+      if (int(saved.bestFloor, 0, 10)) meta.bestFloor = saved.bestFloor;
+      META_UPGRADES.forEach(u => {
+        if (int(saved.upg?.[u.id], 0, u.max)) meta.upg[u.id] = saved.upg[u.id];
+      });
+      meta.muted = saved.muted === true;
+      restoreCheckpoint(saved.checkpoint);
+    }
+    window.SFX.muted = meta.muted;
+    updateMute();
     window.GameSDK.init();
     renderMenu();
 
-    document.getElementById('btn-start-run').addEventListener('click', startRun);
+    document.getElementById('btn-start-run').addEventListener('click', () => {
+      if (phase) document.getElementById('modal-abandon').classList.remove('hidden');
+      else startRun();
+    });
+    document.getElementById('btn-continue-run').addEventListener('click', resumeRun);
+    document.getElementById('btn-confirm-abandon').addEventListener('click', startRun);
+    document.getElementById('btn-cancel-abandon').addEventListener('click', () => document.getElementById('modal-abandon').classList.add('hidden'));
     document.getElementById('btn-retry').addEventListener('click', startRun);
     document.getElementById('btn-end-turn').addEventListener('click', endTurn);
 
     document.getElementById('btn-menu').addEventListener('click', () => {
+      if (!canPlay()) return;
       run.active = false;
+      saveGame();
       window.GameSDK.gameplayStop();
       renderMenu();
       document.getElementById('modal-menu').classList.remove('hidden');
@@ -1029,8 +1143,11 @@ html, body, #app {
       document.getElementById('modal-menu').classList.remove('hidden');
     });
 
-    document.getElementById('btn-mute').addEventListener('click', (e) => {
-      e.target.textContent = window.SFX.toggleMute() ? '🔇' : '🔊';
+    document.getElementById('btn-mute').addEventListener('click', () => {
+      if (window.GameSDK.isAdPlaying) return;
+      meta.muted = window.SFX.toggleMute();
+      updateMute();
+      saveGame();
     });
 
     document.getElementById('hand-cards').addEventListener('click', (e) => {
@@ -1040,7 +1157,7 @@ html, body, #app {
 
     document.getElementById('reward-cards').addEventListener('click', (e) => {
       const card = e.target.closest('[data-draft]');
-      if (!card) return;
+      if (!card || !canDraft() || !rewardPicks.includes(card.dataset.draft)) return;
       run.deck.push(card.dataset.draft);
       document.getElementById('modal-reward').classList.add('hidden');
       startFloor(run.floor + 1);
@@ -1048,6 +1165,7 @@ html, body, #app {
     });
 
     document.getElementById('btn-skip-heal').addEventListener('click', () => {
+      if (!canDraft()) return;
       run.hp = Math.min(run.maxHp, run.hp + 16);
       document.getElementById('modal-reward').classList.add('hidden');
       startFloor(run.floor + 1);
@@ -1055,22 +1173,32 @@ html, body, #app {
     });
 
     document.getElementById('btn-ad-reroll').addEventListener('click', () => {
-      window.GameSDK.requestRewardedAd(() => { window.SFX.magic(); renderRewardDraft(); });
+      if (!canDraft()) return;
+      window.GameSDK.requestRewardedAd(() => {
+        if (phase !== 'reward') return;
+        rewardPicks = shuffle([...REWARD_POOL]).slice(0, 3);
+        saveGame(); window.SFX.magic(); renderRewardDraft();
+      });
     });
 
     document.getElementById('btn-ad-energy').addEventListener('click', () => {
-      if (!run.active) return;
+      if (!canPlay()) return;
       window.GameSDK.requestRewardedAd(() => {
+        if (!canPlay()) return;
         run.energy += 2;
         window.SFX.magic();
         showFx('⚡ +2 BONUS ENERGY!');
         renderBattle();
+        saveGame();
         window.GameSDK.gameplayStart();
       });
     });
 
     document.getElementById('btn-ad-revive').addEventListener('click', () => {
+      if (phase || run.revived || run.hp > 0) return;
       window.GameSDK.requestRewardedAd(() => {
+        if (phase || run.revived || run.hp > 0) return;
+        phase = 'combat';
         run.revived = true;
         run.hp = run.maxHp;
         run.active = true;
@@ -1083,7 +1211,7 @@ html, body, #app {
 
     document.getElementById('meta-grid').addEventListener('click', (e) => {
       const btn = e.target.closest('[data-meta]');
-      if (!btn || btn.disabled) return;
+      if (!btn || btn.disabled || phase) return;
       const u = META_UPGRADES.find((x) => x.id === btn.dataset.meta);
       const lvl = meta.upg[u.id] || 0;
       const cost = Math.floor(u.cost * Math.pow(1.65, lvl));
@@ -1091,7 +1219,7 @@ html, body, #app {
       meta.shards -= cost;
       meta.upg[u.id] = lvl + 1;
       window.SFX.victory();
-      window.GameSDK.save(meta);
+      saveGame();
       renderMenu();
     });
 
@@ -1101,7 +1229,7 @@ html, body, #app {
         currencyName: 'Rune Shards',
         symbol: '💎',
         getBaseReward: () => 30,
-        grant: (amt, msg) => { meta.shards += amt; window.GameSDK.save(meta); window.SFX.victory(); renderMenu(); if (run.active) renderBattle(); showFx(msg); }
+        grant: (amt, msg) => { meta.shards += amt; saveGame(); window.SFX.victory(); renderMenu(); if (run.active) renderBattle(); showFx(msg); }
       });
     }
   }
