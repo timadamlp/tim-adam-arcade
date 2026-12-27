@@ -19,6 +19,11 @@
       title: 'Rune Deck: Dungeon Roguelike',
       genre: 'Tactical Deckbuilder · 10 Floors',
       src: 'games/rune-deck/index.html'
+    },
+    'truth-protocol': {
+      title: 'Truth Protocol: Detective Interrogation',
+      genre: 'Noir Detective · Live Polygraph',
+      src: 'games/truth-protocol/index.html'
     }
   };
 

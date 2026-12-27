@@ -1,0 +1,1085 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Truth Protocol: Detective Interrogation</title>
+  <meta name="description" content="Interrogate suspects, watch the live polygraph heartbeat spike, cross-check hard evidence to expose lies, and deliver the right verdict across 6 noir cases!" />
+  <script src="https://sdk.crazygames.com/crazygames-sdk-v3.js"></script>
+  <style>
+:root {
+  --bg: #0b0d14;
+  --panel: #131724;
+  --card: #1b2133;
+  --amber: #ffb833;
+  --red: #ff3b5c;
+  --green: #2ee59d;
+  --cyan: #38bdf8;
+  --text: #f3f6ff;
+  --muted: #939db8;
+}
+
+* { box-sizing: border-box; margin: 0; padding: 0; user-select: none; -webkit-user-select: none; }
+html, body, #app {
+  width: 100%; height: 100%; overflow: hidden;
+  background: radial-gradient(circle at 50% 15%, #1c2238 0%, #0b0d14 70%);
+  color: var(--text);
+  font-family: 'Segoe UI', system-ui, -apple-system, Roboto, sans-serif;
+}
+#app { display: flex; flex-direction: column; }
+
+.top-bar {
+  display: flex; align-items: center; justify-content: space-between;
+  padding: 9px 16px; background: rgba(11, 13, 20, 0.94);
+  border-bottom: 1px solid rgba(255, 184, 51, 0.2); flex-shrink: 0;
+}
+.brand { display: flex; align-items: center; gap: 10px; }
+.badge-icon { font-size: 26px; }
+.brand h1 { font-size: 16px; font-weight: 900; color: var(--amber); letter-spacing: 0.8px; line-height: 1.1; }
+.sub-badge { font-size: 11px; color: var(--muted); font-weight: 700; }
+
+.hud-pills { display: flex; gap: 8px; }
+.pill { padding: 5px 12px; border-radius: 99px; background: var(--card); border: 1px solid rgba(255,255,255,0.12); font-size: 12px; font-weight: 800; }
+.pill strong { color: var(--amber); }
+
+.hud-btns { display: flex; gap: 6px; }
+.icon-btn { width: 34px; height: 34px; border-radius: 9px; border: 1px solid rgba(255,255,255,0.15); background: var(--card); color: #fff; font-size: 15px; cursor: pointer; }
+
+/* Main Desk Grid */
+.desk-grid { display: flex; flex: 1; min-height: 0; overflow: hidden; }
+
+.evidence-panel {
+  width: 320px; background: var(--panel); border-right: 1px solid rgba(255, 184, 51, 0.16);
+  padding: 14px; display: flex; flex-direction: column; gap: 10px; overflow-y: auto; flex-shrink: 0;
+}
+.panel-title { font-size: 11px; font-weight: 900; color: var(--amber); letter-spacing: 0.9px; }
+.case-title { font-size: 17px; font-weight: 900; color: #fff; }
+.case-brief { font-size: 12px; color: var(--muted); line-height: 1.45; }
+.evidence-list { display: flex; flex-direction: column; gap: 8px; }
+.ev-card {
+  padding: 10px; border-radius: 9px; background: var(--card);
+  border-left: 3px solid var(--cyan); font-size: 12px; line-height: 1.4;
+}
+.ev-card strong { color: var(--cyan); display: block; margin-bottom: 2px; font-size: 11px; text-transform: uppercase; }
+
+/* Room Panel */
+.room-panel { flex: 1; display: flex; flex-direction: column; padding: 12px 16px; gap: 10px; min-width: 0; overflow-y: auto; }
+
+.poly-bar {
+  display: flex; align-items: center; gap: 12px;
+  background: #080b12; border: 1.5px solid rgba(46, 229, 157, 0.35);
+  border-radius: 10px; padding: 8px 12px; height: 68px; flex-shrink: 0;
+}
+.poly-bar.spiking { border-color: var(--red); box-shadow: 0 0 18px rgba(255, 59, 92, 0.35); }
+.poly-info { display: flex; flex-direction: column; min-width: 145px; }
+.poly-label { font-size: 10px; color: var(--muted); font-weight: 800; letter-spacing: 0.7px; }
+.bpm-calm { font-size: 14px; color: var(--green); font-weight: 900; }
+.bpm-spike { font-size: 14px; color: var(--red); font-weight: 900; }
+#poly-canvas { flex: 1; height: 50px; display: block; }
+
+.suspect-stage { display: grid; grid-template-columns: 200px 1fr; gap: 12px; align-items: stretch; }
+.suspect-card {
+  background: var(--card); border: 1.5px solid rgba(255,255,255,0.12); border-radius: 14px;
+  padding: 14px; text-align: center; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px;
+}
+.suspect-card.rattled { border-color: var(--red); animation: shake 0.28s; }
+@keyframes shake { 0%,100% { transform: translateX(0); } 25% { transform: translateX(-6px); } 75% { transform: translateX(6px); } }
+.suspect-avatar { font-size: 56px; }
+.suspect-meta strong { display: block; font-size: 15px; }
+.suspect-meta span { font-size: 11px; color: var(--muted); }
+.composure-wrap { font-size: 11px; color: var(--amber); font-weight: 800; margin-top: 4px; }
+
+.speech-box {
+  background: var(--card); border: 1.5px solid rgba(255, 184, 51, 0.28); border-radius: 14px;
+  padding: 14px; display: flex; flex-direction: column; justify-content: space-between; gap: 10px;
+}
+.speech-tag { font-size: 10px; font-weight: 900; color: var(--amber); letter-spacing: 0.8px; }
+#speech-text { font-size: 15px; line-height: 1.5; color: #fff; font-weight: 600; }
+.scan-hint { padding: 7px 10px; border-radius: 8px; background: rgba(56, 189, 248, 0.14); border: 1px solid var(--cyan); color: var(--cyan); font-size: 12px; font-weight: 800; }
+.scan-hint.hidden { display: none; }
+
+.speech-actions { display: flex; gap: 8px; flex-wrap: wrap; }
+.callout-btn {
+  flex: 1; padding: 10px 12px; border-radius: 9px; border: none;
+  background: linear-gradient(135deg, #ff3b5c, #d91e36); color: #fff;
+  font-size: 13px; font-weight: 900; cursor: pointer;
+}
+.callout-btn:disabled { opacity: 0.4; cursor: not-allowed; }
+.ad-scan-btn {
+  padding: 10px 12px; border-radius: 9px; border: 1px solid var(--amber);
+  background: rgba(255, 184, 51, 0.16); color: var(--amber);
+  font-size: 12px; font-weight: 900; cursor: pointer;
+}
+
+.questions-section { display: flex; flex-direction: column; gap: 7px; }
+.questions-list { display: flex; flex-direction: column; gap: 7px; }
+.q-btn {
+  padding: 11px 14px; border-radius: 10px; border: 1px solid rgba(255,255,255,0.14);
+  background: var(--panel); color: #fff; font-size: 13px; font-weight: 700;
+  text-align: left; cursor: pointer; display: flex; justify-content: space-between; align-items: center;
+  transition: border-color 0.15s, background 0.15s;
+}
+.q-btn:hover { border-color: var(--amber); background: var(--card); }
+.q-btn.asked { border-color: rgba(46, 229, 157, 0.4); opacity: 0.85; }
+.q-btn.exposed { border-color: var(--red); background: rgba(255, 59, 92, 0.12); }
+.q-status { font-size: 11px; font-weight: 900; color: var(--amber); }
+
+.verdict-bar { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: auto; flex-shrink: 0; }
+.verdict-btn { padding: 13px; border-radius: 11px; border: 2px solid; font-size: 14px; font-weight: 900; cursor: pointer; }
+.btn-guilty { background: rgba(255, 59, 92, 0.22); border-color: var(--red); color: #ff8aa0; }
+.btn-innocent { background: rgba(46, 229, 157, 0.2); border-color: var(--green); color: var(--green); }
+.verdict-btn:hover { filter: brightness(1.18); }
+
+/* Modals */
+.modal-overlay {
+  position: fixed; inset: 0; background: rgba(6, 8, 14, 0.88); backdrop-filter: blur(4px);
+  display: flex; align-items: center; justify-content: center; padding: 14px; z-index: 60;
+}
+.modal-overlay.hidden { display: none; }
+.modal-card {
+  width: 100%; max-width: 500px; background: var(--panel);
+  border: 2px solid rgba(255, 184, 51, 0.45); border-radius: 16px;
+  padding: 22px; text-align: center; box-shadow: 0 20px 60px rgba(0,0,0,0.75);
+}
+.small-card { max-width: 340px; }
+.tag-pill { display: inline-block; padding: 3px 11px; border-radius: 99px; background: rgba(255,184,51,0.16); border: 1px solid var(--amber); color: var(--amber); font-size: 10px; font-weight: 900; margin-bottom: 6px; }
+.modal-card h2 { font-size: 26px; margin-bottom: 8px; }
+.modal-sub { font-size: 13px; color: var(--muted); line-height: 1.5; margin-bottom: 14px; }
+.stats-row { display: flex; justify-content: space-around; padding: 9px; background: rgba(0,0,0,0.35); border-radius: 9px; margin-bottom: 14px; font-size: 13px; }
+.stats-row strong { color: var(--amber); }
+
+.primary-btn, .ad-btn, .sec-btn { width: 100%; padding: 12px; border-radius: 10px; font-size: 14px; font-weight: 900; cursor: pointer; margin-bottom: 8px; }
+.primary-btn { background: linear-gradient(135deg, #d98200, #ffb833); color: #1a1000; border: none; }
+.ad-btn { background: linear-gradient(135deg, #7c3aed, #ec4899); color: #fff; border: none; }
+.sec-btn { background: var(--card); color: #fff; border: 1px solid rgba(255,255,255,0.2); }
+.hidden { display: none !important; }
+
+.upg-title { font-size: 11px; font-weight: 900; color: var(--amber); margin: 8px 0; }
+.upg-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; }
+.upg-btn { padding: 9px; border-radius: 9px; background: var(--card); border: 1px solid rgba(255,255,255,0.15); color: #fff; text-align: left; cursor: pointer; font-size: 11px; }
+.upg-btn:disabled { opacity: 0.45; cursor: not-allowed; }
+.upg-btn strong { color: var(--amber); display: block; margin-top: 2px; }
+.ad-sim-num { font-size: 44px; font-weight: 900; color: var(--amber); }
+
+@media (max-width: 820px) {
+  .desk-grid { flex-direction: column; }
+  .evidence-panel { width: 100%; max-height: 170px; border-right: none; border-bottom: 1px solid rgba(255, 184, 51, 0.2); }
+  .suspect-stage { grid-template-columns: 1fr; }
+}
+
+</style>
+</head>
+<body>
+  <div id="app">
+    <header class="top-bar">
+      <div class="brand">
+        <span class="badge-icon">🕵️</span>
+        <div>
+          <h1>TRUTH PROTOCOL</h1>
+          <span id="hud-case" class="sub-badge">CASE 1 / 6</span>
+        </div>
+      </div>
+      <div class="hud-pills">
+        <div class="pill">⭐ REP: <strong id="hud-rep">0</strong></div>
+        <div class="pill">🔥 STREAK: <strong id="hud-streak">0</strong></div>
+      </div>
+      <div class="hud-btns">
+        <button id="btn-mute" class="icon-btn" title="Mute">🔊</button>
+        <button id="btn-home" class="icon-btn" title="Case Select">🏠</button>
+      </div>
+    </header>
+
+    <main class="desk-grid">
+      <!-- Left: Case File & Hard Evidence -->
+      <aside class="evidence-panel">
+        <div class="panel-title">📁 CASE FILE &amp; HARD EVIDENCE</div>
+        <h2 id="case-title" class="case-title">The Midnight Vault Heist</h2>
+        <p id="case-brief" class="case-brief"></p>
+        <div id="evidence-list" class="evidence-list"></div>
+      </aside>
+
+      <!-- Right: Interrogation Room + Live Polygraph -->
+      <section class="room-panel">
+        <!-- Live Polygraph ECG Monitor -->
+        <div class="poly-bar">
+          <div class="poly-info">
+            <span class="poly-label">LIVE POLYGRAPH ECG</span>
+            <strong id="bpm-text" class="bpm-calm">72 BPM · CALM</strong>
+          </div>
+          <canvas id="poly-canvas"></canvas>
+        </div>
+
+        <!-- Suspect & Speech Bubble -->
+        <div class="suspect-stage">
+          <div class="suspect-card" id="suspect-card">
+            <div class="suspect-avatar" id="suspect-avatar">🕴️</div>
+            <div class="suspect-meta">
+              <strong id="suspect-name">Marcus Vance</strong>
+              <span id="suspect-role">Night Security Guard</span>
+            </div>
+            <div class="composure-wrap">
+              <span>LIES EXPOSED: <strong id="lies-count">0</strong></span>
+            </div>
+          </div>
+
+          <div class="speech-box" id="speech-box">
+            <div class="speech-tag" id="speech-tag">SUSPECT STATEMENT</div>
+            <p id="speech-text">"Ask whatever you want, Detective. I've got nothing to hide."</p>
+            <div id="scan-hint" class="scan-hint hidden"></div>
+            <div class="speech-actions">
+              <button id="btn-callout" class="callout-btn" disabled>🚨 CALL OUT LIE!</button>
+              <button id="btn-ad-scan" class="ad-scan-btn">▶ AD · POLYGRAPH SCAN</button>
+            </div>
+          </div>
+        </div>
+
+        <!-- 3 Interrogation Questions -->
+        <div class="questions-section">
+          <div class="panel-title">🎙️ INTERROGATION QUESTIONS (CLICK TO PRESS SUSPECT)</div>
+          <div id="questions-list" class="questions-list"></div>
+        </div>
+
+        <!-- Final Verdict Bar -->
+        <div class="verdict-bar">
+          <button id="btn-guilty" class="verdict-btn btn-guilty">⚖️ ARREST (GUILTY)</button>
+          <button id="btn-innocent" class="verdict-btn btn-innocent">🔓 RELEASE (INNOCENT)</button>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <!-- Title / Agency Menu -->
+  <div id="modal-menu" class="modal-overlay">
+    <div class="modal-card">
+      <div class="tag-pill">NOIR DETECTIVE THRILLER</div>
+      <h2>TRUTH PROTOCOL</h2>
+      <p class="modal-sub">
+        Compare every suspect's answers against the <strong>Hard Evidence</strong> and watch their <strong>Live Polygraph ECG</strong> spike!<br/>
+        Expose lies, arrest the guilty, and never jail an innocent witness.
+      </p>
+      <div class="stats-row">
+        <span>Cases Solved: <strong id="menu-solved">0/6</strong></span>
+        <span>Detective Rep: <strong id="menu-rep">⭐ 0</strong></span>
+      </div>
+      <button id="btn-start" class="primary-btn">▶ OPEN CASE 1</button>
+      <div class="upg-title">🔍 DETECTIVE BUREAU UPGRADES</div>
+      <div id="upg-grid" class="upg-grid"></div>
+    </div>
+  </div>
+
+  <!-- Verdict Result Modal -->
+  <div id="modal-result" class="modal-overlay hidden">
+    <div class="modal-card">
+      <div id="res-tag" class="tag-pill">CASE CLOSED</div>
+      <h2 id="res-title">JUSTICE SERVED!</h2>
+      <p id="res-desc" class="modal-sub"></p>
+      <div class="stats-row">
+        <span>Verdict: <strong id="res-verdict">CORRECT</strong></span>
+        <span>Rep Earned: <strong id="res-rep">+0 ⭐</strong></span>
+      </div>
+      <div class="res-actions">
+        <button id="btn-ad-retry" class="ad-btn hidden">▶ AD · REOPEN CASE (KEEP STREAK)</button>
+        <button id="btn-next-case" class="primary-btn">▶ NEXT CASE</button>
+        <button id="btn-res-menu" class="sec-btn">Bureau Menu</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Local Ad Preview Modal -->
+  <div id="modal-ad-sim" class="modal-overlay hidden">
+    <div class="modal-card small-card">
+      <div class="tag-pill">REWARDED AD PREVIEW</div>
+      <h3>Sponsor Transmission...</h3>
+      <p class="modal-sub">On CrazyGames / Poki, a real rewarded video ad plays here.</p>
+      <div id="ad-sim-num" class="ad-sim-num">2</div>
+    </div>
+  </div>
+
+<script>
+// --- sdk.js ---
+/**
+ * CrazyGames HTML5 SDK v3 Wrapper (Truth Protocol: Detective Interrogation)
+ */
+(function () {
+  const SAVE_KEY = 'truth_protocol_detective_v1';
+
+  const SDK = {
+    isCrazyGames: false, initialized: false, isAdPlaying: false,
+
+    async init() {
+      try {
+        if (window.CrazyGames && window.CrazyGames.SDK) {
+          await window.CrazyGames.SDK.init();
+          this.isCrazyGames = (window.CrazyGames.SDK.environment === 'crazygames');
+          this.initialized = true;
+          if (window.CrazyGames.SDK.game?.settings?.muteAudio && window.SFX) window.SFX.setPlatformMute(true);
+          if (window.CrazyGames.SDK.game?.addSettingsChangeListener) {
+            window.CrazyGames.SDK.game.addSettingsChangeListener((s) => {
+              if (window.SFX && typeof s.muteAudio === 'boolean') window.SFX.setPlatformMute(s.muteAudio);
+            });
+          }
+        }
+      } catch (_) { this.isCrazyGames = false; }
+    },
+
+    gameplayStart() { if (this.initialized) try { window.CrazyGames.SDK.game.gameplayStart(); } catch (_) {} },
+    gameplayStop()  { if (this.initialized) try { window.CrazyGames.SDK.game.gameplayStop(); } catch (_) {} },
+    happytime()     { if (this.initialized) try { window.CrazyGames.SDK.game.happytime(); } catch (_) {} },
+
+    requestRewardedAd(onReward, onCancel) {
+      if (this.isAdPlaying) return;
+      this.isAdPlaying = true;
+      this.gameplayStop();
+      const prevMuted = window.SFX ? window.SFX.muted : false;
+      if (window.SFX) window.SFX.setTempMute(true);
+
+      const finish = (ok) => {
+        this.isAdPlaying = false;
+        if (window.SFX) window.SFX.setTempMute(false, prevMuted);
+        if (ok && onReward) onReward();
+        else if (!ok && onCancel) onCancel();
+      };
+
+      if (this.isCrazyGames && window.CrazyGames?.SDK) {
+        try {
+          window.CrazyGames.SDK.ad.requestAd('rewarded', {
+            adStarted: () => { if (window.SFX) window.SFX.setTempMute(true); },
+            adFinished: () => finish(true),
+            adError: () => finish(false)
+          });
+          return;
+        } catch (_) { finish(false); return; }
+      }
+
+      const modal = document.getElementById('modal-ad-sim');
+      const num = document.getElementById('ad-sim-num');
+      if (modal && num) {
+        modal.classList.remove('hidden');
+        let n = 2; num.textContent = n;
+        const iv = setInterval(() => {
+          n--;
+          if (n <= 0) { clearInterval(iv); modal.classList.add('hidden'); finish(true); }
+          else num.textContent = n;
+        }, 1000);
+      } else setTimeout(() => finish(true), 1000);
+    },
+
+    save(obj) {
+      const str = JSON.stringify(obj);
+      try { localStorage.setItem(SAVE_KEY, str); } catch (_) {}
+      if (this.initialized && window.CrazyGames?.SDK?.data) {
+        try { window.CrazyGames.SDK.data.setItem(SAVE_KEY, str); } catch (_) {}
+      }
+    },
+
+    load() {
+      let raw = null;
+      if (this.initialized && window.CrazyGames?.SDK?.data) {
+        try { raw = window.CrazyGames.SDK.data.getItem(SAVE_KEY); } catch (_) {}
+      }
+      if (!raw) { try { raw = localStorage.getItem(SAVE_KEY); } catch (_) {} }
+      try { return raw ? JSON.parse(raw) : null; } catch (_) { return null; }
+    }
+  };
+
+  window.GameSDK = SDK;
+})();
+
+// --- audio.js ---
+/**
+ * Procedural Noir Polygraph & Interrogation Audio Engine
+ */
+(function () {
+  const SFX = {
+    ctx: null, muted: false, tempMuted: false, platformMuted: false,
+
+    getCtx() {
+      if (this.muted || this.tempMuted || this.platformMuted) return null;
+      if (!this.ctx) {
+        const AC = window.AudioContext || window.webkitAudioContext;
+        if (!AC) return null;
+        this.ctx = new AC();
+      }
+      if (this.ctx.state === 'suspended') this.ctx.resume().catch(() => {});
+      return this.ctx;
+    },
+
+    toggleMute() { this.muted = !this.muted; return this.muted; },
+    setPlatformMute(v) { this.platformMuted = !!v; },
+    setTempMute(t, prev) { this.tempMuted = t; if (!t && typeof prev === 'boolean') this.muted = prev; },
+
+    tone(f1, f2, dur, type = 'triangle', vol = 0.1, delay = 0) {
+      const ctx = this.getCtx(); if (!ctx) return;
+      const t = ctx.currentTime + delay;
+      const o = ctx.createOscillator(), g = ctx.createGain();
+      o.type = type; o.frequency.setValueAtTime(f1, t);
+      if (f2 !== f1) o.frequency.exponentialRampToValueAtTime(Math.max(20, f2), t + dur);
+      g.gain.setValueAtTime(0.0001, t);
+      g.gain.linearRampToValueAtTime(vol, t + 0.01);
+      g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+      o.connect(g); g.connect(ctx.destination);
+      o.start(t); o.stop(t + dur + 0.02);
+    },
+
+    ask()    { this.tone(480, 560, 0.07, 'sine', 0.09); },
+    spike()  { this.tone(820, 1180, 0.14, 'sawtooth', 0.1); this.tone(180, 90, 0.18, 'triangle', 0.1); },
+    expose() { this.tone(587, 880, 0.12, 'triangle', 0.14); this.tone(880, 1318, 0.18, 'sine', 0.13, 0.07); },
+    wrong()  { this.tone(160, 65, 0.3, 'sawtooth', 0.14); },
+    win()    { [523, 659, 784, 1046].forEach((n, i) => this.tone(n, n, 0.2, 'triangle', 0.12, i * 0.07)); }
+  };
+
+  window.SFX = SFX;
+})();
+
+// --- retention.js ---
+/**
+ * Universal Retention Booster Module (Playtime Milestone Chests + 7-Day Daily Login Streak)
+ * Designed to maximize CrazyGames & Poki Average Session Length + D1/D7 Retention + Rewarded Ad CTR
+ */
+(function () {
+  const MILESTONES = [
+    { id: 'm1',  sec: 60,  label: '1m',  mult: 1,   title: '1-Min Warmup Chest' },
+    { id: 'm3',  sec: 180, label: '3m',  mult: 2.5, title: '3-Min Veteran Chest' },
+    { id: 'm5',  sec: 300, label: '5m',  mult: 5,   title: '5-Min Epic Chest' },
+    { id: 'm10', sec: 600, label: '10m', mult: 12,  title: '10-Min Legend Chest' }
+  ];
+
+  const DAILY_REWARDS = [1, 1.5, 2, 3, 4, 6, 10]; // Multipliers of baseUnit
+
+  window.initRetentionModule = function (cfg) {
+    const key = 'retention_' + cfg.gameId;
+    const todayStr = new Date().toISOString().slice(0, 10);
+
+    let data = {
+      lastClaimDate: '',
+      streakDay: 0, // 0..6
+      sessionSec: 0,
+      claimedMilestones: {}
+    };
+    try {
+      const raw = localStorage.getItem(key);
+      if (raw) Object.assign(data, JSON.parse(raw));
+    } catch (_) {}
+
+    function save() {
+      try { localStorage.setItem(key, JSON.stringify(data)); } catch (_) {}
+    }
+
+    // Inject sleek floating CSS
+    const style = document.createElement('style');
+    style.textContent = `
+      .ret-dock {
+        position: fixed; bottom: 12px; left: 12px; z-index: 45;
+        display: flex; gap: 7px; align-items: center; pointer-events: auto;
+      }
+      .ret-pill {
+        display: flex; align-items: center; gap: 5px;
+        padding: 6px 11px; border-radius: 99px;
+        background: rgba(14, 12, 30, 0.92);
+        border: 1.5px solid rgba(255, 200, 61, 0.45);
+        color: #fff6d1; font-family: 'Segoe UI', system-ui, sans-serif;
+        font-size: 11px; font-weight: 800; cursor: pointer;
+        box-shadow: 0 4px 14px rgba(0,0,0,0.5);
+        transition: transform 0.12s, border-color 0.15s;
+      }
+      .ret-pill:hover { transform: translateY(-2px); border-color: #ffc83d; }
+      .ret-pill.ready {
+        background: linear-gradient(135deg, #d98200, #ffc83d);
+        color: #1c1100; border-color: #fff;
+        animation: retPulse 0.8s infinite alternate;
+      }
+      @keyframes retPulse {
+        from { box-shadow: 0 0 8px rgba(255, 200, 61, 0.6); transform: scale(1); }
+        to   { box-shadow: 0 0 20px rgba(255, 220, 90, 0.98); transform: scale(1.05); }
+      }
+      .ret-overlay {
+        position: fixed; inset: 0; background: rgba(4, 3, 12, 0.82);
+        backdrop-filter: blur(4px); display: flex; align-items: center;
+        justify-content: center; z-index: 250; padding: 14px;
+      }
+      .ret-overlay.hidden { display: none; }
+      .ret-modal {
+        width: 100%; max-width: 400px; background: #16132b;
+        border: 2px solid #ffc83d; border-radius: 16px; padding: 20px;
+        text-align: center; color: #f7f4ff;
+        font-family: 'Segoe UI', system-ui, sans-serif;
+        box-shadow: 0 20px 50px rgba(0,0,0,0.75);
+      }
+      .ret-modal h3 { font-size: 18px; color: #ffe680; margin-bottom: 6px; }
+      .ret-modal p { font-size: 12px; color: #b2aacf; margin-bottom: 12px; }
+      .ret-days { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; margin-bottom: 14px; }
+      .ret-day {
+        padding: 7px 4px; border-radius: 9px; background: #211d3f;
+        border: 1px solid rgba(255,255,255,0.1); font-size: 10px; font-weight: 800;
+      }
+      .ret-day.done { opacity: 0.5; border-color: #2ee59d; }
+      .ret-day.today { border: 2px solid #ffc83d; background: rgba(255, 200, 61, 0.18); color: #ffe680; }
+      .ret-btn {
+        width: 100%; padding: 10px; border-radius: 10px; border: none;
+        font-size: 13px; font-weight: 900; cursor: pointer; margin-bottom: 7px;
+      }
+      .ret-btn-ad { background: linear-gradient(135deg, #c98600, #ffc83d); color: #1a1000; }
+      .ret-btn-ok { background: #2c2654; color: #fff; border: 1px solid rgba(255,255,255,0.2); }
+      @media (max-width: 820px) { .ret-dock { bottom: auto; top: 52px; left: 8px; } }
+    `;
+    document.head.appendChild(style);
+
+    // Dock UI
+    const dock = document.createElement('div');
+    dock.className = 'ret-dock';
+    dock.innerHTML = `
+      <button id="ret-chest-btn" class="ret-pill" title="Playtime Milestone Chest">🎁 <span id="ret-chest-txt">01:00</span></button>
+      <button id="ret-daily-btn" class="ret-pill" title="7-Day Daily Rewards">📅 <span id="ret-daily-txt">DAILY</span></button>
+    `;
+    document.body.appendChild(dock);
+
+    // Daily Modal
+    const modal = document.createElement('div');
+    modal.id = 'ret-daily-modal';
+    modal.className = 'ret-overlay hidden';
+    modal.innerHTML = `
+      <div class="ret-modal">
+        <h3>📅 7-Day Login Streak</h3>
+        <p id="ret-daily-sub">Come back every day for bigger ${cfg.currencyName} rewards!</p>
+        <div id="ret-days-grid" class="ret-days"></div>
+        <button id="ret-daily-2x" class="ret-btn ret-btn-ad">▶ AD · Claim 2x Today's Reward!</button>
+        <button id="ret-daily-claim" class="ret-btn ret-btn-ok">Claim Normal Reward</button>
+        <button id="ret-daily-close" class="ret-btn ret-btn-ok" style="display:none;">Close</button>
+      </div>
+    `;
+    document.body.appendChild(modal);
+
+    function getNextMilestone() {
+      return MILESTONES.find((m) => !data.claimedMilestones[m.id]) || null;
+    }
+
+    function canClaimDaily() {
+      return data.lastClaimDate !== todayStr;
+    }
+
+    function updateDock() {
+      const m = getNextMilestone();
+      const cBtn = document.getElementById('ret-chest-btn');
+      const cTxt = document.getElementById('ret-chest-txt');
+      if (!m) {
+        cBtn.style.display = 'none';
+      } else {
+        const left = Math.max(0, Math.ceil(m.sec - data.sessionSec));
+        if (left <= 0) {
+          cBtn.classList.add('ready');
+          cTxt.textContent = `CLAIM ${m.label}!`;
+        } else {
+          cBtn.classList.remove('ready');
+          const mm = Math.floor(left / 60);
+          const ss = (left % 60).toString().padStart(2, '0');
+          cTxt.textContent = `${mm}:${ss}`;
+        }
+      }
+
+      const dBtn = document.getElementById('ret-daily-btn');
+      const dTxt = document.getElementById('ret-daily-txt');
+      if (canClaimDaily()) {
+        dBtn.classList.add('ready');
+        dTxt.textContent = `DAY ${data.streakDay + 1}!`;
+      } else {
+        dBtn.classList.remove('ready');
+        dTxt.textContent = `DAY ${data.streakDay}/7`;
+      }
+    }
+
+    function openDailyModal() {
+      const claimable = canClaimDaily();
+      const base = cfg.getBaseReward();
+      const curIdx = Math.min(6, data.streakDay);
+      const todayAmt = Math.round(base * DAILY_REWARDS[curIdx]);
+
+      document.getElementById('ret-days-grid').innerHTML = DAILY_REWARDS.map((mult, idx) => {
+        const done = idx < data.streakDay || (!claimable && idx === data.streakDay - 1);
+        const isToday = claimable && idx === curIdx;
+        const amt = Math.round(base * mult);
+        return `<div class="ret-day ${done ? 'done' : ''} ${isToday ? 'today' : ''}">DAY ${idx + 1}<br/>${cfg.symbol}${amt}</div>`;
+      }).join('');
+
+      document.getElementById('ret-daily-sub').textContent = claimable
+        ? `Day ${curIdx + 1} Reward Ready: +${cfg.symbol}${todayAmt} ${cfg.currencyName}!`
+        : `You already claimed today's reward! Come back tomorrow for Day ${Math.min(7, data.streakDay + 1)}.`;
+
+      document.getElementById('ret-daily-2x').style.display = claimable ? 'block' : 'none';
+      document.getElementById('ret-daily-claim').style.display = claimable ? 'block' : 'none';
+      document.getElementById('ret-daily-close').style.display = claimable ? 'none' : 'block';
+      modal.classList.remove('hidden');
+      if (window.GameSDK) window.GameSDK.gameplayStop();
+    }
+
+    function finishDaily(mult) {
+      const curIdx = Math.min(6, data.streakDay);
+      const amt = Math.round(cfg.getBaseReward() * DAILY_REWARDS[curIdx] * mult);
+      data.lastClaimDate = todayStr;
+      data.streakDay = (data.streakDay + 1) % 7;
+      save();
+      cfg.grant(amt, `📅 Daily Streak Reward: +${cfg.symbol}${amt} ${cfg.currencyName}!`);
+      modal.classList.add('hidden');
+      updateDock();
+      if (window.GameSDK) window.GameSDK.gameplayStart();
+    }
+
+    document.getElementById('ret-chest-btn').addEventListener('click', () => {
+      const m = getNextMilestone();
+      if (!m || data.sessionSec < m.sec) return;
+      data.claimedMilestones[m.id] = true;
+      save();
+      const amt = Math.round(cfg.getBaseReward() * m.mult);
+      cfg.grant(amt, `🎁 ${m.title}: +${cfg.symbol}${amt} ${cfg.currencyName}!`);
+      if (window.GameSDK) window.GameSDK.happytime();
+      updateDock();
+    });
+
+    document.getElementById('ret-daily-btn').addEventListener('click', openDailyModal);
+    document.getElementById('ret-daily-close').addEventListener('click', () => {
+      modal.classList.add('hidden');
+      if (window.GameSDK) window.GameSDK.gameplayStart();
+    });
+    document.getElementById('ret-daily-claim').addEventListener('click', () => finishDaily(1));
+    document.getElementById('ret-daily-2x').addEventListener('click', () => {
+      modal.classList.add('hidden');
+      if (window.GameSDK && window.GameSDK.requestRewardedAd) {
+        window.GameSDK.requestRewardedAd(() => finishDaily(2), () => finishDaily(1));
+      } else {
+        finishDaily(2);
+      }
+    });
+
+    // Tick playtime counter every second
+    setInterval(() => {
+      if (document.hidden) return;
+      data.sessionSec += 1;
+      if (data.sessionSec % 10 === 0) save();
+      updateDock();
+    }, 1000);
+
+    updateDock();
+  };
+})();
+
+// --- game.js ---
+/**
+ * Truth Protocol: Detective Interrogation - 6 Noir Cases + Live Polygraph Engine
+ */
+(function () {
+  const CASES = [
+    {
+      title: 'Case 1: The Midnight Vault Heist',
+      brief: 'A $2M diamond vanished from Apex Bank at 23:15. The night guard claims he never left the lobby.',
+      suspect: { name: 'Marcus Vance', role: 'Night Security Guard', avatar: '🕴️' },
+      guilty: true,
+      evidence: [
+        { tag: 'KEYCARD LOG', text: 'Vault door unlocked at 23:15 using Guard Keycard #04.' },
+        { tag: 'CCTV LOBBY',  text: 'Lobby desk was completely empty from 23:10 to 23:25.' },
+        { tag: 'LOCKER CHECK',text: 'Keycard #04 was found inside Marcus\'s jacket pocket.' }
+      ],
+      questions: [
+        { q: 'Where were you at 23:15?', ans: '"I sat at the lobby desk the whole time without moving an inch!"', isLie: true, crack: '"Okay, fine! I stepped away... to the vault! I needed the cash!"' },
+        { q: 'Did anyone borrow your keycard?', ans: '"No, Keycard #04 never left my jacket all night."', isLie: false, crack: '' },
+        { q: 'How did the vault open at 23:15?', ans: '"Must have been a remote hack. Nobody walked into the vault."', isLie: true, crack: '"Wait—the keycard logs prove I swiped it! Stop the tape!"' }
+      ],
+      verdictNote: 'Marcus Vance stole the diamond using Keycard #04 during his 15-minute absence from the lobby.'
+    },
+    {
+      title: 'Case 2: The Museum Paint Sabotage',
+      brief: 'A famous canvas was slashed and sprayed with red paint at 21:40. A rival artist was detained nearby.',
+      suspect: { name: 'Elena Rostova', role: 'Gallery Restorer', avatar: '👩‍🎨' },
+      guilty: false,
+      evidence: [
+        { tag: 'SUBWAY TICKET', text: 'Elena\'s metro card tapped into Downtown Station (6 miles away) at 21:38.' },
+        { tag: 'PAINT LAB',     text: 'Only blue oil paint was found on Elena\'s gloves — zero red spray.' },
+        { tag: 'WITNESS',       text: 'Security saw a tall man in a red hoodie fleeing the museum at 21:41.' }
+      ],
+      questions: [
+        { q: 'Were you near the museum at 21:40?', ans: '"Impossible! I was on the subway six miles away downtown at 21:38."', isLie: false, crack: '' },
+        { q: 'Why do you have paint on your gloves?', ans: '"That is blue oil paint from my restoration studio earlier today."', isLie: false, crack: '' },
+        { q: 'Do you own a red hoodie?', ans: '"No, I hate red. And I\'m five-foot-three, not a tall man!"', isLie: false, crack: '' }
+      ],
+      verdictNote: 'Elena is 100% INNOCENT! Her metro tap at 21:38 and paint lab tests completely clear her.'
+    },
+    {
+      title: 'Case 3: The Leaked Prototype Code',
+      brief: 'Top-secret AI source code was copied onto a USB drive from Server Room B at 02:00 AM.',
+      suspect: { name: 'Devon Park', role: 'Lead Systems Engineer', avatar: '🧑‍💻' },
+      guilty: true,
+      evidence: [
+        { tag: 'USB FORENSICS', text: 'A 128GB Silver USB copied 4.2GB from Server B at 02:02 AM.' },
+        { tag: 'PARKING GATE',  text: 'Devon\'s sedan exited the company garage at 02:15 AM.' },
+        { tag: 'CHAT LOG',      text: 'Unknown buyer messaged Devon: "Bring the silver drive by 3 AM."' }
+      ],
+      questions: [
+        { q: 'When did you leave the office?', ans: '"I went home at 18:00 sharp and slept all night!"', isLie: true, crack: '"Alright! The garage camera caught my car at 02:15... I was desperate!"' },
+        { q: 'Do you have access to Server Room B?', ans: '"Yes, as Lead Engineer I have admin credentials for Server B."', isLie: false, crack: '' },
+        { q: 'Do you own a 128GB Silver USB drive?', ans: '"I never touch USB drives! Everything I do is strictly cloud-only."', isLie: true, crack: '"Don\'t check my messages! They offered me half a million for the code!"' }
+      ],
+      verdictNote: 'Devon Park stayed until 02:15 AM and exfiltrated the prototype onto a silver USB for a rival buyer.'
+    },
+    {
+      title: 'Case 4: The Poisoned Espresso',
+      brief: 'Tech CEO Victor fell ill after drinking an espresso at 09:05 AM. The barista is under suspicion.',
+      suspect: { name: 'Leo Conti', role: 'Executive Barista', avatar: '☕' },
+      guilty: false,
+      evidence: [
+        { tag: 'TOXICOLOGY', text: 'The sleeping drops were added AFTER 09:00 AM using a glass dropper.' },
+        { tag: 'KITCHEN CAM',text: 'Leo handed the clean cup to Victor\'s assistant at 08:55 and went on break.' },
+        { tag: 'APRON SEARCH',text: 'No vials or droppers found on Leo; he has zero financial disputes with Victor.' }
+      ],
+      questions: [
+        { q: 'When did you make Victor\'s espresso?', ans: '"At 08:55 AM. I handed it straight to his assistant and took my break."', isLie: false, crack: '' },
+        { q: 'Did you touch the cup after 09:00 AM?', ans: '"Never! Kitchen cameras clearly show I wasn\'t even in the room."', isLie: false, crack: '' },
+        { q: 'Did Victor threaten to fire you?', ans: '"No way—he actually gave me a raise last Friday!"', isLie: false, crack: '' }
+      ],
+      verdictNote: 'Leo Conti is INNOCENT! The poison was slipped in after 09:00 AM while Leo was on camera taking his break.'
+    },
+    {
+      title: 'Case 5: The Phantom Art Forgery',
+      brief: 'A priceless 17th-century painting in the Governor\'s mansion was swapped with a fresh forgery.',
+      suspect: { name: 'Julian Croft', role: 'Private Art Appraiser', avatar: '🧐' },
+      guilty: true,
+      evidence: [
+        { tag: 'UV SCAN',       text: 'The fake canvas uses titanium white pigment invented in 1921.' },
+        { tag: 'STUDIO RECEIPT',text: 'Julian bought 3 tubes of Titanium White & aged varnish on Tuesday.' },
+        { tag: 'MANTEL DUST',   text: 'Frame screws were freshly turned during Julian\'s solo appraisal.' }
+      ],
+      questions: [
+        { q: 'Did you remove the painting from its frame?', ans: '"Absolutely not! I never touched a single screw on that antique frame."', isLie: true, crack: '"Hmph... fine, I unscrewed it to inspect the backing—nothing more!"' },
+        { q: 'Have you bought modern Titanium White recently?', ans: '"Never! I only work with historic appraisals, I don\'t buy modern paint."', isLie: true, crack: '"Blast that receipt! Nobody was supposed to run a UV scan on it!"' },
+        { q: 'Were you alone in the study?', ans: '"Yes, the Governor gave me thirty minutes alone to authenticate it."', isLie: false, crack: '' }
+      ],
+      verdictNote: 'Julian Croft painted the forgery with modern Titanium White and swapped it during his solo inspection.'
+    },
+    {
+      title: 'Case 6: The Syndicate Mole',
+      brief: 'Police raid coordinates were leaked 10 minutes before launch. Internal Affairs flagged Officer Grant.',
+      suspect: { name: 'Officer Grant', role: 'Tactical Comms Officer', avatar: '👮' },
+      guilty: true,
+      evidence: [
+        { tag: 'BURNER TOWER', text: 'An encrypted text pinged the precinct rooftop tower at 04:50 AM.' },
+        { tag: 'ROOF ACCESS',  text: 'Only Grant\'s badge swiped the rooftop stairwell door at 04:48 AM.' },
+        { tag: 'CRYPTO WALLET',text: '$85,000 in anonymous coins hit a wallet linked to Grant\'s phone at 04:52 AM.' }
+      ],
+      questions: [
+        { q: 'Did you go up to the precinct roof at 04:48 AM?', ans: '"No! I stayed in the basement comms room the entire morning."', isLie: true, crack: '"Damn the badge logs... alright, I went up for air, that\'s all!"' },
+        { q: 'Do you own a burner phone or crypto wallet?', ans: '"I barely know how crypto works, Detective. Check my bank account!"', isLie: true, crack: '"Wait—how did you trace an anonymous transfer?! I want my lawyer!"' },
+        { q: 'Did you see the raid coordinates?', ans: '"Yes, every comms officer receives the briefing at 04:30 AM."', isLie: false, crack: '' }
+      ],
+      verdictNote: 'CASE SOLVED! Officer Grant swiped onto the roof at 04:48 AM to leak the raid for $85,000 in crypto.'
+    }
+  ];
+
+  const UPGRADES = [
+    { id: 'sens', name: 'Polygraph Amp',  desc: 'Louder lie heart-spikes', cost: 100, max: 2 },
+    { id: 'rep',  name: 'Press Bonus',    desc: '+40% Rep per case',       cost: 120, max: 3 }
+  ];
+
+  let meta = { rep: 0, solved: 0, upg: { sens: 0, rep: 0 } };
+  let state = {
+    caseIdx: 0, streak: 0, activeQ: -1, asked: {}, exposed: {},
+    targetBpm: 72, curBpm: 72, spiking: false, retried: false
+  };
+
+  // --- Live Polygraph ECG Canvas ---
+  const canvas = document.getElementById('poly-canvas');
+  const ctx = canvas.getContext('2d');
+  let pts = new Array(140).fill(0);
+  let phase = 0;
+
+  function drawPoly(dt) {
+    const r = canvas.getBoundingClientRect();
+    if (canvas.width !== Math.floor(r.width) || canvas.height !== Math.floor(r.height)) {
+      canvas.width = Math.max(120, Math.floor(r.width));
+      canvas.height = Math.max(40, Math.floor(r.height));
+    }
+    const w = canvas.width, h = canvas.height;
+    state.curBpm += (state.targetBpm - state.curBpm) * Math.min(1, dt * 5);
+
+    const freq = (state.curBpm / 60) * 6.5;
+    phase += dt * freq;
+    let val = 0;
+    const mod = phase % 1;
+    if (mod > 0.1 && mod < 0.18) val = state.spiking ? -0.95 : -0.55;
+    else if (mod >= 0.18 && mod < 0.26) val = state.spiking ? 0.95 : 0.45;
+    else if (state.spiking) val = (Math.random() - 0.5) * 0.35;
+
+    pts.push(val);
+    if (pts.length > 140) pts.shift();
+
+    ctx.fillStyle = '#06090f';
+    ctx.fillRect(0, 0, w, h);
+
+    // Grid
+    ctx.strokeStyle = 'rgba(255,255,255,0.06)';
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    ctx.moveTo(0, h / 2); ctx.lineTo(w, h / 2);
+    ctx.stroke();
+
+    // Waveform
+    const col = state.spiking ? '#ff3b5c' : '#2ee59d';
+    ctx.strokeStyle = col;
+    ctx.lineWidth = 2.4;
+    ctx.shadowColor = col; ctx.shadowBlur = 8;
+    ctx.beginPath();
+    pts.forEach((v, i) => {
+      const x = (i / (pts.length - 1)) * w;
+      const y = h / 2 + v * (h * 0.4);
+      i === 0 ? ctx.moveTo(x, y) : ctx.lineTo(x, y);
+    });
+    ctx.stroke();
+    ctx.shadowBlur = 0;
+  }
+
+  function loadCase(idx) {
+    state.caseIdx = idx % CASES.length;
+    state.activeQ = -1;
+    state.asked = {};
+    state.exposed = {};
+    state.targetBpm = 72;
+    state.spiking = false;
+    state.retried = false;
+
+    const c = CASES[state.caseIdx];
+    document.getElementById('hud-case').textContent = `CASE ${state.caseIdx + 1} / ${CASES.length}`;
+    document.getElementById('case-title').textContent = c.title;
+    document.getElementById('case-brief').textContent = c.brief;
+    document.getElementById('evidence-list').innerHTML = c.evidence.map((ev) =>
+      `<div class="ev-card"><strong>${ev.tag}</strong>${ev.text}</div>`
+    ).join('');
+
+    document.getElementById('suspect-avatar').textContent = c.suspect.avatar;
+    document.getElementById('suspect-name').textContent = c.suspect.name;
+    document.getElementById('suspect-role').textContent = c.suspect.role;
+    document.getElementById('lies-count').textContent = '0';
+
+    document.getElementById('speech-tag').textContent = 'SUSPECT STATEMENT';
+    document.getElementById('speech-text').textContent = '"Ask whatever you want, Detective. I have nothing to hide."';
+    document.getElementById('scan-hint').classList.add('hidden');
+    document.getElementById('btn-callout').disabled = true;
+
+    updatePolyHud(false, 72);
+    renderQuestions();
+    updateHud();
+
+    document.getElementById('modal-menu').classList.add('hidden');
+    document.getElementById('modal-result').classList.add('hidden');
+    window.GameSDK.gameplayStart();
+  }
+
+  function updatePolyHud(spiking, bpm) {
+    state.spiking = spiking;
+    state.targetBpm = bpm;
+    const bar = document.querySelector('.poly-bar');
+    const txt = document.getElementById('bpm-text');
+    bar.classList.toggle('spiking', spiking);
+    txt.className = spiking ? 'bpm-spike' : 'bpm-calm';
+    txt.textContent = spiking ? `${bpm} BPM · DECEPTION SPIKE!` : `${bpm} BPM · CALM`;
+  }
+
+  function renderQuestions() {
+    const c = CASES[state.caseIdx];
+    document.getElementById('questions-list').innerHTML = c.questions.map((item, i) => {
+      const exp = !!state.exposed[i];
+      const ask = !!state.asked[i];
+      return `
+        <button class="q-btn ${ask ? 'asked' : ''} ${exp ? 'exposed' : ''}" data-q="${i}">
+          <span>Q${i + 1}: ${item.q}</span>
+          <span class="q-status">${exp ? '🚨 LIE EXPOSED' : (ask ? 'ASKED' : 'ASK →')}</span>
+        </button>
+      `;
+    }).join('');
+  }
+
+  function askQuestion(i) {
+    const c = CASES[state.caseIdx];
+    const item = c.questions[i];
+    state.activeQ = i;
+    state.asked[i] = true;
+
+    document.getElementById('scan-hint').classList.add('hidden');
+    document.getElementById('speech-tag').textContent = state.exposed[i] ? 'CONFESSION / CRACKED' : `ANSWER TO Q${i + 1}`;
+    document.getElementById('speech-text').textContent = state.exposed[i] ? item.crack : item.ans;
+    document.getElementById('btn-callout').disabled = !!state.exposed[i];
+
+    if (item.isLie && !state.exposed[i]) {
+      const spikeBpm = 132 + (meta.upg.sens || 0) * 12;
+      updatePolyHud(true, spikeBpm);
+      window.SFX.spike();
+    } else {
+      updatePolyHud(false, 74 + Math.floor(Math.random() * 8));
+      window.SFX.ask();
+    }
+    renderQuestions();
+  }
+
+  function callOutLie() {
+    if (state.activeQ < 0) return;
+    const c = CASES[state.caseIdx];
+    const item = c.questions[state.activeQ];
+    const sCard = document.getElementById('suspect-card');
+
+    if (item.isLie) {
+      state.exposed[state.activeQ] = true;
+      window.SFX.expose();
+      sCard.classList.add('rattled');
+      setTimeout(() => sCard.classList.remove('rattled'), 320);
+      document.getElementById('speech-tag').textContent = '🚨 LIE EXPOSED!';
+      document.getElementById('speech-text').textContent = item.crack;
+      document.getElementById('lies-count').textContent = Object.keys(state.exposed).length;
+      document.getElementById('btn-callout').disabled = true;
+      renderQuestions();
+    } else {
+      window.SFX.wrong();
+      document.getElementById('speech-tag').textContent = '⚠️ NO CONTRADICTION FOUND';
+      document.getElementById('speech-text').textContent = '"Check the evidence again, Detective — I told you the truth!"';
+    }
+  }
+
+  function submitVerdict(arrested) {
+    const c = CASES[state.caseIdx];
+    const correct = (arrested === c.guilty);
+    window.GameSDK.gameplayStop();
+
+    let earned = 0;
+    if (correct) {
+      state.streak++;
+      const mult = 1 + (meta.upg.rep || 0) * 0.4;
+      earned = Math.round((80 + Object.keys(state.exposed).length * 25 + state.streak * 15) * mult);
+      meta.rep += earned;
+      meta.solved = Math.max(meta.solved, state.caseIdx + 1);
+      window.GameSDK.save(meta);
+      window.SFX.win();
+      window.GameSDK.happytime();
+    } else {
+      state.streak = 0;
+      window.SFX.wrong();
+    }
+
+    document.getElementById('res-tag').textContent = correct ? 'CASE CLOSED' : 'WRONG VERDICT';
+    document.getElementById('res-title').textContent = correct ? 'JUSTICE SERVED! ⚖️' : 'SUSPECT MISJUDGED!';
+    document.getElementById('res-desc').textContent = c.verdictNote;
+    document.getElementById('res-verdict').textContent = correct ? 'CORRECT ✓' : 'WRONG ✕';
+    document.getElementById('res-rep').textContent = `+${earned} ⭐`;
+
+    document.getElementById('btn-ad-retry').classList.toggle('hidden', correct || state.retried);
+    const nextBtn = document.getElementById('btn-next-case');
+    nextBtn.textContent = correct
+      ? (state.caseIdx + 1 < CASES.length ? `▶ NEXT CASE (${state.caseIdx + 2}/${CASES.length})` : '▶ REPLAY FROM CASE 1')
+      : `▶ RETRY CASE ${state.caseIdx + 1}`;
+    nextBtn.dataset.next = correct ? (state.caseIdx + 1) % CASES.length : state.caseIdx;
+
+    document.getElementById('modal-result').classList.remove('hidden');
+    updateHud();
+  }
+
+  function updateHud() {
+    document.getElementById('hud-rep').textContent = meta.rep;
+    document.getElementById('hud-streak').textContent = state.streak;
+  }
+
+  function renderMenu() {
+    document.getElementById('menu-solved').textContent = `${meta.solved}/${CASES.length}`;
+    document.getElementById('menu-rep').textContent = `⭐ ${meta.rep}`;
+    const nextIdx = Math.min(CASES.length - 1, meta.solved);
+    document.getElementById('btn-start').textContent = `▶ OPEN CASE ${nextIdx + 1}`;
+    document.getElementById('upg-grid').innerHTML = UPGRADES.map((u) => {
+      const lvl = meta.upg[u.id] || 0;
+      const maxed = lvl >= u.max;
+      const cost = Math.floor(u.cost * Math.pow(1.6, lvl));
+      return `
+        <button class="upg-btn" data-upg="${u.id}" ${maxed || meta.rep < cost ? 'disabled' : ''}>
+          ${u.name} (${lvl}/${u.max})
+          <div>${u.desc}</div>
+          <strong>${maxed ? 'MAXED' : `⭐ ${cost}`}</strong>
+        </button>
+      `;
+    }).join('');
+  }
+
+  let lastT = performance.now();
+  function loop(now) {
+    const dt = Math.min(0.05, (now - lastT) / 1000);
+    lastT = now;
+    drawPoly(dt);
+    requestAnimationFrame(loop);
+  }
+
+  function init() {
+    const saved = window.GameSDK.load();
+    if (saved) meta = Object.assign(meta, saved);
+    window.GameSDK.init();
+    renderMenu();
+    updateHud();
+
+    document.getElementById('btn-start').addEventListener('click', () => loadCase(Math.min(CASES.length - 1, meta.solved)));
+    document.getElementById('btn-next-case').addEventListener('click', (e) => loadCase(parseInt(e.target.dataset.next || '0', 10)));
+    document.getElementById('btn-home').addEventListener('click', () => { window.GameSDK.gameplayStop(); renderMenu(); document.getElementById('modal-menu').classList.remove('hidden'); });
+    document.getElementById('btn-res-menu').addEventListener('click', () => { document.getElementById('modal-result').classList.add('hidden'); renderMenu(); document.getElementById('modal-menu').classList.remove('hidden'); });
+    document.getElementById('btn-mute').addEventListener('click', (e) => { e.target.textContent = window.SFX.toggleMute() ? '🔇' : '🔊'; });
+
+    document.getElementById('questions-list').addEventListener('click', (e) => {
+      const btn = e.target.closest('[data-q]');
+      if (btn) askQuestion(parseInt(btn.dataset.q, 10));
+    });
+    document.getElementById('btn-callout').addEventListener('click', callOutLie);
+    document.getElementById('btn-guilty').addEventListener('click', () => submitVerdict(true));
+    document.getElementById('btn-innocent').addEventListener('click', () => submitVerdict(false));
+
+    document.getElementById('btn-ad-scan').addEventListener('click', () => {
+      if (state.activeQ < 0) return;
+      const item = CASES[state.caseIdx].questions[state.activeQ];
+      window.GameSDK.requestRewardedAd(() => {
+        const el = document.getElementById('scan-hint');
+        el.textContent = item.isLie
+          ? '🔍 POLYGRAPH DEEP SCAN: HIGH DECEPTION DETECTED — THIS IS A LIE! CALL IT OUT!'
+          : '🔍 POLYGRAPH DEEP SCAN: BASELINE STABLE — SUSPECT IS TELLING THE TRUTH.';
+        el.classList.remove('hidden');
+        window.SFX.expose();
+        window.GameSDK.gameplayStart();
+      });
+    });
+
+    document.getElementById('btn-ad-retry').addEventListener('click', () => {
+      window.GameSDK.requestRewardedAd(() => {
+        state.retried = true;
+        loadCase(state.caseIdx);
+      });
+    });
+
+    document.getElementById('upg-grid').addEventListener('click', (e) => {
+      const btn = e.target.closest('[data-upg]');
+      if (!btn || btn.disabled) return;
+      const u = UPGRADES.find((x) => x.id === btn.dataset.upg);
+      const lvl = meta.upg[u.id] || 0;
+      const cost = Math.floor(u.cost * Math.pow(1.6, lvl));
+      if (meta.rep < cost || lvl >= u.max) return;
+      meta.rep -= cost;
+      meta.upg[u.id] = lvl + 1;
+      window.SFX.win();
+      window.GameSDK.save(meta);
+      renderMenu();
+      updateHud();
+    });
+
+    if (window.initRetentionModule) {
+      window.initRetentionModule({
+        gameId: 'truth_protocol',
+        currencyName: 'Detective Rep',
+        symbol: '⭐',
+        getBaseReward: () => 50,
+        grant: (amt) => { meta.rep += amt; window.GameSDK.save(meta); window.SFX.win(); renderMenu(); updateHud(); }
+      });
+    }
+
+    requestAnimationFrame(loop);
+  }
+
+  window.addEventListener('DOMContentLoaded', init);
+})();
+
+</script>
+</body>
+</html>
