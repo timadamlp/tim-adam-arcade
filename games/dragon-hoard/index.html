@@ -2075,6 +2075,21 @@ window.GameData = {
         ctx.textBaseline = 'middle';
         ctx.fillText(skin.hat, 0, -r * 0.78);
       }
+
+      // Dynamic Vault Damage Cracks when HP < 60%
+      if (this._hpRatio !== undefined && this._hpRatio < 0.62) {
+        ctx.save();
+        ctx.strokeStyle = this._hpRatio < 0.28 ? '#ff4b6e' : '#ffe680';
+        ctx.lineWidth = this._hpRatio < 0.28 ? 3.5 : 2.2;
+        ctx.shadowColor = ctx.strokeStyle; ctx.shadowBlur = 8;
+        ctx.beginPath();
+        ctx.moveTo(-r * 0.35, -r * 0.2); ctx.lineTo(-r * 0.08, 0); ctx.lineTo(-r * 0.22, r * 0.28);
+        if (this._hpRatio < 0.28) {
+          ctx.moveTo(r * 0.32, -r * 0.28); ctx.lineTo(r * 0.05, r * 0.05); ctx.lineTo(r * 0.28, r * 0.3);
+        }
+        ctx.stroke();
+        ctx.restore();
+      }
     }
 
     roundRect(ctx, x, y, w, h, r) {
@@ -2089,6 +2104,105 @@ window.GameData = {
   }
 
   window.HoardRenderer = HoardRenderer;
+})();
+
+// --- bounties.js ---
+/**
+ * Dragon Hoard Clicker v5.0 - Live Cycling Bounty Quests Module
+ * Gives players an always-visible 30-second micro-goal to skyrocket session duration!
+ */
+(function () {
+  const BOUNTIES = [
+    { id: 'tap50',    title: 'Tap Vault 40x',       target: 40,  metric: 'clicks',  rewardMult: 1.2, crate: false },
+    { id: 'stage3',   title: 'Shatter 2 Vaults',    target: 2,   metric: 'stages',  rewardMult: 1.8, crate: false },
+    { id: 'minion5',  title: 'Recruit 5 Minions',   target: 5,   metric: 'minions', rewardMult: 2.2, crate: false },
+    { id: 'fever1',   title: 'Trigger Dragon Fever',target: 1,   metric: 'fevers',  rewardMult: 2.5, crate: true  },
+    { id: 'tap120',   title: 'Tap Vault 120x',      target: 120, metric: 'clicks',  rewardMult: 3.0, crate: false },
+    { id: 'boss1',    title: 'Defeat 1 Dragon Boss',target: 1,   metric: 'bosses',  rewardMult: 4.5, crate: true  }
+  ];
+
+  window.initBountySystem = function (hooks) {
+    const key = 'dragon_hoard_bounties_v5';
+    let bState = { idx: 0, progress: 0 };
+    try {
+      const raw = localStorage.getItem(key);
+      if (raw) Object.assign(bState, JSON.parse(raw));
+    } catch (_) {}
+
+    function save() { try { localStorage.setItem(key, JSON.stringify(bState)); } catch (_) {} }
+
+    const style = document.createElement('style');
+    style.textContent = `
+      .bounty-bar {
+        display: flex; align-items: center; justify-content: space-between; gap: 8px;
+        padding: 6px 11px; border-radius: 9px;
+        background: linear-gradient(90deg, rgba(31, 27, 56, 0.92), rgba(54, 34, 92, 0.92));
+        border: 1px solid rgba(255, 200, 61, 0.35);
+        font-size: 11px; font-weight: 800; color: #f7f4ff; flex-shrink: 0;
+      }
+      .bounty-bar.ready {
+        border-color: #ffc83d; background: linear-gradient(90deg, #b87400, #f5b301);
+        color: #1c1000; cursor: pointer; box-shadow: 0 0 14px rgba(255, 200, 61, 0.6);
+      }
+      .bounty-prog-pill {
+        padding: 2px 8px; border-radius: 99px; background: rgba(0,0,0,0.35);
+        color: #ffe680; font-variant-numeric: tabular-nums;
+      }
+      .bounty-bar.ready .bounty-prog-pill { background: #1c1000; color: #ffe680; }
+    `;
+    document.head.appendChild(style);
+
+    const bar = document.createElement('div');
+    bar.id = 'bounty-bar';
+    bar.className = 'bounty-bar';
+    const stageWrap = document.getElementById('stage-hp-wrap');
+    if (stageWrap && stageWrap.parentElement) {
+      stageWrap.parentElement.insertBefore(bar, stageWrap);
+    }
+
+    function currentBounty() {
+      const base = BOUNTIES[bState.idx % BOUNTIES.length];
+      const loopTier = Math.floor(bState.idx / BOUNTIES.length) + 1;
+      return {
+        ...base,
+        target: base.target * loopTier,
+        rewardMult: base.rewardMult * loopTier
+      };
+    }
+
+    function render() {
+      const b = currentBounty();
+      const done = bState.progress >= b.target;
+      bar.classList.toggle('ready', done);
+      if (done) {
+        bar.innerHTML = `<span>🎯 BOUNTY COMPLETE: ${b.title}!</span><span class="bounty-prog-pill">🎁 CLAIM ${b.crate ? 'FREE CRATE!' : 'GOLD!'}</span>`;
+      } else {
+        bar.innerHTML = `<span>🎯 BOUNTY: ${b.title}</span><span class="bounty-prog-pill">${bState.progress} / ${b.target}</span>`;
+      }
+    }
+
+    bar.addEventListener('click', () => {
+      const b = currentBounty();
+      if (bState.progress < b.target) return;
+      bState.idx += 1;
+      bState.progress = 0;
+      save();
+      hooks.onClaim(b.rewardMult, b.crate, b.title);
+      render();
+    });
+
+    render();
+
+    return {
+      record(metric, amount = 1) {
+        const b = currentBounty();
+        if (b.metric !== metric) return;
+        bState.progress = Math.min(b.target, bState.progress + amount);
+        save();
+        render();
+      }
+    };
+  };
 })();
 
 // --- retention.js ---
@@ -2381,6 +2495,7 @@ window.GameData = {
   };
 
   let renderer = null;
+  let bountySys = null;
   let lastFrame = performance.now();
   let uiTimer = 0;
   let saveTimer = 0;
@@ -2546,11 +2661,14 @@ window.GameData = {
 
     if (wasBoss) {
       state.bossesDefeated += 1;
+      if (bountySys) bountySys.record('bosses', 1);
+      if (bountySys) bountySys.record('stages', 1);
       window.GameSDK.happytime();
       showToast(`🐉 BOSS DEFEATED! +${formatNum(clearBonus)} Gold + FREE CRATE!`);
       setupStage(state.stage + 1);
       openMysteryCrate(true);
     } else {
+      if (bountySys) bountySys.record('stages', 1);
       showToast(`💥 Vault Shattered! +${formatNum(clearBonus)} Bonus Gold!`);
       setupStage(state.stage + 1);
     }
@@ -2610,6 +2728,7 @@ window.GameData = {
     state.feverMult = Math.max(state.feverMult, mult);
     state.feverCharge = 100;
     state.feversTriggered += 1;
+    if (bountySys) bountySys.record('fevers', 1);
     window.AudioFX.fever();
     renderer.celebrateBurst(false);
     showToast(`🔥 DRAGON FEVER! ${state.feverMult}x GOLD & DPS + 100% CRITS!`);
@@ -2636,6 +2755,7 @@ window.GameData = {
     }
 
     state.totalClicks += 1;
+    if (bountySys) bountySys.record('clicks', 1);
     const critStats = getCritStats();
     const isCrit = Math.random() < critStats.chance;
     let power = getClickPower();
@@ -2666,6 +2786,7 @@ window.GameData = {
     if (state.gold < cost) return;
     state.gold -= cost;
     state.minions[id] = (state.minions[id] || 0) + qty;
+    if (bountySys) bountySys.record('minions', qty);
     window.AudioFX.buy();
     checkAchievements();
     renderAllUI();
@@ -3087,6 +3208,7 @@ window.GameData = {
         state.wyvernCooldown = 35 + Math.random() * 20;
       }
 
+      renderer._hpRatio = Math.max(0, state.stageHp / Math.max(1, state.stageMaxHp));
       renderer.update(dt, state);
       renderer.draw(state);
 
@@ -3257,6 +3379,20 @@ window.GameData = {
     });
 
     bindAdButtons();
+    if (window.initBountySystem) {
+      bountySys = window.initBountySystem({
+        onClaim: (mult, isCrate, title) => {
+          const goldAmt = Math.max(450, Math.floor((getTotalGps() * 25 + state.stageMaxHp) * mult));
+          addGold(goldAmt);
+          window.AudioFX.evolve();
+          renderer.celebrateBurst(true);
+          showToast(`🎯 Bounty Claimed (${title}): +${formatNum(goldAmt)} Gold!`);
+          if (isCrate) openMysteryCrate(true);
+          renderAllUI();
+          saveGame(false);
+        }
+      });
+    }
     if (window.initRetentionModule) {
       window.initRetentionModule({
         gameId: 'dragon_hoard',
