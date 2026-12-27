@@ -275,16 +275,18 @@ html, body, #app {
   <!-- Title / Agency Menu -->
   <div id="modal-menu" class="modal-overlay">
     <div class="modal-card">
-      <div class="tag-pill">NOIR DETECTIVE THRILLER</div>
+      <div class="tag-pill">V2.0 CASE ARCHIVE · 8 NOIR CASES</div>
       <h2>TRUTH PROTOCOL</h2>
       <p class="modal-sub">
-        Compare every suspect's answers against the <strong>Hard Evidence</strong> and watch their <strong>Live Polygraph ECG</strong> for changes. Ask at least two questions and review at least one clue before deciding.<br/>
-        Expose lies, arrest the guilty, and never jail an innocent witness.
+        Compare every suspect's answers against the <strong>Hard Evidence</strong> and watch their <strong>Live Polygraph ECG</strong> for spikes. Ask at least two questions and review at least one clue before deciding.<br/>
+        Climb Detective Ranks from <strong>Rookie</strong> to <strong>Master Profiler</strong> across all 8 cases!
       </p>
       <div class="stats-row">
-        <span>Cases Solved: <strong id="menu-solved">0/6</strong></span>
+        <span>Rank: <strong id="menu-rank">ROOKIE</strong></span>
+        <span>Cases Solved: <strong id="menu-solved">0/8</strong></span>
         <span>Detective Rep: <strong id="menu-rep">⭐ 0</strong></span>
       </div>
+      <div id="case-selector" style="display:grid;grid-template-columns:repeat(4,1fr);gap:5px;margin-bottom:10px;"></div>
       <button id="btn-start" class="primary-btn">▶ OPEN CASE 1</button>
       <div class="upg-title">🔍 DETECTIVE BUREAU UPGRADES</div>
       <div id="upg-grid" class="upg-grid"></div>
@@ -445,8 +447,9 @@ html, body, #app {
       o.start(t); o.stop(t + dur + 0.02);
     },
 
-    ask()    { this.tone(480, 560, 0.07, 'sine', 0.09); },
-    spike()  { this.tone(820, 1180, 0.14, 'sawtooth', 0.1); this.tone(180, 90, 0.18, 'triangle', 0.1); },
+    ask()    { this.tone(480, 560, 0.07, 'sine', 0.09); this.tone(640, 520, 0.05, 'triangle', 0.05, 0.05); },
+    spike()  { this.tone(820, 1180, 0.14, 'sawtooth', 0.1); this.tone(180, 90, 0.18, 'triangle', 0.1); this.tone(72, 38, 0.12, 'sine', 0.13, 0.06); },
+    gavel()  { this.tone(150, 62, 0.16, 'square', 0.13); this.tone(110, 48, 0.18, 'sawtooth', 0.11, 0.11); },
     expose() { this.tone(587, 880, 0.12, 'triangle', 0.14); this.tone(880, 1318, 0.18, 'sine', 0.13, 0.07); },
     wrong()  { this.tone(160, 65, 0.3, 'sawtooth', 0.14); },
     win()    { [523, 659, 784, 1046].forEach((n, i) => this.tone(n, n, 0.2, 'triangle', 0.12, i * 0.07)); }
@@ -792,6 +795,40 @@ html, body, #app {
         { q: 'Did you see the raid coordinates?', ans: '"Yes, every comms officer receives the briefing at 04:30 AM."', isLie: false, crack: '' }
       ],
       verdictNote: 'CASE SOLVED! Officer Grant swiped onto the roof at 04:48 AM to leak the raid for $85,000 in crypto.'
+    },
+    {
+      title: 'Case 7: The Midnight Harbor Smuggle',
+      brief: 'Unregistered luxury watches were unloaded at Pier 9 at 01:30 AM. Dock Master Briggs claims the pier was closed.',
+      suspect: { name: 'Captain Briggs', role: 'Pier 9 Dock Master', avatar: '⚓' },
+      guilty: true,
+      evidence: [
+        { tag: 'HARBOR RADAR',  text: 'Speedboat "Red Fin" docked at Pier 9 from 01:22 to 01:40 AM.' },
+        { tag: 'GATE SENSOR',   text: 'Pier 9 floodlights were manually switched OFF from Briggs\'s booth at 01:20 AM.' },
+        { tag: 'CUSTOMS LEDGER',text: 'Briggs\'s dock log omits all boats after midnight despite radar pings.' }
+      ],
+      questions: [
+        { q: 'Did any boat dock at Pier 9 after midnight?', ans: '"Not a single vessel! Pier 9 was completely deserted after 23:00."', isLie: true, crack: '"Alright, the Red Fin pulled in at 01:22—they paid me triple to look away!"' },
+        { q: 'Why were the Pier 9 floodlights turned off at 01:20 AM?', ans: '"Probably a fuse blew out in the rain. I never touched the light panel."', isLie: true, crack: '"Okay, I flipped the breaker myself from my booth! Don\'t seize my boat!"' },
+        { q: 'Are you responsible for logging Pier 9 arrivals?', ans: '"Yes, every ship docking at Pier 9 goes into my customs ledger."', isLie: false, crack: '' }
+      ],
+      verdictNote: 'Captain Briggs killed the floodlights at 01:20 AM and erased the smuggler boat from his customs ledger.'
+    },
+    {
+      title: 'Case 8: The Penthouse Blackmail',
+      brief: 'Senator Hayes received a printed blackmail note slipped under Penthouse 40B at 20:10. Reporter Nina was detained in the lobby.',
+      suspect: { name: 'Nina Delgado', role: 'Investigative Reporter', avatar: '📰' },
+      guilty: false,
+      evidence: [
+        { tag: 'ELEVATOR LOG', text: 'Penthouse floor 40 requires a VIP keyfob; Nina only holds a Ground Floor press pass.' },
+        { tag: 'CELL TOWER',   text: 'Nina\'s phone live-streamed an interview outside City Hall (4 miles away) until 20:08.' },
+        { tag: 'INK FORENSICS',text: 'The note was printed on a 40th-floor hotel business printer using a staff login.' }
+      ],
+      questions: [
+        { q: 'Were you on the 40th floor at 20:10?', ans: '"Impossible! I was live-streaming outside City Hall four miles away until 20:08!"', isLie: false, crack: '' },
+        { q: 'How did you access the Penthouse elevator?', ans: '"I didn\'t—I only have a Ground Floor press badge and never left the lobby."', isLie: false, crack: '' },
+        { q: 'Did you use the hotel printer tonight?', ans: '"No, I file all my stories from my phone. Check the hotel staff printer logs!"', isLie: false, crack: '' }
+      ],
+      verdictNote: 'Nina Delgado is 100% INNOCENT! Her City Hall live-stream timestamp and lack of VIP elevator access prove it.'
     }
   ];
 
@@ -800,7 +837,13 @@ html, body, #app {
     { id: 'rep',  name: 'Press Bonus',    desc: '+40% Rep per case',       cost: 120, max: 3 }
   ];
 
-  let meta = { rep: 0, solved: 0, muted: false, upg: { sens: 0, rep: 0 } };
+  let meta = { rep: 0, solved: 0, solvedMap: {}, muted: false, upg: { sens: 0, rep: 0 } };
+  function getRankTitle(count) {
+    if (count >= 8) return 'MASTER PROFILER 🏆';
+    if (count >= 6) return 'CHIEF DETECTIVE ⭐';
+    if (count >= 3) return 'INSPECTOR 🔍';
+    return 'ROOKIE';
+  }
   let state = {
     caseIdx: 0, streak: 0, activeQ: -1, asked: {}, exposed: {}, reviewed: {}, verdictSubmitted: true,
     targetBpm: 72, curBpm: 72, spiking: false, retried: false
@@ -989,12 +1032,15 @@ html, body, #app {
     window.GameSDK.gameplayStop();
 
     let earned = 0;
+    window.SFX.gavel();
     if (correct) {
       state.streak++;
       const mult = 1 + (meta.upg.rep || 0) * 0.4;
       earned = Math.round((80 + Object.keys(state.exposed).length * 25 + state.streak * 15) * mult);
       meta.rep += earned;
-      meta.solved = Math.max(meta.solved, state.caseIdx + 1);
+      meta.solvedMap = meta.solvedMap || {};
+      meta.solvedMap[state.caseIdx] = true;
+      meta.solved = Math.max(meta.solved, Object.keys(meta.solvedMap).length, state.caseIdx + 1);
       window.GameSDK.save(meta);
       window.SFX.win();
       window.GameSDK.happytime();
@@ -1027,10 +1073,17 @@ html, body, #app {
   }
 
   function renderMenu() {
-    document.getElementById('menu-solved').textContent = `${meta.solved}/${CASES.length}`;
+    meta.solvedMap = meta.solvedMap || {};
+    const solvedCount = Math.min(CASES.length, Math.max(meta.solved, Object.keys(meta.solvedMap).length));
+    document.getElementById('menu-rank').textContent = getRankTitle(solvedCount);
+    document.getElementById('menu-solved').textContent = `${solvedCount}/${CASES.length}`;
     document.getElementById('menu-rep').textContent = `⭐ ${meta.rep}`;
-    const nextIdx = Math.min(CASES.length - 1, meta.solved);
+    const nextIdx = Math.min(CASES.length - 1, solvedCount);
     document.getElementById('btn-start').textContent = `▶ OPEN CASE ${nextIdx + 1}`;
+    document.getElementById('case-selector').innerHTML = CASES.map((_, idx) => {
+      const done = !!meta.solvedMap[idx] || idx < meta.solved;
+      return `<button type="button" class="upg-btn" data-pick-case="${idx}" style="text-align:center;padding:6px 4px;${done ? 'border-color:#2ee59d;' : ''}">Case ${idx + 1} ${done ? '✓' : ''}</button>`;
+    }).join('');
     document.getElementById('upg-grid').innerHTML = UPGRADES.map((u) => {
       const lvl = meta.upg[u.id] || 0;
       const maxed = lvl >= u.max;
@@ -1063,6 +1116,10 @@ html, body, #app {
     updateHud();
 
     document.getElementById('btn-start').addEventListener('click', () => loadCase(Math.min(CASES.length - 1, meta.solved)));
+    document.getElementById('case-selector').addEventListener('click', (e) => {
+      const b = e.target.closest('[data-pick-case]');
+      if (b) loadCase(parseInt(b.dataset.pickCase, 10));
+    });
     document.getElementById('btn-next-case').addEventListener('click', (e) => loadCase(parseInt(e.target.dataset.next || '0', 10)));
     document.getElementById('btn-home').addEventListener('click', () => { window.GameSDK.gameplayStop(); document.getElementById('app').inert = true; renderMenu(); document.getElementById('modal-menu').classList.remove('hidden'); document.getElementById('btn-start').focus({ preventScroll: true }); });
     document.getElementById('btn-res-menu').addEventListener('click', () => { document.getElementById('modal-result').classList.add('hidden'); renderMenu(); document.getElementById('modal-menu').classList.remove('hidden'); document.getElementById('btn-start').focus({ preventScroll: true }); });

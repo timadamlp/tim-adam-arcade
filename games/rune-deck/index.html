@@ -255,12 +255,18 @@ html, body, #app {
   <!-- Title & Permanent Upgrades Modal -->
   <div id="modal-menu" class="modal-overlay">
     <div class="modal-card menu-card">
-      <div class="tag-pill">DECKBUILDER ROGUELIKE</div>
+      <div class="tag-pill">V2.0 ARCANE RELICS · DECKBUILDER ROGUELIKE</div>
       <h2>RUNE DECK</h2>
-      <p class="sub">Draft powerful spells, block incoming boss strikes, and conquer all 10 Dungeon Floors!</p>
+      <p class="sub">Pick a Starting Relic, chain 3-card Arcane Combos, block boss strikes, and conquer all 10 Dungeon Floors!</p>
       <div class="meta-bar">
         <span>Best Floor: <strong id="menu-best">0/10</strong></span>
         <span>Rune Shards: <strong id="menu-shards">💎 0</strong></span>
+      </div>
+      <div class="meta-title">🔮 STARTING ARCANE RELIC</div>
+      <div id="relic-picker" style="display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin-bottom:10px;">
+        <button type="button" class="meta-btn relic-opt" data-relic="ember" style="text-align:center;border-color:#ff9f43;">🔥 Ember Core<div>+2 STR/Fight</div></button>
+        <button type="button" class="meta-btn relic-opt" data-relic="aegis" style="text-align:center;">🛡️ Crystal Aegis<div>+4 Block/Turn</div></button>
+        <button type="button" class="meta-btn relic-opt" data-relic="prism" style="text-align:center;">⚡ Mana Prism<div>+1 EN &amp; Draw T1</div></button>
       </div>
       <button id="btn-continue-run" class="primary-btn hidden">▶ CONTINUE SAVED RUN</button>
       <button id="btn-start-run" class="primary-btn">▶ ENTER DUNGEON (FLOOR 1)</button>
@@ -450,6 +456,8 @@ html, body, #app {
     attack()  { this.tone(320, 95, 0.14, 'sawtooth', 0.13); },
     shield()  { this.tone(440, 680, 0.14, 'sine', 0.12); },
     magic()   { this.tone(580, 1240, 0.18, 'triangle', 0.12); },
+    combo()   { [523, 659, 880].forEach((n, i) => this.tone(n, n * 1.12, 0.14, 'triangle', 0.13, i * 0.045)); },
+    bossHorn(){ this.tone(130, 98, 0.42, 'sawtooth', 0.14); this.tone(196, 146, 0.42, 'triangle', 0.1, 0.08); },
     hurt()    { this.tone(150, 55, 0.22, 'sawtooth', 0.15); },
     victory() { [523, 659, 784, 1046].forEach((n, i) => this.tone(n, n, 0.2, 'triangle', 0.13, i * 0.07)); }
   };
@@ -729,12 +737,13 @@ html, body, #app {
     { id: 'shards', name: 'Shard Greed',     desc: '+30% Shard Drops', cost: 40, max: 4 }
   ];
 
-  let meta = { shards: 0, bestFloor: 0, upg: { hp: 0, str: 0, energy: 0, shards: 0 }, muted: false };
+  let meta = { shards: 0, bestFloor: 0, relic: 'ember', upg: { hp: 0, str: 0, energy: 0, shards: 0 }, muted: false };
   let phase = null, rewardPicks = [], rewardDrop = 0;
 
   let run = {
     active: false, floor: 1, hp: 60, maxHp: 60, block: 0, str: 0,
     energy: 3, maxEnergy: 3, shardsEarned: 0, revived: false,
+    relic: 'ember', turnCards: 0,
     deck: [], drawPile: [], hand: [], discardPile: [],
     enemy: null, enemyIntent: null
   };
@@ -821,6 +830,7 @@ html, body, #app {
     run = {
       active: true, floor: 1, hp: maxHp, maxHp, block: 0, str: 0,
       energy: 3, maxEnergy: 3, shardsEarned: 0, revived: false,
+      relic: meta.relic || 'ember', turnCards: 0,
       deck: ['strike', 'strike', 'strike', 'strike', 'defend', 'defend', 'defend', 'fireball', 'slash'],
       drawPile: [], hand: [], discardPile: [],
       enemy: null, enemyIntent: null
@@ -840,10 +850,12 @@ html, body, #app {
     const tpl = ENEMIES[Math.min(ENEMIES.length - 1, floorNum - 1)];
     run.enemy = { name: tpl.name, icon: tpl.icon, hp: tpl.hp, maxHp: tpl.hp, atk: tpl.atk, block: 0, boss: !!tpl.boss };
     run.block = 0;
-    run.str = (meta.upg.str || 0) * 2;
+    run.str = (meta.upg.str || 0) * 2 + (run.relic === 'ember' ? 2 : 0);
+    run.turnCards = 0;
     run.drawPile = shuffle([...run.deck]);
     run.hand = [];
     run.discardPile = [];
+    if (tpl.boss) { window.SFX.bossHorn(); showFx(`👑 BOSS FLOOR ${floorNum}: ${tpl.name}!`); }
 
     rollEnemyIntent();
     startPlayerTurn(true);
@@ -875,9 +887,10 @@ html, body, #app {
   }
 
   function startPlayerTurn(isFirstTurn = false) {
-    run.block = 0;
-    run.energy = run.maxEnergy + (isFirstTurn ? (meta.upg.energy || 0) : 0);
-    drawCards(5);
+    run.block = run.relic === 'aegis' ? 4 : 0;
+    run.turnCards = 0;
+    run.energy = run.maxEnergy + (isFirstTurn ? ((meta.upg.energy || 0) + (run.relic === 'prism' ? 1 : 0)) : 0);
+    drawCards(5 + (isFirstTurn && run.relic === 'prism' ? 1 : 0));
     renderBattle();
     saveGame();
   }
@@ -942,6 +955,20 @@ html, body, #app {
       }
     }
     if (c.draw) drawCards(c.draw);
+
+    // v2.0 Arcane Chain Combo: every 3rd card played in a turn triggers +4 bonus arcane burst!
+    run.turnCards = (run.turnCards || 0) + 1;
+    if (run.turnCards > 0 && run.turnCards % 3 === 0 && run.enemy.hp > 0) {
+      let bonusDmg = 4 + Math.floor(run.floor / 3);
+      if (run.enemy.block > 0) {
+        const ab = Math.min(run.enemy.block, bonusDmg);
+        run.enemy.block -= ab;
+        bonusDmg -= ab;
+      }
+      run.enemy.hp = Math.max(0, run.enemy.hp - bonusDmg);
+      window.SFX.combo();
+      showFx(`✨ 3-CARD ARCANE COMBO! -${bonusDmg} BONUS DMG!`);
+    }
 
     renderBattle();
 
@@ -1089,6 +1116,11 @@ html, body, #app {
     document.getElementById('run-save-note').classList.toggle('hidden', !phase);
     document.getElementById('menu-best').textContent = `${meta.bestFloor}/10`;
     document.getElementById('menu-shards').textContent = `💎 ${meta.shards}`;
+    document.querySelectorAll('.relic-opt').forEach((el) => {
+      const sel = el.dataset.relic === (meta.relic || 'ember');
+      el.style.borderColor = sel ? '#ffc83d' : '';
+      el.style.boxShadow = sel ? '0 0 12px rgba(255,200,61,0.45)' : '';
+    });
     document.getElementById('meta-grid').innerHTML = META_UPGRADES.map((u) => {
       const lvl = meta.upg[u.id] || 0;
       const maxed = lvl >= u.max;
@@ -1112,12 +1144,22 @@ html, body, #app {
         if (int(saved.upg?.[u.id], 0, u.max)) meta.upg[u.id] = saved.upg[u.id];
       });
       meta.muted = saved.muted === true;
+      if (['ember', 'aegis', 'prism'].includes(saved.relic)) meta.relic = saved.relic;
       restoreCheckpoint(saved.checkpoint);
     }
     window.SFX.muted = meta.muted;
     updateMute();
     window.GameSDK.init();
     renderMenu();
+
+    document.getElementById('relic-picker').addEventListener('click', (e) => {
+      const btn = e.target.closest('[data-relic]');
+      if (!btn) return;
+      meta.relic = btn.dataset.relic;
+      window.SFX.magic();
+      saveGame();
+      renderMenu();
+    });
 
     document.getElementById('btn-start-run').addEventListener('click', () => {
       if (phase) document.getElementById('modal-abandon').classList.remove('hidden');
