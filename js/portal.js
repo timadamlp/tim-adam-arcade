@@ -24,6 +24,11 @@
       title: 'Truth Protocol: Detective Interrogation',
       genre: 'Noir Detective · Live Polygraph',
       src: 'games/truth-protocol/index.html'
+    },
+    'office-slacker': {
+      title: 'Office Slacker: Boss Alert!',
+      genre: 'Viral Office Meme · Reflex',
+      src: 'games/office-slacker/index.html'
     }
   };
 
