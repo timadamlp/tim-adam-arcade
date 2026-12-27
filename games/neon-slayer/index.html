@@ -33,10 +33,29 @@ html, body, #game-root {
 
 #arena { width: 100%; height: 100%; display: block; touch-action: none; }
 
-/* Kill Streak Banner */
+/* In-Run Mission Pill & Kill Streak Banner */
+.mission-pill {
+  position: fixed;
+  top: 56px;
+  left: 50%;
+  transform: translateX(-50%);
+  padding: 4px 14px;
+  border-radius: 99px;
+  background: rgba(15, 13, 35, 0.9);
+  border: 1px solid rgba(255, 200, 61, 0.55);
+  color: #ffe680;
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.5px;
+  z-index: 25;
+  pointer-events: none;
+  white-space: nowrap;
+}
+.mission-pill.hidden { display: none; }
+
 .streak-banner {
   position: fixed;
-  top: 76px;
+  top: 90px;
   left: 50%;
   transform: translateX(-50%);
   padding: 6px 18px;
@@ -273,7 +292,8 @@ html, body, #game-root {
   <div id="game-root">
     <canvas id="arena"></canvas>
 
-    <!-- Kill Streak Banner -->
+    <!-- Kill Streak & Mission Banner -->
+    <div id="mission-pill" class="mission-pill hidden">🎯 MISSION: Kill 35 Drones (0/35)</div>
     <div id="streak-banner" class="streak-banner hidden">🔥 25x UNSTOPPABLE!</div>
 
     <!-- In-Game Top HUD -->
@@ -308,7 +328,7 @@ html, body, #game-root {
     <div id="screen-menu" class="overlay">
       <div class="panel menu-panel">
         <div class="badge-row">
-          <span class="tag-pill">3-MIN SURVIVOR · V2</span>
+          <span class="tag-pill">3-MIN SURVIVOR · V4 OVERDRIVE</span>
           <span class="tag-pill coin-tag">🪙 <strong id="menu-coins">0</strong></span>
         </div>
         <h1 class="game-title">NEON SLAYER</h1>
@@ -824,6 +844,14 @@ html, body, #game-root {
     { id: 'magnet',    name: 'Vacuum Core',     icon: '🧲', max: 4, desc: '+35% XP pickup radius & +10% Speed.' }
   ];
 
+  const RUN_MISSIONS = [
+    { title: 'Kill 35 Drones',    metric: 'kills',   target: 35,  reward: 30 },
+    { title: 'Reach Level 4',     metric: 'level',   target: 4,   reward: 35 },
+    { title: 'Grab 1 Map Pickup', metric: 'pickups', target: 1,   reward: 40 },
+    { title: 'Kill 120 Drones',   metric: 'kills',   target: 120, reward: 60 },
+    { title: 'Slay a Boss',       metric: 'bosses',  target: 1,   reward: 90 }
+  ];
+
   let meta = { coins: 0, heroId: 'vanguard', armory: { hp: 0, dmg: 0, speed: 0, magnet: 0 }, bestKills: 0 };
 
   const canvas = document.getElementById('arena');
@@ -889,6 +917,7 @@ html, body, #game-root {
       hero,
       player: { x: 0, y: 0, angle: 0, r: 16, hp: maxHp, maxHp, speed, magnet, xp: 0, nextXp: 12, level: 1, invuln: 0 },
       skills: startSkills,
+      missionIdx: 0, pickupsGrabbed: 0, bossesSlain: 0,
       enemies: [], bullets: [], gems: [], pickups: [],
       particles: [], lightnings: [], novas: [], floats: [],
       streak: 0, streakTimer: 0, lastMilestone: 0,
@@ -899,7 +928,29 @@ html, body, #game-root {
     document.getElementById('hud').classList.remove('hidden');
     document.getElementById('boss-bar-wrap').classList.add('hidden');
     document.getElementById('streak-banner').classList.add('hidden');
+    updateMissionUI();
     window.GameSDK.gameplayStart();
+  }
+
+  function updateMissionUI() {
+    const el = document.getElementById('mission-pill');
+    if (!el) return;
+    if (run.phase !== 'playing' || run.missionIdx >= RUN_MISSIONS.length) {
+      el.classList.add('hidden');
+      return;
+    }
+    const m = RUN_MISSIONS[run.missionIdx];
+    const cur = m.metric === 'kills' ? run.kills : m.metric === 'level' ? run.player.level : m.metric === 'pickups' ? run.pickupsGrabbed : run.bossesSlain;
+    if (cur >= m.target) {
+      run.coins += m.reward;
+      run.missionIdx += 1;
+      window.SFX.levelUp();
+      showStreak(`🎯 MISSION DONE! +${m.reward} COINS!`);
+      updateMissionUI();
+      return;
+    }
+    el.textContent = `🎯 ${m.title} (${cur}/${m.target}) · +${m.reward}🪙`;
+    el.classList.remove('hidden');
   }
 
   function hideAllScreens() {
@@ -967,6 +1018,7 @@ html, body, #game-root {
         run.particles.push({ x: e.x, y: e.y, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp, r: e.bossName ? 5.5 : 3.2, color: e.color, life: 0.42 });
       }
       if (e.bossName) {
+        run.bossesSlain = (run.bossesSlain || 0) + 1;
         run.shake = 16;
         window.SFX.victory();
         window.GameSDK.happytime();
@@ -1058,6 +1110,7 @@ html, body, #game-root {
     window.GameSDK.gameplayStop();
     hideAllScreens();
     document.getElementById('hud').classList.add('hidden');
+    document.getElementById('mission-pill').classList.add('hidden');
     renderHeroes();
     renderArmory();
     document.getElementById('screen-menu').classList.remove('hidden');
@@ -1164,14 +1217,15 @@ html, body, #game-root {
         const target = findNearestEnemy(540);
         if (target) {
           const lvl = run.skills.bolt;
+          const overdrive = lvl >= 6;
           const baseA = Math.atan2(target.y - p.y, target.x - p.x);
-          const count = Math.min(5, lvl);
+          const count = overdrive ? 7 : Math.min(5, lvl);
           for (let i = 0; i < count; i++) {
-            const a = baseA + (i - (count - 1) / 2) * 0.14;
+            const a = baseA + (i - (count - 1) / 2) * (overdrive ? 0.11 : 0.14);
             run.bullets.push({
-              x: p.x, y: p.y, vx: Math.cos(a) * 580, vy: Math.sin(a) * 580,
-              r: 5.5, dmg: (16 + lvl * 5) * dmgM, pierce: lvl >= 4 ? 2 : 1,
-              color: run.hero.color, life: 1.2, homing: false
+              x: p.x, y: p.y, vx: Math.cos(a) * 600, vy: Math.sin(a) * 600,
+              r: overdrive ? 6.5 : 5.5, dmg: (16 + lvl * 5) * dmgM * (overdrive ? 1.35 : 1), pierce: overdrive ? 3 : (lvl >= 4 ? 2 : 1),
+              color: overdrive ? '#ffc83d' : run.hero.color, life: 1.25, homing: false
             });
           }
           window.SFX.shoot();
@@ -1179,30 +1233,33 @@ html, body, #game-root {
       }
     }
 
-    // 2. Orbit Blades
+    // 2. Orbit Blades (Lv6 = Solar Sawblades OVERDRIVE!)
     if (run.skills.blades > 0) {
-      run.timers.bladeAngle += dt * (3.4 + run.skills.blades * 0.35);
-      const count = run.skills.blades + 1;
-      const bDmg = (26 + run.skills.blades * 9) * dmgM * dt * 5;
+      const ov = run.skills.blades >= 6;
+      run.timers.bladeAngle += dt * (3.4 + run.skills.blades * 0.4);
+      const count = ov ? 8 : run.skills.blades + 1;
+      const orbitR = ov ? 105 : 80;
+      const bDmg = (26 + run.skills.blades * 9) * dmgM * dt * (ov ? 7 : 5);
       for (let i = 0; i < count; i++) {
         const a = run.timers.bladeAngle + (i / count) * Math.PI * 2;
-        const bx = p.x + Math.cos(a) * 80, by = p.y + Math.sin(a) * 80;
+        const bx = p.x + Math.cos(a) * orbitR, by = p.y + Math.sin(a) * orbitR;
         for (let j = run.enemies.length - 1; j >= 0; j--) {
           const e = run.enemies[j];
-          if ((e.x - bx) ** 2 + (e.y - by) ** 2 < (e.r + 16) ** 2) {
+          if ((e.x - bx) ** 2 + (e.y - by) ** 2 < (e.r + (ov ? 22 : 16)) ** 2) {
             if (damageEnemy(e, bDmg)) run.enemies.splice(j, 1);
           }
         }
       }
     }
 
-    // 3. Chain Lightning
+    // 3. Chain Lightning (Lv6 = Storm Overlord OVERDRIVE!)
     if (run.skills.lightning > 0) {
       run.timers.lightning -= dt * fr;
       if (run.timers.lightning <= 0 && run.enemies.length > 0) {
-        run.timers.lightning = 1.3;
-        const hits = run.skills.lightning + 1;
-        const lDmg = (36 + run.skills.lightning * 15) * dmgM;
+        const ov = run.skills.lightning >= 6;
+        run.timers.lightning = ov ? 0.95 : 1.3;
+        const hits = ov ? 9 : run.skills.lightning + 1;
+        const lDmg = (36 + run.skills.lightning * 15) * dmgM * (ov ? 1.35 : 1);
         let prevX = p.x, prevY = p.y;
         const used = new Set();
         for (let h = 0; h < hits; h++) {
@@ -1308,6 +1365,7 @@ html, body, #game-root {
       pk.pulse += dt * 4;
       if (Math.hypot(p.x - pk.x, p.y - pk.y) < p.r + 22) {
         run.pickups.splice(i, 1);
+        run.pickupsGrabbed = (run.pickupsGrabbed || 0) + 1;
         if (pk.type === 'magnet') {
           run.gems.forEach((g) => { g.magnetAll = true; });
           window.SFX.levelUp();
@@ -1373,6 +1431,7 @@ html, body, #game-root {
     const tm = Math.floor(run.timeLeft / 60).toString().padStart(2, '0');
     const ts = Math.floor(run.timeLeft % 60).toString().padStart(2, '0');
     document.getElementById('hud-timer').textContent = `${tm}:${ts}`;
+    updateMissionUI();
 
     const bossWrap = document.getElementById('boss-bar-wrap');
     if (activeBoss) {
@@ -1546,15 +1605,19 @@ html, body, #game-root {
 
     // Orbit Blades
     if (run.skills.blades > 0) {
-      const count = run.skills.blades + 1;
+      const ov = run.skills.blades >= 6;
+      const count = ov ? 8 : run.skills.blades + 1;
+      const orbitR = ov ? 105 : 80;
       for (let i = 0; i < count; i++) {
         const a = run.timers.bladeAngle + (i / count) * Math.PI * 2;
-        const bx = p.x + Math.cos(a) * 80, by = p.y + Math.sin(a) * 80;
+        const bx = p.x + Math.cos(a) * orbitR, by = p.y + Math.sin(a) * orbitR;
         ctx.save();
         ctx.translate(bx, by);
         ctx.rotate(run.timers.bladeAngle * 5);
-        ctx.fillStyle = '#00f5ff'; ctx.shadowColor = '#00f5ff'; ctx.shadowBlur = 14;
-        ctx.fillRect(-12, -3, 24, 6); ctx.fillRect(-3, -12, 6, 24);
+        ctx.fillStyle = ov ? '#ffc83d' : '#00f5ff';
+        ctx.shadowColor = ov ? '#ff5e3a' : '#00f5ff'; ctx.shadowBlur = ov ? 20 : 14;
+        const sz = ov ? 16 : 12;
+        ctx.fillRect(-sz, -3.5, sz * 2, 7); ctx.fillRect(-3.5, -sz, 7, sz * 2);
         ctx.restore();
       }
     }
