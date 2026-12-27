@@ -42,7 +42,10 @@ html, body, #app {
 .pill { padding: 5px 12px; border-radius: 99px; background: var(--card); border: 1px solid rgba(255,255,255,0.12); font-size: 12px; font-weight: 800; }
 .pill strong { color: var(--amber); }
 
-.hud-btns { display: flex; gap: 6px; }
+.hud-btns { display: flex; gap: 6px; margin-right: auto; }
+.hud-pills { order: 2; }
+.top-bar { justify-content: flex-start; gap: 16px; padding-right: 154px; flex-wrap: wrap; }
+#poly-canvas { min-width: 0; }
 .icon-btn { width: 34px; height: 34px; border-radius: 9px; border: 1px solid rgba(255,255,255,0.15); background: var(--card); color: #fff; font-size: 15px; cursor: pointer; }
 
 /* Main Desk Grid */
@@ -60,6 +63,8 @@ html, body, #app {
   padding: 10px; border-radius: 9px; background: var(--card);
   border-left: 3px solid var(--cyan); font-size: 12px; line-height: 1.4;
 }
+.ev-card { width: 100%; color: var(--text); text-align: left; border: 1px solid transparent; border-left: 3px solid var(--cyan); cursor: pointer; font-family: inherit; }
+.ev-card[aria-pressed="true"] { border-color: var(--cyan); background: rgba(56,189,248,0.14); }
 .ev-card strong { color: var(--cyan); display: block; margin-bottom: 2px; font-size: 11px; text-transform: uppercase; }
 
 /* Room Panel */
@@ -128,7 +133,10 @@ html, body, #app {
 .verdict-btn { padding: 13px; border-radius: 11px; border: 2px solid; font-size: 14px; font-weight: 900; cursor: pointer; }
 .btn-guilty { background: rgba(255, 59, 92, 0.22); border-color: var(--red); color: #ff8aa0; }
 .btn-innocent { background: rgba(46, 229, 157, 0.2); border-color: var(--green); color: var(--green); }
-.verdict-btn:hover { filter: brightness(1.18); }
+.verdict-btn:hover:not(:disabled) { filter: brightness(1.18); }
+.verdict-btn:disabled { opacity: 0.48; cursor: not-allowed; }
+.verdict-bar { padding-right: 42px; padding-bottom: 8px; }
+.verdict-progress { grid-column: 1 / -1; color: var(--muted); font-size: 12px; }
 
 /* Modals */
 .modal-overlay {
@@ -139,7 +147,7 @@ html, body, #app {
 .modal-card {
   width: 100%; max-width: 500px; background: var(--panel);
   border: 2px solid rgba(255, 184, 51, 0.45); border-radius: 16px;
-  padding: 22px; text-align: center; box-shadow: 0 20px 60px rgba(0,0,0,0.75);
+  padding: 22px; max-height: 100%; overflow-y: auto; text-align: center; box-shadow: 0 20px 60px rgba(0,0,0,0.75);
 }
 .small-card { max-width: 340px; }
 .tag-pill { display: inline-block; padding: 3px 11px; border-radius: 99px; background: rgba(255,184,51,0.16); border: 1px solid var(--amber); color: var(--amber); font-size: 10px; font-weight: 900; margin-bottom: 6px; }
@@ -165,12 +173,26 @@ html, body, #app {
   .desk-grid { flex-direction: column; }
   .evidence-panel { width: 100%; max-height: 170px; border-right: none; border-bottom: 1px solid rgba(255, 184, 51, 0.2); }
   .suspect-stage { grid-template-columns: 1fr; }
+  .top-bar { gap: 8px; padding: 8px 12px; }
+  .hud-btns { margin-right: 0; }
+  .hud-pills { flex-wrap: wrap; }
+  .room-panel { padding: 12px; }
+  .verdict-btn { font-size: 12px; padding: 10px 5px; }
+  .poly-info { min-width: 105px; }
+  .verdict-bar { padding-right: 34px; }
+}
+@media (max-width: 480px) {
+  .top-bar { padding-right: 138px; }
+  .hud-pills { order: 3; width: 100%; gap: 4px; }
+  .pill { padding: 3px 6px; font-size: 11px; }
+  .brand h1 { font-size: 13px; }
+  .evidence-panel { max-height: 145px; }
 }
 
 </style>
 </head>
 <body>
-  <div id="app">
+  <div id="app" inert>
     <header class="top-bar">
       <div class="brand">
         <span class="badge-icon">🕵️</span>
@@ -193,6 +215,7 @@ html, body, #app {
       <!-- Left: Case File & Hard Evidence -->
       <aside class="evidence-panel">
         <div class="panel-title">📁 CASE FILE &amp; HARD EVIDENCE</div>
+        <p class="case-brief">Select evidence to mark it reviewed.</p>
         <h2 id="case-title" class="case-title">The Midnight Vault Heist</h2>
         <p id="case-brief" class="case-brief"></p>
         <div id="evidence-list" class="evidence-list"></div>
@@ -241,8 +264,9 @@ html, body, #app {
 
         <!-- Final Verdict Bar -->
         <div class="verdict-bar">
-          <button id="btn-guilty" class="verdict-btn btn-guilty">⚖️ ARREST (GUILTY)</button>
-          <button id="btn-innocent" class="verdict-btn btn-innocent">🔓 RELEASE (INNOCENT)</button>
+          <p class="verdict-progress" id="verdict-progress" role="status" aria-live="polite">Ask 2 distinct questions and review at least 1 evidence item.</p>
+          <button id="btn-guilty" disabled class="verdict-btn btn-guilty">⚖️ ARREST (GUILTY)</button>
+          <button id="btn-innocent" disabled class="verdict-btn btn-innocent">🔓 RELEASE (INNOCENT)</button>
         </div>
       </section>
     </main>
@@ -254,7 +278,7 @@ html, body, #app {
       <div class="tag-pill">NOIR DETECTIVE THRILLER</div>
       <h2>TRUTH PROTOCOL</h2>
       <p class="modal-sub">
-        Compare every suspect's answers against the <strong>Hard Evidence</strong> and watch their <strong>Live Polygraph ECG</strong> spike!<br/>
+        Compare every suspect's answers against the <strong>Hard Evidence</strong> and watch their <strong>Live Polygraph ECG</strong> for changes. Ask at least two questions and review at least one clue before deciding.<br/>
         Expose lies, arrest the guilty, and never jail an innocent witness.
       </p>
       <div class="stats-row">
@@ -776,9 +800,9 @@ html, body, #app {
     { id: 'rep',  name: 'Press Bonus',    desc: '+40% Rep per case',       cost: 120, max: 3 }
   ];
 
-  let meta = { rep: 0, solved: 0, upg: { sens: 0, rep: 0 } };
+  let meta = { rep: 0, solved: 0, muted: false, upg: { sens: 0, rep: 0 } };
   let state = {
-    caseIdx: 0, streak: 0, activeQ: -1, asked: {}, exposed: {},
+    caseIdx: 0, streak: 0, activeQ: -1, asked: {}, exposed: {}, reviewed: {}, verdictSubmitted: true,
     targetBpm: 72, curBpm: 72, spiking: false, retried: false
   };
 
@@ -838,6 +862,8 @@ html, body, #app {
     state.activeQ = -1;
     state.asked = {};
     state.exposed = {};
+    state.reviewed = {};
+    state.verdictSubmitted = false;
     state.targetBpm = 72;
     state.spiking = false;
     state.retried = false;
@@ -846,8 +872,8 @@ html, body, #app {
     document.getElementById('hud-case').textContent = `CASE ${state.caseIdx + 1} / ${CASES.length}`;
     document.getElementById('case-title').textContent = c.title;
     document.getElementById('case-brief').textContent = c.brief;
-    document.getElementById('evidence-list').innerHTML = c.evidence.map((ev) =>
-      `<div class="ev-card"><strong>${ev.tag}</strong>${ev.text}</div>`
+    document.getElementById('evidence-list').innerHTML = c.evidence.map((ev, i) =>
+      `<button class="ev-card" type="button" data-evidence="${i}" aria-pressed="false"><strong>${ev.tag}</strong>${ev.text}</button>`
     ).join('');
 
     document.getElementById('suspect-avatar').textContent = c.suspect.avatar;
@@ -863,6 +889,8 @@ html, body, #app {
     updatePolyHud(false, 72);
     renderQuestions();
     updateHud();
+    updateVerdictProgress();
+    document.getElementById('app').inert = false;
 
     document.getElementById('modal-menu').classList.add('hidden');
     document.getElementById('modal-result').classList.add('hidden');
@@ -876,7 +904,7 @@ html, body, #app {
     const txt = document.getElementById('bpm-text');
     bar.classList.toggle('spiking', spiking);
     txt.className = spiking ? 'bpm-spike' : 'bpm-calm';
-    txt.textContent = spiking ? `${bpm} BPM · DECEPTION SPIKE!` : `${bpm} BPM · CALM`;
+    txt.textContent = `${bpm} BPM`;
   }
 
   function renderQuestions() {
@@ -905,14 +933,16 @@ html, body, #app {
     document.getElementById('btn-callout').disabled = !!state.exposed[i];
 
     if (item.isLie && !state.exposed[i]) {
-      const spikeBpm = 132 + (meta.upg.sens || 0) * 12;
-      updatePolyHud(true, spikeBpm);
-      window.SFX.spike();
+      const spikeBpm = 88 + Math.floor(Math.random() * 33) + (meta.upg.sens || 0) * 4;
+      updatePolyHud(spikeBpm >= 100, spikeBpm);
+      if (spikeBpm >= 100) window.SFX.spike(); else window.SFX.ask();
     } else {
-      updatePolyHud(false, 74 + Math.floor(Math.random() * 8));
-      window.SFX.ask();
+      const bpm = 72 + Math.floor(Math.random() * 42);
+      updatePolyHud(bpm >= 100, bpm);
+      if (bpm >= 100) window.SFX.spike(); else window.SFX.ask();
     }
     renderQuestions();
+    updateVerdictProgress();
   }
 
   function callOutLie() {
@@ -938,7 +968,22 @@ html, body, #app {
     }
   }
 
+  function updateVerdictProgress() {
+    const asked = Object.keys(state.asked).length;
+    const reviewed = Object.keys(state.reviewed).length;
+    const ready = asked >= 2 && reviewed >= 1 && !state.verdictSubmitted;
+    document.getElementById('btn-guilty').disabled = !ready;
+    document.getElementById('btn-innocent').disabled = !ready;
+    document.getElementById('verdict-progress').textContent =
+      `Questions: ${asked}/2 minimum · Evidence reviewed: ${reviewed}/1 minimum. ${ready ? 'Ready to decide.' : 'Complete both before deciding.'}`;
+    return ready;
+  }
+
   function submitVerdict(arrested) {
+    if (state.verdictSubmitted || document.getElementById('app').inert || !updateVerdictProgress()) return;
+    state.verdictSubmitted = true;
+    updateVerdictProgress();
+    document.getElementById('app').inert = true;
     const c = CASES[state.caseIdx];
     const correct = (arrested === c.guilty);
     window.GameSDK.gameplayStop();
@@ -960,7 +1005,7 @@ html, body, #app {
 
     document.getElementById('res-tag').textContent = correct ? 'CASE CLOSED' : 'WRONG VERDICT';
     document.getElementById('res-title').textContent = correct ? 'JUSTICE SERVED! ⚖️' : 'SUSPECT MISJUDGED!';
-    document.getElementById('res-desc').textContent = c.verdictNote;
+    document.getElementById('res-desc').textContent = correct ? c.verdictNote : 'Your verdict did not match the case evidence. Review the timeline, check contradictions and compare the answers before trying again.';
     document.getElementById('res-verdict').textContent = correct ? 'CORRECT ✓' : 'WRONG ✕';
     document.getElementById('res-rep').textContent = `+${earned} ⭐`;
 
@@ -972,6 +1017,7 @@ html, body, #app {
     nextBtn.dataset.next = correct ? (state.caseIdx + 1) % CASES.length : state.caseIdx;
 
     document.getElementById('modal-result').classList.remove('hidden');
+    document.getElementById('btn-next-case').focus({ preventScroll: true });
     updateHud();
   }
 
@@ -1010,15 +1056,24 @@ html, body, #app {
   function init() {
     const saved = window.GameSDK.load();
     if (saved) meta = Object.assign(meta, saved);
+    window.SFX.muted = !!meta.muted;
+    document.getElementById('btn-mute').textContent = meta.muted ? '🔇' : '🔊';
     window.GameSDK.init();
     renderMenu();
     updateHud();
 
     document.getElementById('btn-start').addEventListener('click', () => loadCase(Math.min(CASES.length - 1, meta.solved)));
     document.getElementById('btn-next-case').addEventListener('click', (e) => loadCase(parseInt(e.target.dataset.next || '0', 10)));
-    document.getElementById('btn-home').addEventListener('click', () => { window.GameSDK.gameplayStop(); renderMenu(); document.getElementById('modal-menu').classList.remove('hidden'); });
-    document.getElementById('btn-res-menu').addEventListener('click', () => { document.getElementById('modal-result').classList.add('hidden'); renderMenu(); document.getElementById('modal-menu').classList.remove('hidden'); });
-    document.getElementById('btn-mute').addEventListener('click', (e) => { e.target.textContent = window.SFX.toggleMute() ? '🔇' : '🔊'; });
+    document.getElementById('btn-home').addEventListener('click', () => { window.GameSDK.gameplayStop(); document.getElementById('app').inert = true; renderMenu(); document.getElementById('modal-menu').classList.remove('hidden'); document.getElementById('btn-start').focus({ preventScroll: true }); });
+    document.getElementById('btn-res-menu').addEventListener('click', () => { document.getElementById('modal-result').classList.add('hidden'); renderMenu(); document.getElementById('modal-menu').classList.remove('hidden'); document.getElementById('btn-start').focus({ preventScroll: true }); });
+    document.getElementById('btn-mute').addEventListener('click', (e) => { meta.muted = window.SFX.toggleMute(); e.target.textContent = meta.muted ? '🔇' : '🔊'; window.GameSDK.save(meta); });
+    document.getElementById('evidence-list').addEventListener('click', (e) => {
+      const btn = e.target.closest('[data-evidence]');
+      if (!btn || state.verdictSubmitted) return;
+      state.reviewed[btn.dataset.evidence] = true;
+      btn.setAttribute('aria-pressed', 'true');
+      updateVerdictProgress();
+    });
 
     document.getElementById('questions-list').addEventListener('click', (e) => {
       const btn = e.target.closest('[data-q]');
@@ -1034,8 +1089,8 @@ html, body, #app {
       window.GameSDK.requestRewardedAd(() => {
         const el = document.getElementById('scan-hint');
         el.textContent = item.isLie
-          ? '🔍 POLYGRAPH DEEP SCAN: HIGH DECEPTION DETECTED — THIS IS A LIE! CALL IT OUT!'
-          : '🔍 POLYGRAPH DEEP SCAN: BASELINE STABLE — SUSPECT IS TELLING THE TRUTH.';
+          ? '🔍 POLYGRAPH DEEP SCAN: Recheck this statement against the hard evidence.'
+          : '🔍 POLYGRAPH DEEP SCAN: No major inconsistency suggested. Verify the facts before deciding.';
         el.classList.remove('hidden');
         window.SFX.expose();
         window.GameSDK.gameplayStart();
@@ -1044,8 +1099,8 @@ html, body, #app {
 
     document.getElementById('btn-ad-retry').addEventListener('click', () => {
       window.GameSDK.requestRewardedAd(() => {
-        state.retried = true;
         loadCase(state.caseIdx);
+        state.retried = true;
       });
     });
 

@@ -96,7 +96,7 @@ html, body, #game-root {
 .hp-fill { background: linear-gradient(90deg, #ff2e54, #ff6b6b); }
 .xp-fill { background: linear-gradient(90deg, #00c6ff, #00f5ff); width: 0%; }
 
-.hud-center { display: flex; flex-direction: column; align-items: center; gap: 6px; }
+.hud-center { position: absolute; top: 10px; left: 50%; transform: translateX(-50%); display: flex; flex-direction: column; align-items: center; gap: 6px; }
 .timer-pill {
   padding: 6px 18px;
   border-radius: 99px;
@@ -114,7 +114,7 @@ html, body, #game-root {
 .boss-name { font-size: 11px; font-weight: 900; color: #ff85b3; margin-bottom: 3px; letter-spacing: 0.8px; }
 .boss-fill { background: linear-gradient(90deg, #ff2e88, #ff9900); }
 
-.hud-right { display: flex; align-items: center; gap: 8px; pointer-events: auto; }
+.hud-right { position: fixed; bottom: max(14px, env(safe-area-inset-bottom)); left: 50%; transform: translateX(-50%); display: flex; align-items: center; gap: 8px; pointer-events: auto; }
 .coin-pill { padding: 6px 12px; border-radius: 99px; background: rgba(10, 9, 26, 0.88); border: 1px solid rgba(255, 200, 61, 0.5); font-size: 14px; font-weight: 900; color: var(--gold); }
 .icon-btn { width: 36px; height: 36px; border-radius: 10px; border: 1px solid rgba(255,255,255,0.2); background: rgba(16, 14, 36, 0.9); color: #fff; font-size: 16px; cursor: pointer; }
 .icon-btn:hover { border-color: var(--cyan); }
@@ -280,7 +280,11 @@ html, body, #game-root {
 .ad-sim-count { font-size: 46px; font-weight: 900; color: var(--gold); }
 
 @media (max-width: 640px) {
-  .hud-left { width: 145px; }
+  .hud-left { width: min(30vw, 145px); }
+  .hud-right { gap: 5px; bottom: max(60px, env(safe-area-inset-bottom)); }
+  .hud-center { top: 10px; }
+  .mission-pill { top: 98px; }
+  .streak-banner { top: 132px; }
   .timer-pill { font-size: 16px; padding: 4px 12px; }
   .game-title { font-size: 30px; }
   .armory-grid { grid-template-columns: 1fr; }
@@ -290,7 +294,7 @@ html, body, #game-root {
 </head>
 <body>
   <div id="game-root">
-    <canvas id="arena"></canvas>
+    <canvas id="arena" tabindex="-1"></canvas>
 
     <!-- Kill Streak & Mission Banner -->
     <div id="mission-pill" class="mission-pill hidden">🎯 MISSION: Kill 35 Drones (0/35)</div>
@@ -867,23 +871,51 @@ html, body, #game-root {
   resize();
 
   const keys = {};
-  let pointerActive = false, ptrStartX = 0, ptrStartY = 0, ptrCurX = 0, ptrCurY = 0;
+  let pointerActive = false, activePointerId = null, ptrStartX = 0, ptrStartY = 0, ptrCurX = 0, ptrCurY = 0;
+  const movementKeys = new Set(['KeyW', 'KeyA', 'KeyS', 'KeyD', 'ArrowUp', 'ArrowLeft', 'ArrowDown', 'ArrowRight']);
 
+  function releasePointer(e) {
+    if (e && e.pointerId !== activePointerId) return;
+    const id = activePointerId;
+    pointerActive = false;
+    activePointerId = null;
+    if (id !== null && canvas.hasPointerCapture(id)) canvas.releasePointerCapture(id);
+  }
+  function clearInput() {
+    for (const key of movementKeys) keys[key] = false;
+    releasePointer();
+  }
+  function focusGame() {
+    clearInput();
+    canvas.focus({ preventScroll: true });
+  }
   window.addEventListener('keydown', (e) => {
-    keys[e.code] = true;
-    if (e.code === 'Escape' && run.phase === 'playing') pauseGame();
+    if (run.phase !== 'playing' || e.defaultPrevented || document.hidden) return;
+    if (e.target !== canvas && e.target !== document.body) return;
+    if (e.code === 'Escape') { pauseGame(); return; }
+    if (!movementKeys.has(e.code) || e.ctrlKey || e.altKey || e.metaKey || e.shiftKey) return;
+    e.preventDefault();
+    if (!e.repeat || keys[e.code]) keys[e.code] = true;
   });
-  window.addEventListener('keyup', (e) => { keys[e.code] = false; });
+  window.addEventListener('keyup', (e) => { if (movementKeys.has(e.code)) keys[e.code] = false; });
+  window.addEventListener('blur', clearInput);
+  document.addEventListener('visibilitychange', clearInput);
+  canvas.addEventListener('blur', clearInput);
 
   canvas.addEventListener('pointerdown', (e) => {
-    if (run.phase !== 'playing') return;
+    if (run.phase !== 'playing' || pointerActive || !e.isPrimary || (e.pointerType === 'mouse' && e.button !== 0)) return;
+    e.preventDefault();
+    canvas.focus({ preventScroll: true });
     pointerActive = true;
+    activePointerId = e.pointerId;
     ptrStartX = ptrCurX = e.clientX;
     ptrStartY = ptrCurY = e.clientY;
+    canvas.setPointerCapture(e.pointerId);
   });
-  window.addEventListener('pointermove', (e) => { if (pointerActive) { ptrCurX = e.clientX; ptrCurY = e.clientY; } });
-  window.addEventListener('pointerup', () => { pointerActive = false; });
-  window.addEventListener('pointercancel', () => { pointerActive = false; });
+  window.addEventListener('pointermove', (e) => { if (pointerActive && e.pointerId === activePointerId) { ptrCurX = e.clientX; ptrCurY = e.clientY; } });
+  window.addEventListener('pointerup', releasePointer);
+  window.addEventListener('pointercancel', releasePointer);
+  canvas.addEventListener('lostpointercapture', releasePointer);
 
   let run = {
     phase: 'menu', timeLeft: RUN_DURATION, elapsed: 0, kills: 0, coins: 0,
@@ -901,6 +933,7 @@ html, body, #game-root {
   function getFireRateMult() { return (1 + (run.skills.haste || 0) * 0.18) * run.hero.frMult; }
 
   function startRun() {
+    clearInput();
     const hero = getHero();
     const maxHp = Math.round(100 * hero.hpMult * (1 + (meta.armory.hp || 0) * 0.15));
     const speed = 228 * hero.spdMult * (1 + (meta.armory.speed || 0) * 0.08);
@@ -929,6 +962,7 @@ html, body, #game-root {
     document.getElementById('boss-bar-wrap').classList.add('hidden');
     document.getElementById('streak-banner').classList.add('hidden');
     updateMissionUI();
+    focusGame();
     window.GameSDK.gameplayStart();
   }
 
@@ -1041,6 +1075,7 @@ html, body, #game-root {
   }
 
   function openLevelUp() {
+    clearInput();
     run.phase = 'levelup';
     window.SFX.levelUp();
     window.GameSDK.gameplayStop();
@@ -1075,10 +1110,12 @@ html, body, #game-root {
     else if (id === 'magnet') { run.player.magnet *= 1.35; run.player.speed *= 1.1; }
     document.getElementById('screen-levelup').classList.add('hidden');
     run.phase = 'playing';
+    focusGame();
     window.GameSDK.gameplayStart();
   }
 
   function endRun(victory) {
+    clearInput();
     run.phase = 'gameover';
     window.GameSDK.gameplayStop();
     if (victory) { run.coins += 140; window.SFX.victory(); window.GameSDK.happytime(); }
@@ -1100,12 +1137,15 @@ html, body, #game-root {
   }
 
   function pauseGame() {
+    if (run.phase !== 'playing') return;
+    clearInput();
     run.phase = 'paused';
     window.GameSDK.gameplayStop();
     document.getElementById('screen-pause').classList.remove('hidden');
   }
 
   function showMenu() {
+    clearInput();
     run.phase = 'menu';
     window.GameSDK.gameplayStop();
     hideAllScreens();
@@ -1709,11 +1749,12 @@ html, body, #game-root {
     document.getElementById('btn-resume').addEventListener('click', () => {
       document.getElementById('screen-pause').classList.add('hidden');
       run.phase = 'playing';
+      focusGame();
       window.GameSDK.gameplayStart();
     });
 
     const muteBtn = document.getElementById('btn-mute');
-    muteBtn.addEventListener('click', () => { muteBtn.textContent = window.SFX.toggleMute() ? '🔇' : '🔊'; });
+    muteBtn.addEventListener('click', (e) => { muteBtn.textContent = window.SFX.toggleMute() ? '🔇' : '🔊'; if (e.detail > 0 && run.phase === 'playing') focusGame(); });
 
     document.getElementById('armory-grid').addEventListener('click', (e) => {
       const card = e.target.closest('[data-arm]');
@@ -1749,6 +1790,7 @@ html, body, #game-root {
         window.SFX.nova();
         document.getElementById('screen-gameover').classList.add('hidden');
         run.phase = 'playing';
+        focusGame();
         window.GameSDK.gameplayStart();
       });
     });
