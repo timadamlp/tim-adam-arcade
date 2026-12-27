@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
   <title>Truth Protocol: Detective Interrogation</title>
-  <meta name="description" content="Interrogate suspects, watch the live polygraph heartbeat spike, cross-check hard evidence to expose lies, and deliver the right verdict across 6 noir cases!" />
+  <meta name="description" content="Interrogate suspects, watch the live polygraph heartbeat spike, cross-check hard evidence to expose lies, and deliver the right verdict across 8 noir cases!" />
   <script src="https://sdk.crazygames.com/crazygames-sdk-v3.js"></script>
   <style>
 :root {
@@ -198,7 +198,7 @@ html, body, #app {
         <span class="badge-icon">🕵️</span>
         <div>
           <h1>TRUTH PROTOCOL</h1>
-          <span id="hud-case" class="sub-badge">CASE 1 / 6</span>
+          <span id="hud-case" class="sub-badge">CASE 1 / 8</span>
         </div>
       </div>
       <div class="hud-pills">
@@ -279,13 +279,14 @@ html, body, #app {
       <h2>TRUTH PROTOCOL</h2>
       <p class="modal-sub">
         Compare every suspect's answers against the <strong>Hard Evidence</strong> and watch their <strong>Live Polygraph ECG</strong> for spikes. Ask at least two questions and review at least one clue before deciding.<br/>
-        Climb Detective Ranks from <strong>Rookie</strong> to <strong>Master Profiler</strong> across all 8 cases!
+        Climb Detective Ranks from <strong>Rookie</strong> to <strong>Master Profiler</strong> across all 8 cases!<br/>First clear earns Rep and streak; replays are for practice.
       </p>
       <div class="stats-row">
         <span>Rank: <strong id="menu-rank">ROOKIE</strong></span>
         <span>Cases Solved: <strong id="menu-solved">0/8</strong></span>
         <span>Detective Rep: <strong id="menu-rep">⭐ 0</strong></span>
       </div>
+      <p id="progress-migration-note" class="modal-sub hidden">Some past completions could not be verified; the archive shows confirmed cases. Revisit missing cases to restore your rank.</p>
       <div id="case-selector" style="display:grid;grid-template-columns:repeat(4,1fr);gap:5px;margin-bottom:10px;"></div>
       <button id="btn-start" class="primary-btn">▶ OPEN CASE 1</button>
       <div class="upg-title">🔍 DETECTIVE BUREAU UPGRADES</div>
@@ -838,6 +839,41 @@ html, body, #app {
   ];
 
   let meta = { rep: 0, solved: 0, solvedMap: {}, muted: false, upg: { sens: 0, rep: 0 } };
+  // Only verified unique case IDs count. Legacy v1 had six sequential cases.
+  function normalizeProgress(saved) {
+    const map = {};
+    const original = saved && saved.solvedMap;
+    for (let idx = 0; idx < CASES.length; idx++) {
+      if (original && original[idx] === true) map[idx] = true;
+    }
+    const oldCount = Number(saved && saved.solved) || 0;
+    const highest = Math.max(0, ...Object.keys(map).map(idx => Number(idx) + 1));
+    const alreadyMigrated = saved && saved.caseProgressVersion === 1;
+
+    if (!alreadyMigrated) {
+      // A count above every explicit ID (and at most six) can only come from
+      // legacy sequential progress. A count equal to a high v2 ID cannot
+      // prove the intervening cases were solved.
+      if (Number.isInteger(oldCount) && oldCount <= 6 && oldCount > highest) {
+        for (let idx = 0; idx < oldCount; idx++) map[idx] = true;
+      }
+      if (oldCount > Object.keys(map).length) {
+        meta.unverifiedOldSolvedCount = oldCount;
+      }
+    }
+    meta.solvedMap = map;
+    meta.caseProgressVersion = 1;
+    meta.solved = countSolved();
+  }
+
+  function countSolved() {
+    return CASES.filter((_, idx) => meta.solvedMap[idx] === true).length;
+  }
+  function nextUnsolvedCase() {
+    const next = CASES.findIndex((_, idx) => meta.solvedMap[idx] !== true);
+    return next < 0 ? 0 : next;
+  }
+
   function getRankTitle(count) {
     if (count >= 8) return 'MASTER PROFILER 🏆';
     if (count >= 6) return 'CHIEF DETECTIVE ⭐';
@@ -1033,34 +1069,38 @@ html, body, #app {
 
     let earned = 0;
     window.SFX.gavel();
+    const replay = meta.solvedMap[state.caseIdx] === true;
     if (correct) {
-      state.streak++;
-      const mult = 1 + (meta.upg.rep || 0) * 0.4;
-      earned = Math.round((80 + Object.keys(state.exposed).length * 25 + state.streak * 15) * mult);
-      meta.rep += earned;
-      meta.solvedMap = meta.solvedMap || {};
-      meta.solvedMap[state.caseIdx] = true;
-      meta.solved = Math.max(meta.solved, Object.keys(meta.solvedMap).length, state.caseIdx + 1);
-      window.GameSDK.save(meta);
+      if (!replay) {
+        state.streak++;
+        const mult = 1 + (meta.upg.rep || 0) * 0.4;
+        earned = Math.round((80 + Object.keys(state.exposed).length * 25 + state.streak * 15) * mult);
+        meta.rep += earned;
+        meta.solvedMap[state.caseIdx] = true;
+        meta.solved = countSolved();
+        window.GameSDK.save(meta);
+        window.GameSDK.happytime();
+      }
       window.SFX.win();
-      window.GameSDK.happytime();
     } else {
-      state.streak = 0;
+      if (!replay) state.streak = 0;
       window.SFX.wrong();
     }
 
-    document.getElementById('res-tag').textContent = correct ? 'CASE CLOSED' : 'WRONG VERDICT';
+    document.getElementById('res-tag').textContent = correct ? (replay ? 'PRACTICE COMPLETE' : 'CASE CLOSED') : 'WRONG VERDICT';
     document.getElementById('res-title').textContent = correct ? 'JUSTICE SERVED! ⚖️' : 'SUSPECT MISJUDGED!';
     document.getElementById('res-desc').textContent = correct ? c.verdictNote : 'Your verdict did not match the case evidence. Review the timeline, check contradictions and compare the answers before trying again.';
     document.getElementById('res-verdict').textContent = correct ? 'CORRECT ✓' : 'WRONG ✕';
-    document.getElementById('res-rep').textContent = `+${earned} ⭐`;
+    document.getElementById('res-rep').textContent = replay ? '+0 ⭐ (Practice)' : `+${earned} ⭐`;
 
     document.getElementById('btn-ad-retry').classList.toggle('hidden', correct || state.retried);
     const nextBtn = document.getElementById('btn-next-case');
+    const allSolved = countSolved() === CASES.length;
+    const next = allSolved && replay ? (state.caseIdx + 1) % CASES.length : nextUnsolvedCase();
     nextBtn.textContent = correct
-      ? (state.caseIdx + 1 < CASES.length ? `▶ NEXT CASE (${state.caseIdx + 2}/${CASES.length})` : '▶ REPLAY FROM CASE 1')
+      ? (allSolved ? `▶ REPLAY CASE ${next + 1}` : `▶ NEXT CASE (${next + 1}/${CASES.length})`)
       : `▶ RETRY CASE ${state.caseIdx + 1}`;
-    nextBtn.dataset.next = correct ? (state.caseIdx + 1) % CASES.length : state.caseIdx;
+    nextBtn.dataset.next = correct ? next : state.caseIdx;
 
     document.getElementById('modal-result').classList.remove('hidden');
     document.getElementById('btn-next-case').focus({ preventScroll: true });
@@ -1073,15 +1113,17 @@ html, body, #app {
   }
 
   function renderMenu() {
-    meta.solvedMap = meta.solvedMap || {};
-    const solvedCount = Math.min(CASES.length, Math.max(meta.solved, Object.keys(meta.solvedMap).length));
+    const solvedCount = countSolved();
     document.getElementById('menu-rank').textContent = getRankTitle(solvedCount);
     document.getElementById('menu-solved').textContent = `${solvedCount}/${CASES.length}`;
     document.getElementById('menu-rep').textContent = `⭐ ${meta.rep}`;
-    const nextIdx = Math.min(CASES.length - 1, solvedCount);
-    document.getElementById('btn-start').textContent = `▶ OPEN CASE ${nextIdx + 1}`;
+    const nextIdx = nextUnsolvedCase();
+    document.getElementById('btn-start').textContent = solvedCount === CASES.length
+      ? '▶ REPLAY FROM CASE 1' : `▶ OPEN CASE ${nextIdx + 1}`;
+    document.getElementById('progress-migration-note').classList.toggle('hidden',
+      !(meta.unverifiedOldSolvedCount > solvedCount));
     document.getElementById('case-selector').innerHTML = CASES.map((_, idx) => {
-      const done = !!meta.solvedMap[idx] || idx < meta.solved;
+      const done = meta.solvedMap[idx] === true;
       return `<button type="button" class="upg-btn" data-pick-case="${idx}" style="text-align:center;padding:6px 4px;${done ? 'border-color:#2ee59d;' : ''}">Case ${idx + 1} ${done ? '✓' : ''}</button>`;
     }).join('');
     document.getElementById('upg-grid').innerHTML = UPGRADES.map((u) => {
@@ -1109,13 +1151,15 @@ html, body, #app {
   function init() {
     const saved = window.GameSDK.load();
     if (saved) meta = Object.assign(meta, saved);
+    normalizeProgress(saved);
+    if (saved && saved.caseProgressVersion !== 1) window.GameSDK.save(meta);
     window.SFX.muted = !!meta.muted;
     document.getElementById('btn-mute').textContent = meta.muted ? '🔇' : '🔊';
     window.GameSDK.init();
     renderMenu();
     updateHud();
 
-    document.getElementById('btn-start').addEventListener('click', () => loadCase(Math.min(CASES.length - 1, meta.solved)));
+    document.getElementById('btn-start').addEventListener('click', () => loadCase(nextUnsolvedCase()));
     document.getElementById('case-selector').addEventListener('click', (e) => {
       const b = e.target.closest('[data-pick-case]');
       if (b) loadCase(parseInt(b.dataset.pickCase, 10));

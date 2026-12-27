@@ -262,7 +262,8 @@ html, body, #app {
         <span>Best Floor: <strong id="menu-best">0/10</strong></span>
         <span>Rune Shards: <strong id="menu-shards">💎 0</strong></span>
       </div>
-      <div class="meta-title">🔮 STARTING ARCANE RELIC</div>
+      <p id="current-run-relic" class="sub hidden" aria-live="polite"></p>
+      <div id="relic-picker-title" class="meta-title">🔮 STARTING ARCANE RELIC</div>
       <div id="relic-picker" style="display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin-bottom:10px;">
         <button type="button" class="meta-btn relic-opt" data-relic="ember" style="text-align:center;border-color:#ff9f43;">🔥 Ember Core<div>+2 STR/Fight</div></button>
         <button type="button" class="meta-btn relic-opt" data-relic="aegis" style="text-align:center;">🛡️ Crystal Aegis<div>+4 Block/Turn</div></button>
@@ -737,13 +738,15 @@ html, body, #app {
     { id: 'shards', name: 'Shard Greed',     desc: '+30% Shard Drops', cost: 40, max: 4 }
   ];
 
+  const RELIC_NAMES = Object.freeze({ ember: 'Ember Core', aegis: 'Crystal Aegis', prism: 'Mana Prism' });
+  const isRelic = id => typeof id === 'string' && Object.prototype.hasOwnProperty.call(RELIC_NAMES, id);
   let meta = { shards: 0, bestFloor: 0, relic: 'ember', upg: { hp: 0, str: 0, energy: 0, shards: 0 }, muted: false };
   let phase = null, rewardPicks = [], rewardDrop = 0;
 
   let run = {
     active: false, floor: 1, hp: 60, maxHp: 60, block: 0, str: 0,
     energy: 3, maxEnergy: 3, shardsEarned: 0, revived: false,
-    relic: 'ember', turnCards: 0,
+    relic: 'ember', relicPending: false, turnCards: 0,
     deck: [], drawPile: [], hand: [], discardPile: [],
     enemy: null, enemyIntent: null
   };
@@ -778,7 +781,18 @@ html, body, #app {
         !int(c.rewardDrop, 1, 1000000) || !cardList(c.rewardPicks, 3) ||
         c.rewardPicks.length !== 3 || new Set(c.rewardPicks).size !== 3 ||
         !c.rewardPicks.every(id => REWARD_POOL.includes(id)))) return false;
-    run = { ...r, active: false, enemy: { ...e, icon: tpl.icon, boss: !!tpl.boss } };
+    // Older saves predate relics and the combo counter. Do not add stats
+    // in the middle of an existing fight; Ember begins at the next floor.
+    const legacyRelic = r.relic === undefined;
+    if (!legacyRelic && !isRelic(r.relic)) return false;
+    if (r.relicPending !== undefined &&
+        (typeof r.relicPending !== 'boolean' || (r.relicPending && (legacyRelic || r.relic !== 'ember')))) return false;
+    const turnCards = legacyRelic && r.turnCards === undefined ? 0 : r.turnCards;
+    if (!int(turnCards, 0, 1000000)) return false;
+    run = { ...r, active: false,
+      relic: legacyRelic ? 'ember' : r.relic,
+      relicPending: legacyRelic || r.relicPending === true,
+      turnCards, enemy: { ...e, icon: tpl.icon, boss: !!tpl.boss } };
     phase = c.phase;
     rewardPicks = phase === 'reward' ? c.rewardPicks.slice() : [];
     rewardDrop = phase === 'reward' ? c.rewardDrop : 0;
@@ -830,7 +844,7 @@ html, body, #app {
     run = {
       active: true, floor: 1, hp: maxHp, maxHp, block: 0, str: 0,
       energy: 3, maxEnergy: 3, shardsEarned: 0, revived: false,
-      relic: meta.relic || 'ember', turnCards: 0,
+      relic: isRelic(meta.relic) ? meta.relic : 'ember', relicPending: false, turnCards: 0,
       deck: ['strike', 'strike', 'strike', 'strike', 'defend', 'defend', 'defend', 'fireball', 'slash'],
       drawPile: [], hand: [], discardPile: [],
       enemy: null, enemyIntent: null
@@ -850,6 +864,7 @@ html, body, #app {
     const tpl = ENEMIES[Math.min(ENEMIES.length - 1, floorNum - 1)];
     run.enemy = { name: tpl.name, icon: tpl.icon, hp: tpl.hp, maxHp: tpl.hp, atk: tpl.atk, block: 0, boss: !!tpl.boss };
     run.block = 0;
+    run.relicPending = false;
     run.str = (meta.upg.str || 0) * 2 + (run.relic === 'ember' ? 2 : 0);
     run.turnCards = 0;
     run.drawPile = shuffle([...run.deck]);
@@ -1116,8 +1131,15 @@ html, body, #app {
     document.getElementById('run-save-note').classList.toggle('hidden', !phase);
     document.getElementById('menu-best').textContent = `${meta.bestFloor}/10`;
     document.getElementById('menu-shards').textContent = `💎 ${meta.shards}`;
+    const current = document.getElementById('current-run-relic');
+    current.classList.toggle('hidden', !phase);
+    if (phase) current.textContent = `Current saved run: ${RELIC_NAMES[run.relic]}${run.relicPending ? ' (legacy save: +2 STR starts next floor; current fight unchanged)' : ''}.`;
+    document.getElementById('relic-picker-title').textContent = phase
+      ? '🔮 STARTING RELIC FOR NEXT RUN ONLY'
+      : '🔮 STARTING ARCANE RELIC';
     document.querySelectorAll('.relic-opt').forEach((el) => {
-      const sel = el.dataset.relic === (meta.relic || 'ember');
+      const sel = el.dataset.relic === (isRelic(meta.relic) ? meta.relic : 'ember');
+      el.setAttribute('aria-pressed', String(sel));
       el.style.borderColor = sel ? '#ffc83d' : '';
       el.style.boxShadow = sel ? '0 0 12px rgba(255,200,61,0.45)' : '';
     });
@@ -1144,7 +1166,7 @@ html, body, #app {
         if (int(saved.upg?.[u.id], 0, u.max)) meta.upg[u.id] = saved.upg[u.id];
       });
       meta.muted = saved.muted === true;
-      if (['ember', 'aegis', 'prism'].includes(saved.relic)) meta.relic = saved.relic;
+      if (isRelic(saved.relic)) meta.relic = saved.relic;
       restoreCheckpoint(saved.checkpoint);
     }
     window.SFX.muted = meta.muted;
@@ -1154,7 +1176,8 @@ html, body, #app {
 
     document.getElementById('relic-picker').addEventListener('click', (e) => {
       const btn = e.target.closest('[data-relic]');
-      if (!btn) return;
+      if (!btn || !isRelic(btn.dataset.relic) || !menuOpen() ||
+          !document.getElementById('modal-abandon').classList.contains('hidden')) return;
       meta.relic = btn.dataset.relic;
       window.SFX.magic();
       saveGame();
