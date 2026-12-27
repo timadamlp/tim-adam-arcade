@@ -295,29 +295,75 @@ html, body, #app {
 .menu-stats {
   display: flex;
   justify-content: space-around;
+  flex-wrap: wrap;
+  gap: 6px;
   padding: 8px;
   background: rgba(0,0,0,0.4);
   border: 1px solid var(--green-dim);
   border-radius: 6px;
-  margin-bottom: 14px;
-  font-size: 12px;
+  margin-bottom: 12px;
+  font-size: 11px;
 }
 .menu-stats strong { color: var(--amber); }
 
-.crt-primary-btn, .crt-ad-btn, .crt-sec-btn {
+.menu-btn-row { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 8px; }
+.menu-btn-row .crt-primary-btn, .menu-btn-row .crt-endless-btn { margin-bottom: 0; font-size: 12px; padding: 11px 8px; }
+
+.crt-primary-btn, .crt-endless-btn, .crt-ad-btn, .crt-sec-btn {
   width: 100%;
-  padding: 12px;
+  padding: 11px;
   border-radius: 6px;
   font-family: inherit;
-  font-size: 14px;
+  font-size: 13px;
   font-weight: 900;
   cursor: pointer;
   margin-bottom: 8px;
 }
 .crt-primary-btn { background: var(--green); color: #04100a; border: none; }
+.crt-endless-btn { background: linear-gradient(135deg, #ff3b5c, #8b1430); color: #fff; border: 1px solid #ff7a92; }
 .crt-ad-btn { background: var(--amber); color: #1a1000; border: none; }
 .crt-sec-btn { background: var(--card); color: var(--text); border: 1px solid var(--green-dim); }
 .hidden { display: none !important; }
+
+.codex-box { max-width: 540px; }
+.codex-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  max-height: 290px;
+  overflow-y: auto;
+  text-align: left;
+  margin-bottom: 14px;
+}
+.codex-item {
+  padding: 9px 11px;
+  border-radius: 6px;
+  border: 1px solid var(--green-dim);
+  background: rgba(0, 0, 0, 0.45);
+}
+.codex-item.unlocked { border-color: var(--amber); background: rgba(255, 184, 51, 0.08); }
+.codex-item.locked { opacity: 0.6; }
+.codex-item-head { display: flex; justify-content: space-between; font-size: 12px; font-weight: 900; color: var(--green); margin-bottom: 3px; }
+.codex-item.unlocked .codex-item-head { color: var(--amber); }
+.codex-item p { font-size: 11px; color: var(--muted); line-height: 1.4; }
+
+.ending-toast {
+  position: fixed;
+  top: 52px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 95;
+  padding: 10px 18px;
+  border-radius: 6px;
+  background: rgba(12, 22, 16, 0.96);
+  border: 2px solid var(--amber);
+  color: var(--amber);
+  font-size: 12px;
+  font-weight: 900;
+  letter-spacing: 0.8px;
+  box-shadow: 0 0 24px rgba(255, 184, 51, 0.4);
+  text-align: center;
+}
 
 .upgrade-strip { margin-top: 10px; text-align: left; }
 .upgrade-head { font-size: 11px; color: var(--amber); font-weight: 900; margin-bottom: 6px; text-align: center; }
@@ -356,7 +402,7 @@ html, body, #app {
     <header class="os-bar">
       <div class="os-title">
         <span class="rec-dot"></span>
-        <span>WARDEN-OS v4.99 // SECTOR-7 SECURITY TERMINAL</span>
+        <span>WARDEN-OS v3.0 // SECTOR-7 SECURITY TERMINAL</span>
       </div>
       <div class="os-metrics">
         <span class="metric-chip" id="hud-night">NIGHT 1/5</span>
@@ -435,24 +481,44 @@ html, body, #app {
   <!-- Title / Shift Select Overlay -->
   <div id="modal-menu" class="modal-overlay">
     <div class="modal-box">
-      <div class="crt-tag">CLASSIFIED TERMINAL // 1999</div>
+      <div class="crt-tag">CLASSIFIED TERMINAL // V3.0 DIRECTOR'S CUT</div>
       <h1>NIGHT SHIFT 1999</h1>
       <p class="modal-sub">
         You are the lone night auditor for Sector 7.<br/>
         Inspect every visitor's <strong>Access Pass</strong> and <strong>Live CCTV Feed</strong> against the Nightly Rules.<br/>
-        Spot the anomalies. Survive until <strong>06:00 AM</strong>.
+        Survive 5 escalating nights, unlock <strong>5 Classified Endings</strong>, and brave <strong>Night 6: Endless Blackout</strong>.
       </p>
       <div class="menu-stats">
-        <span>Highest Night Cleared: <strong id="menu-best">0/5</strong></span>
-        <span>Hazard Pay: <strong id="menu-pay">$0</strong></span>
+        <span>Nights: <strong id="menu-best">0/5</strong></span>
+        <span>Endless Best: <strong id="menu-endless">0</strong></span>
+        <span>Endings: <strong id="menu-endings">0/5</strong></span>
+        <span>Pay: <strong id="menu-pay">$0</strong></span>
       </div>
-      <button id="btn-start-night" class="crt-primary-btn">▶ BEGIN NIGHT 1 SHIFT</button>
+      <div class="menu-btn-row">
+        <button id="btn-start-night" class="crt-primary-btn">▶ BEGIN NIGHT 1 SHIFT</button>
+        <button id="btn-endless-night" class="crt-endless-btn">♾️ NIGHT 6: ENDLESS BLACKOUT</button>
+      </div>
+      <button id="btn-open-codex" class="crt-sec-btn">📁 ENDINGS CODEX (<span id="codex-btn-count">0/5</span>)</button>
       <div class="upgrade-strip">
         <div class="upgrade-head">TERMINAL UPGRADES (PERMANENT)</div>
         <div id="term-upgrades" class="term-upgrades"></div>
       </div>
     </div>
   </div>
+
+  <!-- Endings Codex Modal -->
+  <div id="modal-codex" class="modal-overlay hidden">
+    <div class="modal-box codex-box">
+      <div class="crt-tag">CLASSIFIED ARCHIVE // 5 ENDINGS</div>
+      <h2>📁 SECTOR 7 ENDINGS CODEX</h2>
+      <p class="modal-sub">Trigger special conditions during shifts to declassify all 5 Sector 7 files.</p>
+      <div id="codex-list" class="codex-list"></div>
+      <button id="btn-close-codex" class="crt-primary-btn">CLOSE ARCHIVE</button>
+    </div>
+  </div>
+
+  <!-- Ending Unlock Toast -->
+  <div id="ending-toast" class="ending-toast hidden"></div>
 
   <!-- Shift Complete / Game Over Overlay -->
   <div id="modal-end" class="modal-overlay hidden">
@@ -482,8 +548,7 @@ html, body, #app {
     </div>
   </div>
 
-<script>
-// --- sdk.js ---
+  <script>
 /**
  * CrazyGames HTML5 SDK v3 Wrapper (Night Shift 1999: Anomaly Protocol)
  */
@@ -585,16 +650,27 @@ html, body, #app {
   window.GameSDK = SDK;
 })();
 
-// --- audio.js ---
+</script>
+  <script>
 /**
- * Retro CRT & Psychological Horror Procedural Sound Engine
+ * Night Shift 1999 v3.0 — Retro CRT & Psychological Horror Procedural Sound Engine
+ * Includes continuous bunker ambient drone, dynamic heartbeat, static whispers & breach stings.
  */
 (function () {
   const SFX = {
-    ctx: null, muted: false, tempMuted: false, platformMuted: false,
+    ctx: null,
+    muted: false,
+    tempMuted: false,
+    platformMuted: false,
+    ambientNodes: null,
+    ambientWanted: false,
+
+    isSilent() {
+      return this.muted || this.tempMuted || this.platformMuted;
+    },
 
     getCtx() {
-      if (this.muted || this.tempMuted || this.platformMuted) return null;
+      if (this.isSilent()) return null;
       if (!this.ctx) {
         const AC = window.AudioContext || window.webkitAudioContext;
         if (!AC) return null;
@@ -604,9 +680,91 @@ html, body, #app {
       return this.ctx;
     },
 
-    toggleMute() { this.muted = !this.muted; return this.muted; },
-    setPlatformMute(v) { this.platformMuted = !!v; },
-    setTempMute(t, prev) { this.tempMuted = t; if (!t && typeof prev === 'boolean') this.muted = prev; },
+    syncAmbient() {
+      if (this.isSilent() || !this.ambientWanted) {
+        this.stopAmbientNodes();
+      } else {
+        this.startAmbientNodes();
+      }
+    },
+
+    startAmbientNodes() {
+      if (this.ambientNodes) return;
+      const ctx = this.getCtx();
+      if (!ctx) return;
+      try {
+        const osc1 = ctx.createOscillator();
+        const osc2 = ctx.createOscillator();
+        const lfo = ctx.createOscillator();
+        const lfoGain = ctx.createGain();
+        const master = ctx.createGain();
+        const filter = ctx.createBiquadFilter();
+
+        osc1.type = 'sawtooth';
+        osc1.frequency.value = 54;
+        osc2.type = 'triangle';
+        osc2.frequency.value = 81.5;
+
+        filter.type = 'lowpass';
+        filter.frequency.value = 150;
+
+        lfo.type = 'sine';
+        lfo.frequency.value = 0.18;
+        lfoGain.gain.value = 35;
+
+        lfo.connect(lfoGain);
+        lfoGain.connect(filter.frequency);
+
+        master.gain.setValueAtTime(0.0001, ctx.currentTime);
+        master.gain.linearRampToValueAtTime(0.032, ctx.currentTime + 1.2);
+
+        osc1.connect(filter);
+        osc2.connect(filter);
+        filter.connect(master);
+        master.connect(ctx.destination);
+
+        osc1.start();
+        osc2.start();
+        lfo.start();
+        this.ambientNodes = { osc1, osc2, lfo, master };
+      } catch (_) {}
+    },
+
+    stopAmbientNodes() {
+      if (!this.ambientNodes) return;
+      try {
+        const { osc1, osc2, lfo, master } = this.ambientNodes;
+        if (this.ctx) {
+          master.gain.setTargetAtTime(0.0001, this.ctx.currentTime, 0.08);
+        }
+        setTimeout(() => {
+          try { osc1.stop(); osc2.stop(); lfo.stop(); } catch (_) {}
+        }, 180);
+      } catch (_) {}
+      this.ambientNodes = null;
+    },
+
+    setAmbient(on) {
+      this.ambientWanted = !!on;
+      this.syncAmbient();
+    },
+
+    toggleMute() {
+      this.muted = !this.muted;
+      this.syncAmbient();
+      return this.muted;
+    },
+
+    setPlatformMute(v) {
+      this.platformMuted = !!v;
+      this.syncAmbient();
+    },
+
+    setTempMute(t, prev) {
+      this.tempMuted = t;
+      if (!t && typeof prev === 'boolean') this.muted = prev;
+      this.syncAmbient();
+    },
 
     tone(f1, f2, dur, type = 'square', vol = 0.08, delay = 0) {
       const ctx = this.getCtx(); if (!ctx) return;
@@ -621,17 +779,45 @@ html, body, #app {
       o.start(t); o.stop(t + dur + 0.02);
     },
 
-    beepOk() { this.tone(660, 880, 0.08, 'triangle', 0.1); this.tone(880, 1100, 0.1, 'sine', 0.08, 0.06); },
-    error()  { this.tone(130, 55, 0.35, 'sawtooth', 0.14); this.tone(92, 48, 0.4, 'square', 0.09, 0.05); },
-    glitch() { this.tone(1400, 180, 0.12, 'sawtooth', 0.07); },
-    scan()   { this.tone(420, 960, 0.18, 'sine', 0.09); },
-    dawn()   { [440, 554, 659, 880].forEach((n, i) => this.tone(n, n, 0.25, 'triangle', 0.11, i * 0.1)); }
+    noise(dur = 0.16, vol = 0.06, cutoff = 1200, delay = 0) {
+      const ctx = this.getCtx(); if (!ctx) return;
+      const t = ctx.currentTime + delay;
+      const bufSize = Math.max(1, Math.floor(ctx.sampleRate * dur));
+      const buf = ctx.createBuffer(1, bufSize, ctx.sampleRate);
+      const data = buf.getChannelData(0);
+      for (let i = 0; i < bufSize; i++) data[i] = (Math.random() * 2 - 1) * (1 - i / bufSize);
+      const src = ctx.createBufferSource();
+      src.buffer = buf;
+      const filter = ctx.createBiquadFilter();
+      filter.type = 'bandpass';
+      filter.frequency.setValueAtTime(cutoff, t);
+      const g = ctx.createGain();
+      g.gain.setValueAtTime(vol, t);
+      g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+      src.connect(filter); filter.connect(g); g.connect(ctx.destination);
+      src.start(t); src.stop(t + dur + 0.02);
+    },
+
+    beepOk()    { this.tone(660, 880, 0.08, 'triangle', 0.1); this.tone(880, 1100, 0.1, 'sine', 0.08, 0.06); },
+    error()     { this.tone(130, 55, 0.35, 'sawtooth', 0.14); this.tone(92, 48, 0.4, 'square', 0.09, 0.05); this.noise(0.18, 0.07, 600); },
+    glitch()    { this.tone(1400, 180, 0.12, 'sawtooth', 0.07); this.noise(0.11, 0.06, 2200, 0.02); },
+    whisper()   { this.noise(0.28, 0.065, 1600); this.tone(310, 140, 0.32, 'sine', 0.05, 0.04); },
+    heartbeat() { this.tone(72, 38, 0.11, 'sine', 0.14, 0); this.tone(64, 34, 0.13, 'sine', 0.11, 0.16); },
+    jumpscare() {
+      this.tone(185, 62, 0.55, 'sawtooth', 0.16, 0);
+      this.tone(277, 88, 0.55, 'square', 0.11, 0.02);
+      this.noise(0.45, 0.12, 1800, 0);
+    },
+    scan()      { this.tone(420, 960, 0.18, 'sine', 0.09); },
+    dawn()      { [440, 554, 659, 880].forEach((n, i) => this.tone(n, n, 0.25, 'triangle', 0.11, i * 0.1)); },
+    endingUnlock() { [330, 440, 659, 988].forEach((n, i) => this.tone(n, n * 1.01, 0.3, 'sine', 0.1, i * 0.09)); }
   };
 
   window.SFX = SFX;
 })();
 
-// --- retention.js ---
+</script>
+  <script>
 /**
  * Universal Retention Booster Module (Playtime Milestone Chests + 7-Day Daily Login Streak)
  * Designed to maximize CrazyGames & Poki Average Session Length + D1/D7 Retention + Rewarded Ad CTR
@@ -861,15 +1047,18 @@ html, body, #app {
   };
 })();
 
-// --- game.js ---
+</script>
+  <script>
 /**
- * Night Shift 1999: Anomaly Protocol - Full Game Engine & Live Procedural CRT CCTV Renderer
+ * Night Shift 1999: Anomaly Protocol v3.0 Director's Cut
+ * Features: Live Procedural CRT CCTV, Psychological Horror Audio, Night 6 Endless Blackout & 5-Ending Codex
  */
 (function () {
   const NAMES = [
     'M. VANCE', 'E. CHEN', 'R. MERCER', 'S. KOWALSKI', 'D. PATEL',
     'L. ROSSI', 'K. TAKAHASHI', 'J. HARPER', 'T. ALVAREZ', 'A. NOVAK'
   ];
+  const GHOST_NAMES = ['[YOU]', 'UNKNOWN', 'AUDITOR_00', 'NULL_BODY'];
   const SAFE_NOTES = [
     'Night maintenance check', 'Server rack cooling', 'Returning lab keys',
     'Late archive filing', 'Routine patrol', 'Generator inspection'
@@ -909,7 +1098,51 @@ html, body, #app {
       { text: '1. ALL PREVIOUS PROTOCOLS ACTIVE (SEC-, >=1999, No F13, 03:14 AM, Mimic Notes).', eerie: false },
       { text: '2. FINAL SHIFT: Survive 12 audits until 06:00 AM. Stay calm.', eerie: true },
       { text: '3. It knows you are watching.', eerie: true }
+    ],
+    // Night 6 (Endless Blackout)
+    [
+      { text: '1. ALL PROTOCOLS ACTIVE: SEC-, Exp>=1999, No Floor 13, 03:14 AM, Mimic Notes, CCTV.', eerie: false },
+      { text: '2. BLACKOUT RULE: If NAME is [YOU]/UNKNOWN or 4-EYED shadow flickers, QUARANTINE!', eerie: true },
+      { text: '3. ENDLESS SURGE: Every 5 streak restores +1 Sanity & +$150 Hazard Pay!', eerie: false }
     ]
+  ];
+
+  const ENDINGS = [
+    {
+      id: 'dawn',
+      code: 'ENDING A',
+      title: 'DAWN SURVIVOR',
+      hint: 'Survive all 5 standard nights until 06:00 AM.',
+      lore: 'Sunlight pierces Sector 7 at 06:00 AM. Your terminal logs seal the breach—until the next night shift begins.'
+    },
+    {
+      id: 'flawless',
+      code: 'ENDING B',
+      title: 'FLAWLESS AUDITOR',
+      hint: 'Clear Night 2 or higher with 100% accuracy and zero sanity lost.',
+      lore: 'Not a single mimic slipped past your desk. The Warden OS promotes you to Black-Site Clearance.'
+    },
+    {
+      id: 'cursed314',
+      code: 'ENDING C',
+      title: '03:14 AM PROTOCOL',
+      hint: 'Manually quarantine an anomaly at 03:14 AM without using the Ad Scanner.',
+      lore: 'When time froze at 03:14 AM, you slammed the Quarantine lever without hesitation. The hallway went silent.'
+    },
+    {
+      id: 'breach',
+      code: 'ENDING D',
+      title: 'CONTAINMENT BREACH',
+      hint: 'Let your Sanity drop to zero during any shift.',
+      lore: 'CAM-04 cuts to static. The heavy blast door clicks unlocked behind your chair. Someone is smiling.'
+    },
+    {
+      id: 'void_warden',
+      code: 'ENDING E',
+      title: 'WARDEN OF THE VOID',
+      hint: 'Reach a 10+ streak in Night 6: Endless Blackout.',
+      lore: 'Even during total power failure, you outlasted the mimics in the dark. Sector 7 now answers to you.'
+    }
   ];
 
   const UPGRADES = [
@@ -919,23 +1152,34 @@ html, body, #app {
     { id: 'hint',   name: 'Auto-Glitch Detector',desc: 'Flags 03:14 AM louder',cost: 100, max: 1 }
   ];
 
-  let meta = { pay: 0, bestNight: 0, upgrades: { time: 0, sanity: 0, pay: 0, hint: 0 } };
+  let meta = {
+    pay: 0,
+    bestNight: 0,
+    bestEndless: 0,
+    endings: {},
+    upgrades: { time: 0, sanity: 0, pay: 0, hint: 0 }
+  };
 
   let state = {
     active: false,
+    isEndless: false,
     night: 1,
     caseIndex: 0,
     totalCases: 8,
+    endlessStreak: 0,
     sanity: 3,
     maxSanity: 3,
     correct: 0,
+    mistakes: 0,
     shiftPay: 0,
     revived: false,
+    usedScanThisCase: false,
     timeLeft: 16,
     maxTime: 16,
     clockStr: '00:00 AM',
     isCursedTime: false,
-    currentCase: null
+    currentCase: null,
+    heartbeatTimer: 0
   };
 
   // --- Live CRT CCTV Canvas ---
@@ -954,30 +1198,36 @@ html, body, #app {
 
   function drawCCTV(dt) {
     animT += dt;
-    ctx.fillStyle = '#040c08';
-    ctx.fillRect(0, 0, cw, ch);
-
     const c = state.currentCase;
     const anomVis = c ? c.visualAnomaly : 'none';
+    const isFlicker = anomVis === 'power_flicker';
+    const blackoutDark = isFlicker && Math.sin(animT * 18) > 0.15;
+
+    ctx.fillStyle = blackoutDark ? '#020203' : (state.isEndless ? '#08040a' : '#040c08');
+    ctx.fillRect(0, 0, cw, ch);
 
     // Perspective Corridor Lines
-    ctx.strokeStyle = 'rgba(51, 255, 153, 0.25)';
+    ctx.strokeStyle = isFlicker
+      ? 'rgba(255, 45, 85, 0.38)'
+      : (state.isEndless ? 'rgba(255, 95, 130, 0.25)' : 'rgba(51, 255, 153, 0.25)');
     ctx.lineWidth = 1.5;
     const vx = cw * 0.5, vy = ch * 0.45;
-    ctx.strokeRect(vx - cw * 0.16, vy - ch * 0.2, cw * 0.32, ch * 0.44);
-    [[0, 0, vx - cw * 0.16, vy - ch * 0.2], [cw, 0, vx + cw * 0.16, vy - ch * 0.2],
-     [0, ch, vx - cw * 0.16, vy + ch * 0.24], [cw, ch, vx + cw * 0.16, vy + ch * 0.24]].forEach(([x1,y1,x2,y2]) => {
-      ctx.beginPath(); ctx.moveTo(x1, y1); ctx.lineTo(x2, y2); ctx.stroke();
-    });
+    if (!blackoutDark) {
+      ctx.strokeRect(vx - cw * 0.16, vy - ch * 0.2, cw * 0.32, ch * 0.44);
+      [[0, 0, vx - cw * 0.16, vy - ch * 0.2], [cw, 0, vx + cw * 0.16, vy - ch * 0.2],
+       [0, ch, vx - cw * 0.16, vy + ch * 0.24], [cw, ch, vx + cw * 0.16, vy + ch * 0.24]].forEach(([x1, y1, x2, y2]) => {
+        ctx.beginPath(); ctx.moveTo(x1, y1); ctx.lineTo(x2, y2); ctx.stroke();
+      });
+    }
 
     // Overhead Corridor Sign
     ctx.save();
     ctx.translate(vx, vy - ch * 0.26);
     if (anomVis === 'upside') ctx.rotate(Math.PI);
-    ctx.fillStyle = 'rgba(51, 255, 153, 0.75)';
+    ctx.fillStyle = isFlicker ? 'rgba(255, 59, 92, 0.85)' : 'rgba(51, 255, 153, 0.75)';
     ctx.font = 'bold 11px Consolas, monospace';
     ctx.textAlign = 'center';
-    ctx.fillText('SECTOR 7', 0, 0);
+    ctx.fillText(state.isEndless ? 'BLACKOUT-7' : 'SECTOR 7', 0, 0);
     ctx.restore();
 
     // Visitor Silhouette in Center
@@ -988,8 +1238,8 @@ html, body, #app {
       const tall = anomVis === 'tall_shadow' ? 1.48 : 1.0;
 
       // Body silhouette
-      ctx.fillStyle = '#0c2419';
-      ctx.strokeStyle = 'rgba(51, 255, 153, 0.55)';
+      ctx.fillStyle = blackoutDark ? '#050205' : '#0c2419';
+      ctx.strokeStyle = isFlicker ? 'rgba(255, 59, 92, 0.7)' : 'rgba(51, 255, 153, 0.55)';
       ctx.lineWidth = 2;
       ctx.beginPath();
       ctx.arc(0, -24 * tall, 16, 0, Math.PI * 2);
@@ -1003,18 +1253,23 @@ html, body, #app {
         ctx.fillStyle = '#ff2244';
         ctx.shadowColor = '#ff2244'; ctx.shadowBlur = 12;
         ctx.beginPath(); ctx.arc(-6, -26, 3.2, 0, Math.PI * 2); ctx.arc(6, -26, 3.2, 0, Math.PI * 2); ctx.fill();
+      } else if (anomVis === 'power_flicker') {
+        // 4 glowing eyes in the dark!
+        ctx.fillStyle = '#ff2255';
+        ctx.shadowColor = '#ff2255'; ctx.shadowBlur = 14;
+        [[-7, -29], [7, -29], [-5, -21], [5, -21]].forEach(([ex, ey]) => {
+          ctx.beginPath(); ctx.arc(ex, ey, 2.8, 0, Math.PI * 2); ctx.fill();
+        });
       } else if (anomVis === 'smile') {
         ctx.strokeStyle = '#ff3b5c'; ctx.lineWidth = 2.5;
         ctx.beginPath(); ctx.arc(0, -21, 9, 0.15 * Math.PI, 0.85 * Math.PI); ctx.stroke();
       } else if (anomVis === 'second_figure') {
-        // Creepy second silhouette lurking behind shoulder!
         ctx.fillStyle = 'rgba(255, 45, 85, 0.25)';
         ctx.strokeStyle = '#ff3b5c';
         ctx.beginPath(); ctx.arc(38, -28, 13, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
         ctx.fillStyle = '#ff3b5c';
         ctx.beginPath(); ctx.arc(34, -30, 2.5, 0, Math.PI * 2); ctx.arc(42, -30, 2.5, 0, Math.PI * 2); ctx.fill();
       } else {
-        // Normal subtle visor eyes
         ctx.fillStyle = 'rgba(51, 255, 153, 0.65)';
         ctx.fillRect(-7, -27, 4, 2); ctx.fillRect(3, -27, 4, 2);
       }
@@ -1022,17 +1277,55 @@ html, body, #app {
     }
 
     // CRT Static Snow
-    const snowCount = (anomVis !== 'none' || state.isCursedTime) ? 95 : 40;
-    ctx.fillStyle = 'rgba(180, 255, 220, 0.18)';
+    const snowCount = (anomVis !== 'none' || state.isCursedTime || state.isEndless) ? 105 : 40;
+    ctx.fillStyle = isFlicker ? 'rgba(255, 120, 150, 0.22)' : 'rgba(180, 255, 220, 0.18)';
     for (let i = 0; i < snowCount; i++) {
       ctx.fillRect(Math.random() * cw, Math.random() * ch, 2 + Math.random() * 4, 1.5);
     }
 
-    // Occasional horizontal glitch bar on anomalies
-    if ((anomVis !== 'none' || state.isCursedTime) && Math.random() < 0.14) {
-      ctx.fillStyle = 'rgba(255, 59, 92, 0.22)';
+    if ((anomVis !== 'none' || state.isCursedTime) && Math.random() < 0.15) {
+      ctx.fillStyle = 'rgba(255, 59, 92, 0.24)';
       ctx.fillRect(0, Math.random() * ch, cw, 6 + Math.random() * 14);
     }
+  }
+
+  // --- Endings Codex Helpers ---
+  let toastTimer = null;
+  function unlockEnding(id) {
+    if (!meta.endings) meta.endings = {};
+    if (meta.endings[id]) return;
+    const def = ENDINGS.find((e) => e.id === id);
+    if (!def) return;
+    meta.endings[id] = true;
+    window.GameSDK.save(meta);
+    window.SFX.endingUnlock();
+    addLog(`ARCHIVE DECLASSIFIED: ${def.code} — ${def.title}!`, 'log-ok');
+
+    const toast = document.getElementById('ending-toast');
+    if (toast) {
+      toast.textContent = `📁 ${def.code} UNLOCKED: ${def.title}`;
+      toast.classList.remove('hidden');
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => toast.classList.add('hidden'), 3800);
+    }
+  }
+
+  function renderCodex() {
+    const unlockedCount = ENDINGS.filter((e) => meta.endings && meta.endings[e.id]).length;
+    document.getElementById('codex-list').innerHTML = ENDINGS.map((e) => {
+      const ok = !!(meta.endings && meta.endings[e.id]);
+      return `
+        <div class="codex-item ${ok ? 'unlocked' : 'locked'}">
+          <div class="codex-item-head">
+            <span>${ok ? '🔓' : '🔒'} ${e.code}: ${ok ? e.title : 'CLASSIFIED'}</span>
+            <span>${ok ? 'DECLASSIFIED' : 'LOCKED'}</span>
+          </div>
+          <p>${ok ? e.lore : `Hint: ${e.hint}`}</p>
+        </div>
+      `;
+    }).join('');
+    document.getElementById('menu-endings').textContent = `${unlockedCount}/${ENDINGS.length}`;
+    document.getElementById('codex-btn-count').textContent = `${unlockedCount}/${ENDINGS.length}`;
   }
 
   // --- Case Generator ---
@@ -1046,18 +1339,20 @@ html, body, #app {
   }
 
   function generateCase() {
-    const night = state.night;
-    const isAnomaly = Math.random() < (0.45 + night * 0.04);
+    const night = state.isEndless ? 6 : state.night;
+    const isAnomaly = Math.random() < (state.isEndless ? 0.62 : (0.45 + night * 0.04));
+    state.usedScanThisCase = false;
 
-    // Compute shift clock (00:00 -> 05:50)
-    const ratio = state.caseIndex / Math.max(1, state.totalCases);
-    let totalMins = Math.floor(ratio * 340);
+    // Compute shift clock
+    let totalMins = state.isEndless
+      ? ((state.caseIndex * 17) % 360)
+      : Math.floor((state.caseIndex / Math.max(1, state.totalCases)) * 340);
     let hh = Math.floor(totalMins / 60).toString().padStart(2, '0');
     let mm = (totalMins % 60).toString().padStart(2, '0');
     state.clockStr = `${hh}:${mm} AM`;
     state.isCursedTime = false;
 
-    const name = NAMES[Math.floor(Math.random() * NAMES.length)];
+    let name = NAMES[Math.floor(Math.random() * NAMES.length)];
     let idCode = `SEC-${1000 + Math.floor(Math.random() * 8999)}`;
     let floor = `Floor ${1 + Math.floor(Math.random() * 11)}`;
     let exp = `${1999 + Math.floor(Math.random() * 4)}`;
@@ -1070,6 +1365,7 @@ html, body, #app {
       if (night >= 2) types.push('floor13', 'tall_shadow');
       if (night >= 3) types.push('cursed_time', 'upside');
       if (night >= 4) types.push('mimic_note', 'smile');
+      if (night >= 6) types.push('power_flicker', 'ghost_id');
 
       const pick = types[Math.floor(Math.random() * types.length)];
       if (pick === 'bad_id') {
@@ -1088,6 +1384,9 @@ html, body, #app {
       } else if (pick === 'mimic_note') {
         note = CREEPY_NOTES[Math.floor(Math.random() * CREEPY_NOTES.length)];
         reason = 'Mimic note attempting to force approval!';
+      } else if (pick === 'ghost_id') {
+        name = GHOST_NAMES[Math.floor(Math.random() * GHOST_NAMES.length)];
+        reason = `Blackout Mimic Name (${name})!`;
       } else {
         visualAnomaly = pick;
         const labels = {
@@ -1095,14 +1394,16 @@ html, body, #app {
           second_figure: 'CCTV Anomaly: Unregistered second entity!',
           tall_shadow: 'CCTV Anomaly: Abnormal tall shadow!',
           upside: 'CCTV Anomaly: Upside-down corridor sign!',
-          smile: 'CCTV Anomaly: Unnatural crimson smile!'
+          smile: 'CCTV Anomaly: Unnatural crimson smile!',
+          power_flicker: 'CCTV Blackout: 4-eyed shadow in red strobe!'
         };
         reason = labels[pick];
       }
     }
 
     state.currentCase = { isAnomaly, name, idCode, floor, exp, note, visualAnomaly, reason };
-    state.maxTime = Math.max(9.5, 16.5 - night * 1.1) + (meta.upgrades.time || 0) * 3.5;
+    const speedShrink = state.isEndless ? Math.min(4.8, state.endlessStreak * 0.28) : (night * 1.1);
+    state.maxTime = Math.max(7.2, 16.5 - speedShrink) + (meta.upgrades.time || 0) * 3.5;
     state.timeLeft = state.maxTime;
 
     // Render UI
@@ -1116,17 +1417,23 @@ html, body, #app {
     const clockEl = document.getElementById('hud-clock');
     clockEl.textContent = state.clockStr;
     clockEl.classList.toggle('cursed', state.isCursedTime);
-    if (state.isCursedTime && meta.upgrades.hint) window.SFX.glitch();
+    if (state.isCursedTime) {
+      window.SFX.whisper();
+      if (meta.upgrades.hint) window.SFX.glitch();
+    }
 
     const gMsg = document.getElementById('glitch-msg');
-    if (night >= 4 && isAnomaly && Math.random() < 0.5) {
-      gMsg.textContent = ['LET ME IN.', 'DO NOT QUARANTINE.', 'LOOK BEHIND YOU.'][Math.floor(Math.random() * 3)];
+    if (night >= 4 && isAnomaly && Math.random() < 0.55) {
+      gMsg.textContent = ['LET ME IN.', 'DO NOT QUARANTINE.', 'LOOK BEHIND YOU.', 'POWER FAILING.'][Math.floor(Math.random() * 4)];
       gMsg.classList.remove('hidden');
+      window.SFX.whisper();
     } else {
       gMsg.classList.add('hidden');
     }
 
-    document.getElementById('progress-text').textContent = `Case ${state.caseIndex + 1} / ${state.totalCases}`;
+    document.getElementById('progress-text').textContent = state.isEndless
+      ? `Endless Streak: ${state.endlessStreak} (Best: ${meta.bestEndless})`
+      : `Case ${state.caseIndex + 1} / ${state.totalCases}`;
   }
 
   function handleDecision(approved) {
@@ -1138,15 +1445,37 @@ html, body, #app {
     if (correct) {
       state.correct++;
       const payMult = 1 + (meta.upgrades.pay || 0) * 0.35;
-      const earned = Math.round((25 + state.night * 10) * payMult);
+      const earned = Math.round((25 + (state.isEndless ? 65 : state.night * 10)) * payMult);
       state.shiftPay += earned;
       window.SFX.beepOk();
       addLog(`CORRECT (+$${earned}): ${c.isAnomaly ? c.reason : 'Verified clean.'}`, 'log-ok');
       card.classList.add('flash-ok');
       setTimeout(() => card.classList.remove('flash-ok'), 260);
+
+      // Ending C check: manual quarantine at 03:14 AM without ad scanner
+      if (!approved && state.isCursedTime && !state.usedScanThisCase) {
+        unlockEnding('cursed314');
+      }
+
+      if (state.isEndless) {
+        state.endlessStreak++;
+        if (state.endlessStreak > meta.bestEndless) {
+          meta.bestEndless = state.endlessStreak;
+          window.GameSDK.save(meta);
+        }
+        if (state.endlessStreak >= 10) unlockEnding('void_warden');
+        if (state.endlessStreak % 5 === 0) {
+          state.shiftPay += 150;
+          if (state.sanity < state.maxSanity) state.sanity++;
+          window.SFX.dawn();
+          addLog(`BLACKOUT SURGE (${state.endlessStreak} STREAK): +$150 & +1 SANITY!`, 'log-ok');
+        }
+      }
     } else {
+      state.mistakes++;
       state.sanity--;
-      window.SFX.error();
+      if (state.sanity <= 0) window.SFX.jumpscare();
+      else window.SFX.error();
       addLog(`BREACH! ${c.isAnomaly ? c.reason : 'Quarantined an innocent worker!'}`, 'log-err');
       card.classList.add('flash-bad');
       setTimeout(() => card.classList.remove('flash-bad'), 350);
@@ -1154,28 +1483,33 @@ html, body, #app {
 
     updateHud();
     if (state.sanity <= 0) {
+      unlockEnding('breach');
       endShift(false);
       return;
     }
 
     state.caseIndex++;
-    if (state.caseIndex >= state.totalCases) {
+    if (!state.isEndless && state.caseIndex >= state.totalCases) {
       endShift(true);
     } else {
       generateCase();
     }
   }
 
-  function startShift(nightNum) {
-    state.night = Math.min(5, Math.max(1, nightNum));
+  function startShift(nightNum, endless = false) {
+    state.isEndless = !!endless;
+    state.night = endless ? 6 : Math.min(5, Math.max(1, nightNum));
     state.active = true;
     state.caseIndex = 0;
-    state.totalCases = 6 + state.night * 2;
+    state.endlessStreak = 0;
+    state.totalCases = endless ? 9999 : (6 + state.night * 2);
     state.maxSanity = 3 + (meta.upgrades.sanity || 0);
     state.sanity = state.maxSanity;
     state.correct = 0;
+    state.mistakes = 0;
     state.shiftPay = 0;
     state.revived = false;
+    state.heartbeatTimer = 0;
 
     const rules = NIGHT_RULES[state.night - 1];
     document.getElementById('rules-list').innerHTML = rules.map((r) =>
@@ -1183,24 +1517,29 @@ html, body, #app {
     ).join('');
 
     document.getElementById('sys-log').innerHTML = '';
-    addLog(`NIGHT ${state.night} SHIFT INITIALIZED.`, 'log-ok');
+    addLog(endless ? 'NIGHT 6: ENDLESS BLACKOUT INITIALIZED.' : `NIGHT ${state.night} SHIFT INITIALIZED.`, 'log-ok');
     document.getElementById('modal-menu').classList.add('hidden');
     document.getElementById('modal-end').classList.add('hidden');
+    document.getElementById('modal-codex').classList.add('hidden');
 
     resizeCanvas();
     updateHud();
     generateCase();
+    window.SFX.setAmbient(true);
     window.GameSDK.gameplayStart();
   }
 
   function endShift(survived) {
     state.active = false;
+    window.SFX.setAmbient(false);
     window.GameSDK.gameplayStop();
 
-    if (survived) {
+    if (survived && !state.isEndless) {
       const clearBonus = state.night * 80;
       state.shiftPay += clearBonus;
       meta.bestNight = Math.max(meta.bestNight, state.night);
+      if (state.night === 5) unlockEnding('dawn');
+      if (state.night >= 2 && state.mistakes === 0) unlockEnding('flawless');
       window.SFX.dawn();
       window.GameSDK.happytime();
     }
@@ -1208,17 +1547,26 @@ html, body, #app {
     meta.pay += state.shiftPay;
     window.GameSDK.save(meta);
 
-    document.getElementById('end-tag').textContent = survived ? '06:00 AM // SHIFT CLEARED' : 'CONTAINMENT BREACH';
-    document.getElementById('end-title').textContent = survived
-      ? (state.night === 5 ? 'ALL 5 NIGHTS SURVIVED! 🏆' : `NIGHT ${state.night} COMPLETE`)
-      : 'SANITY DEPLETED';
-    document.getElementById('end-desc').textContent = survived
-      ? (state.night === 5
-          ? 'Dawn breaks over Sector 7. You outsmarted the Warden Protocol. Replay any shift or keep upgrading!'
-          : `Night ${state.night + 1} introduces new anomalies. Stay sharp.`)
-      : 'An anomaly breached Sector 7. Restore your sanity to finish the shift or upgrade your terminal.';
+    if (state.isEndless) {
+      document.getElementById('end-tag').textContent = 'NIGHT 6 // BLACKOUT ENDED';
+      document.getElementById('end-title').textContent = `ENDLESS STREAK: ${state.endlessStreak}`;
+      document.getElementById('end-desc').textContent = state.endlessStreak >= 10
+        ? 'Incredible nerves! You earned Ending E: Warden of the Void. Can you beat your personal record?'
+        : 'The mimics overwhelmed Sector 7 in the dark. Reach a 10+ streak to unlock Ending E!';
+    } else {
+      document.getElementById('end-tag').textContent = survived ? '06:00 AM // SHIFT CLEARED' : 'CONTAINMENT BREACH';
+      document.getElementById('end-title').textContent = survived
+        ? (state.night === 5 ? 'ALL 5 NIGHTS SURVIVED! 🏆' : `NIGHT ${state.night} COMPLETE`)
+        : 'SANITY DEPLETED';
+      document.getElementById('end-desc').textContent = survived
+        ? (state.night === 5
+            ? 'Dawn breaks over Sector 7. Night 6: Endless Blackout and the Endings Codex await!'
+            : `Night ${state.night + 1} introduces new anomalies. Stay sharp.`)
+        : 'An anomaly breached Sector 7. Restore your sanity to finish the shift or upgrade your terminal.';
+    }
 
-    const acc = Math.round((state.correct / Math.max(1, state.caseIndex + (survived ? 0 : 1))) * 100);
+    const totalDecided = Math.max(1, state.correct + state.mistakes);
+    const acc = Math.round((state.correct / totalDecided) * 100);
     document.getElementById('end-acc').textContent = `${acc}%`;
     document.getElementById('end-pay').textContent = `+$${state.shiftPay}`;
 
@@ -1226,24 +1574,30 @@ html, body, #app {
     revBtn.classList.toggle('hidden', survived || state.revived);
 
     const nextBtn = document.getElementById('btn-next-shift');
-    nextBtn.textContent = survived
-      ? (state.night < 5 ? `▶ START NIGHT ${state.night + 1}` : '▶ REPLAY NIGHT 5')
-      : `▶ RETRY NIGHT ${state.night}`;
+    if (state.isEndless) {
+      nextBtn.textContent = '♾️ RETRY ENDLESS BLACKOUT';
+    } else {
+      nextBtn.textContent = survived
+        ? (state.night < 5 ? `▶ START NIGHT ${state.night + 1}` : '♾️ ENTER NIGHT 6 ENDLESS')
+        : `▶ RETRY NIGHT ${state.night}`;
+    }
 
     document.getElementById('modal-end').classList.remove('hidden');
   }
 
   function updateHud() {
-    document.getElementById('hud-night').textContent = `NIGHT ${state.night}/5`;
+    document.getElementById('hud-night').textContent = state.isEndless ? 'NIGHT 6 ∞' : `NIGHT ${state.night}/5`;
     document.getElementById('hud-sanity').textContent = `SANITY: ${'❤️'.repeat(Math.max(0, state.sanity)) || '💀'}`;
     document.getElementById('hud-pay').textContent = `$${meta.pay + state.shiftPay}`;
   }
 
   function renderMenu() {
     document.getElementById('menu-best').textContent = `${meta.bestNight}/5`;
+    document.getElementById('menu-endless').textContent = `${meta.bestEndless || 0}`;
     document.getElementById('menu-pay').textContent = `$${meta.pay}`;
     const nextNight = Math.min(5, meta.bestNight + 1);
-    document.getElementById('btn-start-night').textContent = `▶ BEGIN NIGHT ${nextNight} SHIFT`;
+    document.getElementById('btn-start-night').textContent = `▶ BEGIN NIGHT ${nextNight}`;
+    renderCodex();
 
     document.getElementById('term-upgrades').innerHTML = UPGRADES.map((u) => {
       const lvl = meta.upgrades[u.id] || 0;
@@ -1270,9 +1624,20 @@ html, body, #app {
       const fill = document.getElementById('timer-fill');
       fill.style.width = `${pct}%`;
       fill.classList.toggle('low', pct < 30);
+
+      // Psychological heartbeat when tense (low timer, low sanity, or 03:14 AM)
+      const tense = pct < 34 || state.sanity === 1 || state.isCursedTime;
+      if (tense) {
+        state.heartbeatTimer -= dt;
+        if (state.heartbeatTimer <= 0) {
+          window.SFX.heartbeat();
+          state.heartbeatTimer = pct < 20 ? 0.62 : 0.95;
+        }
+      }
+
       if (state.timeLeft <= 0) {
         addLog('TIMEOUT! Hesitation allowed breach.', 'log-err');
-        handleDecision(true); // Timeout counts as failing to stop it
+        handleDecision(true);
       }
     }
     drawCCTV(dt);
@@ -1281,17 +1646,39 @@ html, body, #app {
 
   function init() {
     const saved = window.GameSDK.load();
-    if (saved) meta = Object.assign(meta, saved);
+    if (saved) {
+      meta = Object.assign(meta, saved);
+      meta.endings = meta.endings || {};
+      meta.bestEndless = meta.bestEndless || 0;
+      meta.upgrades = Object.assign({ time: 0, sanity: 0, pay: 0, hint: 0 }, meta.upgrades || {});
+    }
     window.GameSDK.init();
     resizeCanvas();
     renderMenu();
 
     document.getElementById('btn-start-night').addEventListener('click', () => {
-      startShift(Math.min(5, meta.bestNight + 1));
+      startShift(Math.min(5, meta.bestNight + 1), false);
     });
+    document.getElementById('btn-endless-night').addEventListener('click', () => {
+      startShift(6, true);
+    });
+    document.getElementById('btn-open-codex').addEventListener('click', () => {
+      renderCodex();
+      document.getElementById('modal-codex').classList.remove('hidden');
+    });
+    document.getElementById('btn-close-codex').addEventListener('click', () => {
+      document.getElementById('modal-codex').classList.add('hidden');
+    });
+
     document.getElementById('btn-next-shift').addEventListener('click', () => {
-      const next = state.sanity > 0 ? Math.min(5, state.night + 1) : state.night;
-      startShift(next);
+      if (state.isEndless) {
+        startShift(6, true);
+      } else if (state.sanity > 0 && state.night === 5) {
+        startShift(6, true);
+      } else {
+        const next = state.sanity > 0 ? Math.min(5, state.night + 1) : state.night;
+        startShift(next, false);
+      }
     });
     document.getElementById('btn-back-menu').addEventListener('click', () => {
       document.getElementById('modal-end').classList.add('hidden');
@@ -1315,6 +1702,7 @@ html, body, #app {
     document.getElementById('btn-ad-scan').addEventListener('click', () => {
       if (!state.active || !state.currentCase) return;
       window.GameSDK.requestRewardedAd(() => {
+        state.usedScanThisCase = true;
         window.SFX.scan();
         const sr = document.getElementById('scan-result');
         sr.textContent = state.currentCase.isAnomaly
@@ -1333,6 +1721,7 @@ html, body, #app {
         document.getElementById('modal-end').classList.add('hidden');
         updateHud();
         generateCase();
+        window.SFX.setAmbient(true);
         window.SFX.beepOk();
         window.GameSDK.gameplayStart();
       });
