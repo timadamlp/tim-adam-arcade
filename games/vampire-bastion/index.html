@@ -343,23 +343,28 @@
     },
     requestRewardedAd(onReward, onCancel) {
       if (this.isAdPlaying) return;
+      if (!this.initialized || !window.CrazyGames?.SDK?.ad) { if (onCancel) onCancel(); return; }
       this.gameplayStop();
-      if (!this.initialized || !window.CrazyGames?.SDK?.ad) {
-        if (onReward) onReward();
-        this.gameplayStart();
-        return;
-      }
       this.isAdPlaying = true;
       const prev = window.SFX ? window.SFX.muted : false;
       if (window.SFX) window.SFX.setTempMute(true);
+      let settled = false;
+      let timeout;
+      const finish = (ok) => {
+        if (settled) return;
+        settled = true;
+        clearTimeout(timeout);
+        this.isAdPlaying = false;
+        if (window.SFX) window.SFX.setTempMute(false, prev);
+        const cb = ok ? onReward : onCancel;
+        if (cb) cb();
+      };
+      timeout = setTimeout(() => finish(false), 120000);
       try {
         window.CrazyGames.SDK.ad.requestAd('rewarded', {
-          adFinished: () => { this.isAdPlaying = false; if (window.SFX) window.SFX.setTempMute(false, prev); if (onReward) onReward(); this.gameplayStart(); },
-          adError: () => { this.isAdPlaying = false; if (window.SFX) window.SFX.setTempMute(false, prev); if (onCancel) onCancel(); this.gameplayStart(); }
+          adFinished: () => finish(true), adError: () => finish(false)
         });
-      } catch (_) {
-        this.isAdPlaying = false; if (window.SFX) window.SFX.setTempMute(false, prev); if (onReward) onReward(); this.gameplayStart();
-      }
+      } catch (_) { finish(false); }
     },
     save(data) { try { localStorage.setItem(STORAGE_KEY, JSON.stringify(data)); } catch (_) {} },
     load() { try { return JSON.parse(localStorage.getItem(STORAGE_KEY) || '{}'); } catch (_) { return {}; } }
@@ -418,6 +423,66 @@
 
   let meta = Object.assign({ bestWave: 1, streakDay: 0, lastClaim: '', sessionSec: 0, claimedMilestones: {} }, window.GameSDK.load());
   let state = null;
+  let adPending = false;
+  let focusBlocked = false;
+  let dailyTicket = null;
+  let saveElapsed = 0;
+  const finite = n => typeof n === 'number' && Number.isFinite(n);
+  const nonneg = n => finite(n) && n >= 0;
+  const ints = n => Number.isInteger(n) && n >= 0;
+  const numbers = (o, keys) => o && keys.every(k => finite(o[k]));
+  const objects = (a, limit, check) => Array.isArray(a) && a.length <= limit && a.every(check);
+  const today = () => new Date().toISOString().slice(0, 10);
+  const yesterday = day => new Date(Date.parse(day + 'T00:00:00Z') - 86400000).toISOString().slice(0, 10);
+  meta.streakDay = ints(meta.streakDay) ? meta.streakDay % 7 : 0;
+  meta.lastClaim = typeof meta.lastClaim === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(meta.lastClaim) ? meta.lastClaim : '';
+  meta.sessionSec = ints(meta.sessionSec) ? meta.sessionSec : 0;
+  meta.claimedMilestones = meta.claimedMilestones && typeof meta.claimedMilestones === 'object' ? meta.claimedMilestones : {};
+  window.SFX.userMuted = meta.userMuted === true;
+  function canPlay() { return !!state && state.phase === 'playing' && !adPending && !window.GameSDK.isAdPlaying && !document.hidden && !focusBlocked; }
+  function syncGameplay() { if (canPlay()) window.GameSDK.gameplayStart(); else window.GameSDK.gameplayStop(); }
+  function persist() {
+    if (state) {
+      const snap = { ...state, phase: state.phase === 'daily' ? 'playing' : state.phase, particles: [], floats: [] };
+      meta.run = snap;
+    }
+    meta.userMuted = window.SFX.userMuted === true;
+    window.GameSDK.save(meta);
+  }
+  function earnReward(amount) {
+    state.gold += amount;
+    state.rewardGold += amount;
+  }
+  function spend(amount) {
+    state.gold -= amount;
+    state.rewardGold = Math.min(state.rewardGold, state.gold);
+  }
+  function requestReward(expectedPhase, onReward, onCancel) {
+    if (!state || state.phase !== expectedPhase || adPending || window.GameSDK.isAdPlaying || document.hidden) return;
+    const run = state;
+    adPending = true;
+    syncGameplay();
+    let settled = false;
+    let timeout;
+    function finish(ok) {
+      if (settled) return;
+      settled = true;
+      clearTimeout(timeout);
+      adPending = false;
+      if (state === run && state.phase === expectedPhase) {
+        if (ok) onReward();
+        else if (onCancel) onCancel();
+        else showToast('Rewarded ad unavailable. Please try again.');
+        persist();
+      }
+      syncGameplay();
+      queueMicrotask(syncGameplay);
+    }
+    timeout = setTimeout(() => finish(false), 125000);
+    try { window.GameSDK.requestRewardedAd(() => finish(true), () => finish(false)); }
+    catch (_) { finish(false); }
+  }
+
   let pointerAim = null; // { x, y, down }
   let toastTimer = null;
 
@@ -428,11 +493,41 @@
     toastTimer = setTimeout(() => el.classList.remove('show'), 2100);
   }
 
+  function validChoices(ids) {
+    return Array.isArray(ids) && ids.length === 3 && new Set(ids).size === 3 && ids.every(id => EVOS.some(x=>x.id===id));
+  }
+  function validRun(r) {
+    const spec = e => numbers(e,['hp','maxHp','spd','dmg','r','reward','delay']) && e.maxHp > 0 && e.r > 0 && e.reward >= 0 && ['bat','ghoul','knight','boss'].includes(e.type) && typeof e.boss === 'boolean';
+    return r && ['playing','paused','evo','gameover'].includes(r.phase) &&
+      ['wave','gold','hp','maxHp','kills','evoCount','pwrLvl','spdLvl','wallLvl','bolts','blades','zapLvl','frostLvl','rewardGold'].every(k=>ints(r[k])) &&
+      r.wave >= 1 && r.maxHp > 0 && r.hp <= r.maxHp && (r.phase === 'gameover' ? r.hp === 0 : r.hp > 0) && r.pwrLvl >= 1 && r.spdLvl >= 1 && r.wallLvl >= 1 && r.bolts >= 1 && r.bolts <= 6 && r.blades >= 1 && r.blades <= 6 && r.rewardGold <= r.gold &&
+      [1,2].includes(r.speed) && typeof r.revived === 'boolean' && typeof r.waveActive === 'boolean' &&
+      numbers(r,['ad2xLeft','crit','goldMult','bladeAngle','spireAngle','wavePause','shake']) && r.goldMult > 0 && r.crit >= 0 && r.crit <= 1 &&
+      numbers(r.timers,['shoot','zap','frost','spawn']) &&
+      objects(r.spawnQueue,100,spec) && objects(r.enemies,100,e=>spec(e) && numbers(e,['x','y','slowTimer','hitFlash']) && typeof e.dead === 'boolean') &&
+      objects(r.bullets,500,b=>numbers(b,['x','y','vx','vy','dmg','r','life'])) &&
+      (r.phase !== 'evo' || validChoices(r.choices));
+  }
+  function restoreRun() {
+    if (!validRun(meta.run)) { delete meta.run; return false; }
+    state = JSON.parse(JSON.stringify(meta.run));
+    state.particles = []; state.floats = [];
+    state.lightnings = []; state.novas = []; pointerAim = null;
+    updateHUD();
+    if (state.phase === 'evo') { renderEvos(state.choices); document.getElementById('modal-evo').classList.remove('hidden'); document.querySelector('#evo-grid [data-evo]')?.focus(); }
+    else if (state.phase === 'paused') { document.getElementById('modal-pause').classList.remove('hidden'); document.getElementById('btn-resume').focus(); }
+    else if (state.phase === "gameover") triggerGameOver();
+    return true;
+  }
   function initRun() {
+    const carry = state && nonneg(state.rewardGold) ? Math.min(state.rewardGold,state.gold) : 0;
+    pointerAim = null;
     state = {
       phase: 'playing',
       wave: 1,
-      gold: 80,
+      gold: 80 + carry,
+      rewardGold: carry,
+      choices: null,
       hp: 100,
       maxHp: 100,
       kills: 0,
@@ -536,7 +631,7 @@
     state.waveActive = false;
     const bonus = Math.round((25 + state.wave * 9) * state.goldMult * (state.ad2xLeft > 0 ? 2 : 1));
     state.gold += bonus;
-    if (state.wave > (meta.bestWave || 1)) { meta.bestWave = state.wave; window.GameSDK.save(meta); }
+    if (state.wave > (meta.bestWave || 1)) { meta.bestWave = state.wave; }
     window.SFX.victory();
     showToast(`🌙 Wave ${state.wave} Cleared! +🪙${bonus}`);
     const cleared = state.wave;
@@ -549,7 +644,7 @@
     } else if (cleared % 5 === 0) {
       window.GameSDK.happytime();
       window.GameSDK.gameplayStop();
-      setTimeout(() => { if (state && state.phase === 'playing') window.GameSDK.gameplayStart(); }, 400);
+      setTimeout(() => { if (state && state.phase === 'playing') syncGameplay(); }, 400);
     }
   }
 
@@ -558,12 +653,14 @@
     window.GameSDK.gameplayStop();
     renderEvos();
     document.getElementById('modal-evo').classList.remove('hidden');
+    document.querySelector('#evo-grid [data-evo]')?.focus();
   }
 
-  function renderEvos() {
-    const picks = [...EVOS].sort(() => Math.random() - 0.5).slice(0, 3);
+  function renderEvos(ids) {
+    const picks = validChoices(ids) ? ids.map(id => EVOS.find(x=>x.id===id)) : [...EVOS].sort(() => Math.random() - 0.5).slice(0, 3);
+    state.choices = picks.map(x=>x.id);
     document.getElementById('evo-grid').innerHTML = picks.map((e) => `
-      <div class="evo-card" data-evo="${e.id}">
+      <div class="evo-card" data-evo="${e.id}" tabindex="0" role="button">
         <div class="evo-icon">${e.icon}</div>
         <div class="evo-name">${e.name}</div>
         <div class="evo-desc">${e.desc}</div>
@@ -572,6 +669,8 @@
   }
 
   function applyEvo(id) {
+    if (!state || state.phase !== "evo" || adPending || !state.choices?.includes(id)) return;
+    state.choices = null;
     state.evoCount++;
     if (id === 'multi') state.bolts = Math.min(6, state.bolts + 1);
     else if (id === 'blade') state.blades = Math.min(6, state.blades + 1);
@@ -583,7 +682,7 @@
     state.phase = 'playing';
     window.SFX.buy();
     updateHUD();
-    window.GameSDK.gameplayStart();
+    syncGameplay();
   }
 
   function triggerGameOver() {
@@ -598,7 +697,7 @@
   }
 
   function update(dt) {
-    if (!state || state.phase !== 'playing' || window.GameSDK.isAdPlaying) return;
+    if (!canPlay()) return;
     const simDt = dt * state.speed;
     if (state.shake > 0) state.shake = Math.max(0, state.shake - dt * 28);
     if (state.ad2xLeft > 0) { state.ad2xLeft = Math.max(0, state.ad2xLeft - dt); updateBuffPill(); }
@@ -721,7 +820,7 @@
         state.shake = e.boss ? 16 : 8;
         window.SFX.hurt();
         if (!e.boss) state.enemies.splice(i, 1);
-        else { e.x -= (dx / d) * 60; e.y -= (dy / d) * 60; }
+        else { e.x -= (d > 0 ? dx / d : 1) * 60; e.y -= (d > 0 ? dy / d : 0) * 60; }
         updateHUD();
         if (state.hp <= 0) { triggerGameOver(); return; }
         continue;
@@ -844,16 +943,23 @@
     return { x: (cx - r.left - offX) / scale, y: (cy - r.top - offY) / scale };
   }
   canvas.addEventListener('pointerdown', (e) => {
+    if (!canPlay()) return;
+    try { canvas.setPointerCapture(e.pointerId); } catch (_) {}
     window.SFX.ensure();
     const pt = clientToLogical(e.clientX, e.clientY);
     pointerAim = { x: pt.x, y: pt.y, down: true };
   });
   canvas.addEventListener('pointermove', (e) => {
-    if (!pointerAim || !pointerAim.down) return;
+    if (!canPlay() || !pointerAim || !pointerAim.down) return;
     const pt = clientToLogical(e.clientX, e.clientY);
     pointerAim.x = pt.x; pointerAim.y = pt.y;
   });
-  window.addEventListener('pointerup', () => { if (pointerAim) pointerAim.down = false; });
+  const releaseAim = () => { pointerAim = null; };
+  window.addEventListener('pointerup', releaseAim);
+  window.addEventListener('pointercancel', releaseAim);
+  canvas.addEventListener('lostpointercapture', releaseAim);
+  window.addEventListener('blur', releaseAim);
+  document.addEventListener('visibilitychange', releaseAim);
 
   function updateBuffPill() {
     const pill = document.getElementById('hud-2x');
@@ -870,6 +976,8 @@
     document.getElementById('hud-gold').textContent = state.gold;
     document.getElementById('hud-hp').textContent = state.hp;
     document.getElementById('hud-maxhp').textContent = state.maxHp;
+    document.getElementById('btn-speed').textContent = `⏩ ${state.speed}x`;
+    document.getElementById('btn-speed').classList.toggle('active', state.speed === 2);
     const cp = getPwrCost(), cs = getSpdCost(), cw = getWallCost();
     document.getElementById('cost-pwr').textContent = cp;
     document.getElementById('cost-spd').textContent = cs;
@@ -888,11 +996,11 @@
     { id: 'm10', sec: 600, label: '10m Vault', gold: 1200 }
   ];
   const DAILY = [100, 160, 240, 360, 500, 720, 1100];
-  const todayStr = new Date().toISOString().slice(0, 10);
+
 
   function updateRetentionUI() {
     const dBtn = document.getElementById('ret-daily-btn');
-    const claimable = meta.lastClaim !== todayStr;
+    const claimable = meta.lastClaim < today();
     dBtn.classList.toggle('ready', claimable);
     dBtn.textContent = claimable ? '📅 Daily Ready!' : '📅 Daily ✓';
     const cBtn = document.getElementById('ret-chest-btn');
@@ -902,9 +1010,9 @@
     else { cBtn.classList.remove('ready'); cBtn.textContent = `🎁 ${nxt.label} (${nxt.sec - meta.sessionSec}s)`; }
   }
   setInterval(() => {
-    if (document.hidden) return;
+    if (!canPlay()) { updateRetentionUI(); return; }
     meta.sessionSec = (meta.sessionSec || 0) + 1;
-    if (meta.sessionSec % 15 === 0) window.GameSDK.save(meta);
+    if (meta.sessionSec % 15 === 0) persist();
     updateRetentionUI();
   }, 1000);
 
@@ -923,52 +1031,65 @@
   document.getElementById('btn-play').addEventListener('click', () => {
     window.SFX.ensure();
     document.getElementById('modal-start').classList.add('hidden');
-    initRun();
-    window.GameSDK.gameplayStart();
+    if (!restoreRun()) initRun();
+    persist(); syncGameplay();
   });
   document.getElementById('btn-pwr').addEventListener('click', () => {
+    if (!canPlay()) return;
     const c = getPwrCost(); if (!state || state.gold < c) return;
-    state.gold -= c; state.pwrLvl++; window.SFX.buy(); showToast(`⚔️ Bolt Power Lv.${state.pwrLvl}!`); updateHUD();
+    spend(c); state.pwrLvl++; window.SFX.buy(); showToast(`⚔️ Bolt Power Lv.${state.pwrLvl}!`); updateHUD();
   });
   document.getElementById('btn-spd').addEventListener('click', () => {
+    if (!canPlay()) return;
     const c = getSpdCost(); if (!state || state.gold < c) return;
-    state.gold -= c; state.spdLvl++; window.SFX.buy(); showToast(`⚡ Fire Rate Lv.${state.spdLvl}!`); updateHUD();
+    spend(c); state.spdLvl++; window.SFX.buy(); showToast(`⚡ Fire Rate Lv.${state.spdLvl}!`); updateHUD();
   });
   document.getElementById('btn-wall').addEventListener('click', () => {
+    if (!canPlay()) return;
     const c = getWallCost(); if (!state || state.gold < c) return;
-    state.gold -= c; state.wallLvl++; state.maxHp += 35; state.hp = Math.min(state.maxHp, state.hp + 45);
+    spend(c); state.wallLvl++; state.maxHp += 35; state.hp = Math.min(state.maxHp, state.hp + 45);
     window.SFX.buy(); showToast(`🛡️ Bastion Walls Lv.${state.wallLvl}! (+45 HP)`); updateHUD();
   });
   document.getElementById('btn-speed').addEventListener('click', () => {
-    if (!state) return; state.speed = state.speed === 1 ? 2 : 1;
+    if (!canPlay()) return; state.speed = state.speed === 1 ? 2 : 1;
     document.getElementById('btn-speed').textContent = `⏩ ${state.speed}x`;
     document.getElementById('btn-speed').classList.toggle('active', state.speed === 2);
   });
   document.getElementById('btn-mute').addEventListener('click', () => {
     window.SFX.userMuted = !window.SFX.userMuted;
     document.getElementById('btn-mute').textContent = window.SFX.userMuted ? '🔇' : '🔊';
+    persist();
   });
   document.getElementById('btn-pause').addEventListener('click', () => {
-    if (!state || state.phase !== 'playing') return;
+    if (!canPlay()) return;
     state.phase = 'paused'; window.GameSDK.gameplayStop();
     document.getElementById('modal-pause').classList.remove('hidden');
+    document.getElementById('btn-resume').focus();
   });
   document.getElementById('btn-resume').addEventListener('click', () => {
+    if (!state || state.phase !== 'paused' || adPending) return;
     document.getElementById('modal-pause').classList.add('hidden');
-    if (state) state.phase = 'playing'; window.GameSDK.gameplayStart();
+    if (state) state.phase = 'playing'; syncGameplay();
   });
   document.getElementById('btn-restart').addEventListener('click', () => {
+    if (!state || state.phase !== 'paused' || adPending || !window.confirm('Start a new run? Current run progress will be lost. Unspent daily/chest gold carries over.')) return;
     document.getElementById('modal-pause').classList.add('hidden');
-    initRun(); window.GameSDK.gameplayStart();
+    initRun(); syncGameplay();
   });
   document.getElementById('evo-grid').addEventListener('click', (e) => {
     const card = e.target.closest('[data-evo]'); if (card) applyEvo(card.dataset.evo);
   });
+  document.getElementById('evo-grid').addEventListener('keydown', e => {
+    if ((e.key === 'Enter' || e.key === ' ') && e.target.matches('[data-evo]')) {
+      e.preventDefault(); e.target.click();
+    }
+  });
   document.getElementById('btn-ad-reroll').addEventListener('click', () => {
-    window.GameSDK.requestRewardedAd(() => { window.SFX.buy(); renderEvos(); });
+    requestReward('evo', () => { window.SFX.buy(); renderEvos(); });
   });
   document.getElementById('btn-ad-revive').addEventListener('click', () => {
-    window.GameSDK.requestRewardedAd(() => {
+    if (!state || state.revived) return;
+    requestReward('gameover', () => {
       state.revived = true; state.hp = state.maxHp;
       state.novas.push({ x: CX, y: CY, r: 30, maxR: 520, color: '#ffd15c', life: 0.5 });
       state.enemies.forEach((e) => { if (!e.boss) e.dead = true; else damageEnemy(e, e.maxHp * 0.4); });
@@ -978,13 +1099,15 @@
     });
   });
   document.getElementById('btn-go-retry').addEventListener('click', () => {
+    if (!state || state.phase !== 'gameover' || adPending) return;
     document.getElementById('modal-gameover').classList.add('hidden');
-    initRun(); window.GameSDK.gameplayStart();
+    initRun(); syncGameplay();
   });
 
   // 3 Dock Rewarded Ads
   document.getElementById('ad-btn-nova').addEventListener('click', () => {
-    window.GameSDK.requestRewardedAd(() => {
+    if (!canPlay()) return;
+    requestReward('playing', () => {
       if (!state) return;
       state.novas.push({ x: CX, y: CY, r: 30, maxR: 520, color: '#ffd15c', life: 0.5 });
       state.enemies.forEach((e) => damageEnemy(e, e.maxHp * 0.5 + 100, true));
@@ -993,61 +1116,92 @@
     });
   });
   document.getElementById('ad-btn-2x').addEventListener('click', () => {
-    window.GameSDK.requestRewardedAd(() => {
+    if (!canPlay()) return;
+    requestReward('playing', () => {
       if (!state) return; state.ad2xLeft += 180; window.SFX.victory(); showToast('⚡ 2X GOLD Active for 3 Minutes!'); updateHUD();
     });
   });
   document.getElementById('ad-btn-evo').addEventListener('click', () => {
-    window.GameSDK.requestRewardedAd(() => {
+    if (!canPlay()) return;
+    requestReward('playing', () => {
       if (!state) return; openEvoModal();
     });
   });
 
-  // Retention clicks
+  // Retention: claim and balance are saved together with the same run.
   document.getElementById('ret-chest-btn').addEventListener('click', () => {
-    const nxt = MILESTONES.find((m) => !meta.claimedMilestones[m.id]);
+    if (!canPlay()) return;
+    const nxt = MILESTONES.find(m => !meta.claimedMilestones[m.id]);
     if (!nxt || meta.sessionSec < nxt.sec) return;
-    meta.claimedMilestones[nxt.id] = true; window.GameSDK.save(meta);
-    if (state) { state.gold += nxt.gold; updateHUD(); }
-    window.SFX.victory(); window.GameSDK.happytime(); showToast(`🎁 ${nxt.label}: +🪙${nxt.gold}!`); updateRetentionUI();
+    meta.claimedMilestones[nxt.id] = true;
+    earnReward(nxt.gold); persist(); updateHUD();
+    window.SFX.victory(); window.GameSDK.happytime();
+    showToast(`🎁 ${nxt.label}: +🪙${nxt.gold}!`); updateRetentionUI();
   });
+  function dailyIndex(day) {
+    return meta.lastClaim === yesterday(day) ? Math.min(6,meta.streakDay) : meta.lastClaim === day ? Math.min(6,meta.streakDay) : 0;
+  }
   function openDaily() {
-    const claimable = meta.lastClaim !== todayStr;
-    const idx = Math.min(6, meta.streakDay || 0);
+    if (!canPlay()) return;
+    const day = today(), claimable = meta.lastClaim < day;
+    const idx = dailyIndex(day);
+    dailyTicket = {day, idx};
+    state.phase = 'daily';
     document.getElementById('daily-grid').innerHTML = DAILY.map((a, i) => `
       <div class="daily-cell ${i < idx ? 'done' : ''} ${i === idx ? 'today' : ''}">D${i + 1}<br/>🪙${a}</div>
     `).join('');
-    document.getElementById('daily-sub').textContent = claimable ? `Day ${idx + 1} Supply Ready: +🪙${DAILY[idx]} Gold!` : 'Already claimed today! Come back tomorrow.';
+    document.getElementById('daily-sub').textContent = claimable ? `Day ${idx+1} Bonus Ready: +🪙${DAILY[idx]} Gold!` : 'Already claimed today! Come back tomorrow.';
     document.getElementById('btn-daily-2x').classList.toggle('hidden', !claimable);
     document.getElementById('btn-daily-claim').classList.toggle('hidden', !claimable);
-    document.getElementById('btn-daily-close').classList.toggle('hidden', claimable);
+    document.getElementById('btn-daily-close').classList.remove('hidden');
     document.getElementById('modal-daily').classList.remove('hidden');
-    if (state) window.GameSDK.gameplayStop();
+    document.getElementById(claimable ? 'btn-daily-claim' : 'btn-daily-close').focus();
+    syncGameplay();
   }
-  function finishDaily(mult) {
-    const idx = Math.min(6, meta.streakDay || 0);
-    const amt = DAILY[idx] * mult;
-    meta.lastClaim = todayStr; meta.streakDay = (idx + 1) % 7; window.GameSDK.save(meta);
-    if (state) { state.gold += amt; updateHUD(); }
-    window.SFX.victory(); document.getElementById('modal-daily').classList.add('hidden');
-    showToast(`📅 Daily Gold: +🪙${amt}!`); updateRetentionUI();
-    if (state) window.GameSDK.gameplayStart();
+  function closeDaily() {
+    if (!state || state.phase !== 'daily' || adPending) return;
+    dailyTicket = null;
+    document.getElementById('modal-daily').classList.add('hidden');
+    state.phase = 'playing';
+    persist(); syncGameplay();
+  }
+  function finishDaily(mult, allowRollover = false) {
+    if (!state || state.phase !== 'daily' || !dailyTicket || adPending) return;
+    const day = dailyTicket.day;
+    if (meta.lastClaim >= day || (day !== today() && !(allowRollover && day === yesterday(today())))) { closeDaily(); updateRetentionUI(); return; }
+    const idx = dailyTicket.idx, amt = DAILY[idx] * mult;
+    meta.lastClaim = day; meta.streakDay = (idx + 1) % 7;
+    earnReward(amt); persist(); updateHUD();
+    window.SFX.victory(); showToast(`📅 Daily Gold: +🪙${amt}!`);
+    closeDaily(); updateRetentionUI();
   }
   document.getElementById('ret-daily-btn').addEventListener('click', openDaily);
   document.getElementById('btn-daily-claim').addEventListener('click', () => finishDaily(1));
   document.getElementById('btn-daily-2x').addEventListener('click', () => {
-    document.getElementById('modal-daily').classList.add('hidden');
-    window.GameSDK.requestRewardedAd(() => finishDaily(2), () => finishDaily(1));
+    if (!dailyTicket || meta.lastClaim >= dailyTicket.day || dailyTicket.day !== today()) return;
+    requestReward('daily', () => finishDaily(2,true), () => { showToast('Ad unavailable. You may still claim 1X.'); });
   });
-  document.getElementById('btn-daily-close').addEventListener('click', () => {
-    document.getElementById('modal-daily').classList.add('hidden');
-    if (state) window.GameSDK.gameplayStart();
-  });
+  document.getElementById('btn-daily-close').addEventListener('click', closeDaily);
+
+  // Keep the saved run coherent through refresh, suspension, modal selection and input.
+  window.addEventListener('pagehide', persist);
+  window.addEventListener('blur', () => { focusBlocked = true; persist(); syncGameplay(); });
+  window.addEventListener('focus', () => { focusBlocked = false; syncGameplay(); });
+  document.addEventListener('visibilitychange', () => { persist(); syncGameplay(); });
+  document.addEventListener('click', persist);
+  canvas.addEventListener('pointerdown', persist);
+  document.getElementById('btn-mute').textContent = window.SFX.userMuted ? '🔇' : '🔊';
+  if (validRun(meta.run)) document.getElementById('btn-play').textContent = '▶ CONTINUE SAVED RUN';
 
   let lastT = performance.now();
   function loop(now) {
     const dt = Math.min(0.05, (now - lastT) / 1000);
-    lastT = now; update(dt); render();
+    lastT = now;
+    const lastPhase = state?.phase;
+    update(dt);
+    saveElapsed += Math.max(0,dt);
+    if (state && (lastPhase !== state.phase || saveElapsed >= 1)) { persist(); saveElapsed = 0; }
+    render();
     requestAnimationFrame(loop);
   }
   window.GameSDK.init();

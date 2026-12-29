@@ -100,14 +100,14 @@ a:hover { text-decoration: underline; }
 }
 
 /* Player Stage */
-.player-layout { display: grid; grid-template-columns: 1fr 300px; gap: 18px; margin-bottom: 32px; align-items: start; }
-.player-main { background: var(--surface); border: 1px solid var(--border); border-radius: 16px; overflow: hidden; }
+.player-layout { display: grid; grid-template-columns: minmax(0, 1fr) 300px; gap: 18px; margin-bottom: 32px; align-items: start; }
+.player-main { min-width: 0; background: var(--surface); border: 1px solid var(--border); border-radius: 16px; overflow: hidden; }
 .player-toolbar {
-  display: flex; align-items: center; justify-content: space-between;
+  display: flex; flex-wrap: wrap; gap: 8px; align-items: center; justify-content: space-between;
   padding: 10px 14px; background: rgba(0,0,0,0.35); border-bottom: 1px solid var(--border);
 }
 .toolbar-genre { font-size: 11px; color: var(--gold); margin-left: 8px; font-weight: 800; }
-.toolbar-actions { display: flex; gap: 8px; }
+.toolbar-actions { display: flex; flex-wrap: wrap; gap: 8px; min-width: 0; }
 .tool-btn {
   padding: 6px 12px; border-radius: 8px; border: 1px solid var(--border);
   background: var(--card); color: #fff; font-size: 12px; font-weight: 800; cursor: pointer;
@@ -153,8 +153,22 @@ a:hover { text-decoration: underline; }
 .footer-links { display: flex; gap: 16px; flex-wrap: wrap; }
 
 @media (max-width: 960px) {
-  .game-grid, .guide-grid { grid-template-columns: 1fr; }
-  .player-layout { grid-template-columns: 1fr; }
+  .game-grid, .guide-grid { grid-template-columns: minmax(0, 1fr); }
+  .player-layout { grid-template-columns: minmax(0, 1fr); }
   .iframe-wrap { aspect-ratio: 4 / 3; min-height: 460px; }
   .hero h1 { font-size: 26px; }
+}
+
+/* Keep the navigation and toolbar within narrow portrait viewports. */
+#games, #play-stage, #guides { scroll-margin-top: 90px; }
+@media (max-width: 640px) {
+  .header-inner { flex-wrap: wrap; gap: 8px; padding: 8px 18px; }
+  .main-nav { flex-wrap: wrap; gap: 6px 14px; font-size: 12px; min-width: 0; }
+  .logo { font-size: 15px; }
+  .logo-badge { flex-shrink: 0; }
+  .player-toolbar > div { min-width: 0; max-width: 100%; }
+  .toolbar-genre { display: block; margin-left: 0; }
+  .toolbar-actions .tool-btn { max-width: 100%; overflow-wrap: anywhere; }
+  .ad-leaderboard { min-height: 50px; height: auto; padding: 8px; }
+  #games, #play-stage, #guides { scroll-margin-top: 105px; }
 }

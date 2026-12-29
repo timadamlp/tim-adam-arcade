@@ -63,27 +63,69 @@
   };
 
   let current = 'dragon-hoard';
+  let interacted = false;
   const frame = document.getElementById('game-frame');
   const titleEl = document.getElementById('active-game-title');
   const genreEl = document.getElementById('active-game-genre');
 
-  function selectGame(id, scroll = false) {
-    if (!GAMES[id]) return;
-    current = id;
-    const g = GAMES[id];
-    frame.src = g.src;
-    titleEl.textContent = g.title;
-    genreEl.textContent = g.genre;
-    const pgBtn = document.getElementById('btn-playgama-live');
-    if (pgBtn && g.playgama) pgBtn.href = g.playgama;
+  function markInteraction() { interacted = true; }
+  function bindFrameInput() {
+    // Same-origin game documents. Tracking input is only a conservative
+    // warning signal; it does not inspect the player's actual save data.
+    try {
+      const doc = frame.contentDocument;
+      if (doc) {
+        doc.addEventListener('pointerdown', markInteraction, true);
+        doc.addEventListener('keydown', markInteraction, true);
+        doc.addEventListener('touchstart', markInteraction, { passive: true, capture: true });
+      }
+    } catch (_) { /* A future cross-origin embed may restrict access. */ }
+  }
+  frame.addEventListener('load', bindFrameInput);
+  bindFrameInput();
+  window.addEventListener('blur', () => {
+    if (document.activeElement === frame) markInteraction();
+  });
 
-    document.querySelectorAll('.game-card, .quick-btn').forEach((el) => {
-      el.classList.toggle('active', el.dataset.game === id);
-    });
+  function mayLeaveGame(action) {
+    if (!interacted) return true;
+    return window.confirm(action + '? Unsaved progress in the current game may be lost.');
+  }
+
+  function showStage(scroll) {
     if (scroll) {
       document.getElementById('play-stage').scrollIntoView({ behavior: 'smooth', block: 'start' });
     }
   }
+
+  function syncSelection() {
+    const g = GAMES[current];
+    titleEl.textContent = g.title;
+    genreEl.textContent = g.genre;
+    frame.title = 'Play ' + g.title;
+    const pgBtn = document.getElementById('btn-playgama-live');
+    if (pgBtn && g.playgama) pgBtn.href = g.playgama;
+    document.querySelectorAll('.game-card, .quick-btn').forEach((el) => {
+      const active = el.dataset.game === current;
+      el.classList.toggle('active', active);
+      if (el.matches('button')) el.setAttribute('aria-pressed', String(active));
+      const cardButton = el.querySelector('.play-card-btn');
+      if (cardButton) cardButton.setAttribute('aria-pressed', String(active));
+    });
+  }
+
+  function selectGame(id, scroll = false) {
+    if (!GAMES[id]) return;
+    // Clicking the selected card must not reload a running game.
+    if (id === current) { showStage(scroll); return; }
+    if (!mayLeaveGame('Switch games')) return;
+    current = id;
+    interacted = false;
+    frame.src = GAMES[id].src;
+    syncSelection();
+    showStage(scroll);
+  }
+  syncSelection();
 
   document.querySelectorAll('.game-card').forEach((card) => {
     card.addEventListener('click', () => selectGame(card.dataset.game, true));
@@ -93,12 +135,23 @@
   });
 
   document.getElementById('btn-reload').addEventListener('click', () => {
+    if (!window.confirm('Reload the current game? Unsaved progress may be lost.')) return;
+    interacted = false;
     frame.src = GAMES[current].src;
   });
 
-  document.getElementById('btn-fullscreen').addEventListener('click', () => {
+  const fullscreenButton = document.getElementById('btn-fullscreen');
+  fullscreenButton.addEventListener('click', () => {
     const wrap = document.getElementById('iframe-wrap');
-    if (wrap.requestFullscreen) wrap.requestFullscreen();
-    else if (wrap.webkitRequestFullscreen) wrap.webkitRequestFullscreen();
+    try {
+      const request = wrap.requestFullscreen ? wrap.requestFullscreen() :
+        wrap.webkitRequestFullscreen ? wrap.webkitRequestFullscreen() : null;
+      if (request && typeof request.catch === 'function') request.catch(() => {
+        window.alert('Fullscreen is unavailable in this browser.');
+      });
+      else if (!wrap.requestFullscreen && !wrap.webkitRequestFullscreen) {
+        window.alert('Fullscreen is unavailable in this browser.');
+      }
+    } catch (_) { window.alert('Fullscreen is unavailable in this browser.'); }
   });
 })();
