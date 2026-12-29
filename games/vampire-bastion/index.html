@@ -1,0 +1,1059 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Vampire Bastion: Roguelike TD</title>
+  <meta name="description" content="Defend your central Gothic Crystal Bastion against endless 360-degree vampire swarms, evolve holy lightning, orbiting silver blades & solar novas, and slay Dracula bosses!" />
+  <script src="https://sdk.crazygames.com/crazygames-sdk-v3.js"></script>
+  <style>
+    :root {
+      --bg: #0c060e;
+      --panel: rgba(24, 11, 28, 0.96);
+      --border: rgba(255, 59, 92, 0.36);
+      --crimson: #ff3b5c;
+      --gold: #ffd15c;
+      --holy: #63e6ff;
+      --purple: #c06cff;
+      --green: #38f29c;
+      --text: #fff3f6;
+      --muted: #b898a8;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; user-select: none; -webkit-user-select: none; }
+    html, body {
+      width: 100%; height: 100%; overflow: hidden;
+      background: radial-gradient(circle at 50% 45%, #260d24 0%, #0c060e 78%);
+      color: var(--text);
+      font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
+      touch-action: none;
+    }
+    #app { display: flex; flex-direction: column; width: 100vw; height: 100vh; overflow: hidden; position: relative; }
+
+    /* Top HUD */
+    #hud-top {
+      height: 44px; flex: 0 0 auto;
+      display: flex; align-items: center; justify-content: space-between;
+      gap: 6px; padding: 0 10px;
+      background: linear-gradient(180deg, rgba(22,9,24,0.98), rgba(14,6,18,0.92));
+      border-bottom: 1px solid var(--border);
+      z-index: 10;
+    }
+    .hud-group { display: flex; align-items: center; gap: 6px; min-width: 0; }
+    .stat-pill {
+      display: inline-flex; align-items: center; gap: 4px;
+      padding: 4px 9px; border-radius: 999px;
+      background: rgba(38, 16, 42, 0.92);
+      border: 1px solid rgba(255, 59, 92, 0.35);
+      font-size: 12px; font-weight: 800; white-space: nowrap;
+    }
+    .stat-pill.gold { color: var(--gold); border-color: rgba(255,209,92,0.5); }
+    .stat-pill.hp { color: #ff7a96; border-color: rgba(255,59,92,0.55); }
+    .stat-pill.wave { color: var(--holy); border-color: rgba(99,230,255,0.42); }
+    .buff-pill {
+      padding: 3px 8px; border-radius: 999px; font-size: 11px; font-weight: 800;
+      background: linear-gradient(135deg, #d98a00, #ffd15c); color: #1f1200; white-space: nowrap;
+    }
+    .hidden { display: none !important; }
+    .icon-btn {
+      height: 30px; padding: 0 8px; border-radius: 8px;
+      border: 1px solid rgba(184,152,168,0.32);
+      background: rgba(38, 16, 42, 0.9); color: var(--text);
+      font-size: 11px; font-weight: 700; cursor: pointer;
+      display: inline-flex; align-items: center; gap: 3px;
+    }
+    .icon-btn.active { background: rgba(255,209,92,0.2); border-color: var(--gold); color: var(--gold); }
+
+    /* Arena */
+    #arena-wrap { flex: 1 1 auto; min-height: 0; position: relative; width: 100%; overflow: hidden; }
+    #game-canvas { display: block; width: 100%; height: 100%; }
+
+    #ret-dock { position: absolute; left: 8px; top: 6px; z-index: 8; display: flex; gap: 5px; }
+    .ret-pill {
+      padding: 3px 8px; border-radius: 999px; font-size: 10.5px; font-weight: 800;
+      border: 1px solid rgba(255,209,92,0.45); background: rgba(24,11,28,0.92);
+      color: var(--gold); cursor: pointer;
+    }
+    .ret-pill.ready { background: linear-gradient(135deg, #d98a00, #ffd15c); color: #1f1200; animation: retPulse 1.2s infinite; }
+    @keyframes retPulse { 0%,100%{box-shadow:0 0 0 0 rgba(255,209,92,0.5)} 50%{box-shadow:0 0 0 6px rgba(255,209,92,0)} }
+
+    #boss-banner {
+      position: absolute; top: 6px; left: 50%; transform: translateX(-50%);
+      width: min(340px, 64%); padding: 4px 10px; border-radius: 10px;
+      background: rgba(42, 8, 22, 0.94); border: 1px solid rgba(255,59,92,0.75);
+      pointer-events: none; z-index: 6;
+    }
+    .boss-head { display: flex; justify-content: space-between; font-size: 10.5px; font-weight: 800; color: #ff85a0; margin-bottom: 3px; }
+    .boss-bar-bg { width: 100%; height: 6px; border-radius: 999px; background: rgba(255,255,255,0.14); overflow: hidden; }
+    .boss-bar-fill { height: 100%; width: 100%; background: linear-gradient(90deg, #ff3b5c, #ffd15c); transition: width 0.12s; }
+
+    #toast {
+      position: absolute; top: 8px; right: 10px; z-index: 25;
+      padding: 5px 11px; border-radius: 9px; font-size: 11.5px; font-weight: 700;
+      background: rgba(24, 11, 28, 0.96); border: 1px solid var(--crimson);
+      color: var(--text); pointer-events: none; opacity: 0; transform: translateY(-5px);
+      transition: opacity 0.2s, transform 0.2s;
+    }
+    #toast.show { opacity: 1; transform: translateY(0); }
+
+    /* Bottom Dock */
+    #dock-bottom {
+      height: 56px; flex: 0 0 auto;
+      display: flex; align-items: center; justify-content: space-between;
+      gap: 6px; padding: 6px 10px;
+      background: linear-gradient(0deg, rgba(14,6,18,0.98), rgba(24,11,28,0.94));
+      border-top: 1px solid var(--border);
+      z-index: 10;
+    }
+    .dock-left, .dock-right { display: flex; align-items: center; gap: 6px; flex-wrap: nowrap; }
+    .act-btn {
+      height: 40px; padding: 0 10px; border-radius: 10px; border: none;
+      font-size: 11px; font-weight: 800; cursor: pointer;
+      display: inline-flex; align-items: center; gap: 4px; white-space: nowrap;
+      transition: transform 0.1s, filter 0.15s;
+    }
+    .act-btn:hover { filter: brightness(1.08); }
+    .act-btn:active { transform: scale(0.96); }
+    .act-btn:disabled { opacity: 0.45; cursor: not-allowed; filter: none; }
+    .btn-pwr { background: linear-gradient(135deg, #ff3b5c, #c9184a); color: #fff; }
+    .btn-spd { background: linear-gradient(135deg, #63e6ff, #0077ff); color: #051326; }
+    .btn-wall { background: linear-gradient(135deg, #38f29c, #00b875); color: #041d12; }
+    .btn-ad { background: linear-gradient(135deg, #d98a00, #ffd15c); color: #1f1200; border: 1px solid rgba(255,235,160,0.65); }
+    .btn-ad.nova { background: linear-gradient(135deg, #ff5e3a, #ff2e88); color: #fff; border-color: rgba(255,200,140,0.65); }
+    .ad-tag { padding: 1px 4px; border-radius: 4px; background: rgba(0,0,0,0.28); font-size: 9px; font-weight: 900; }
+
+    /* Modals */
+    .overlay {
+      position: absolute; inset: 0; z-index: 30;
+      background: rgba(8, 3, 12, 0.84); backdrop-filter: blur(5px);
+      display: flex; align-items: center; justify-content: center; padding: 10px;
+    }
+    .panel {
+      width: min(460px, 95vw); max-height: calc(100vh - 14px); overflow-y: auto;
+      background: var(--panel); border: 1px solid var(--border);
+      border-radius: 16px; padding: 16px 18px; text-align: center;
+      box-shadow: 0 18px 50px rgba(0,0,0,0.75);
+    }
+    .panel h1 {
+      font-size: 25px; font-weight: 900;
+      background: linear-gradient(90deg, #ff3b5c, #ffd15c, #63e6ff);
+      -webkit-background-clip: text; -webkit-text-fill-color: transparent;
+      margin-bottom: 5px;
+    }
+    .panel h2 { font-size: 19px; font-weight: 900; color: var(--gold); margin-bottom: 6px; }
+    .panel p { font-size: 12.5px; color: var(--muted); line-height: 1.4; margin-bottom: 12px; }
+    .tag-row { display: flex; justify-content: center; gap: 7px; margin-bottom: 8px; flex-wrap: wrap; }
+    .tag { padding: 3px 9px; border-radius: 999px; font-size: 11px; font-weight: 800; background: rgba(255,59,92,0.16); border: 1px solid rgba(255,59,92,0.45); color: #ff85a0; }
+    .how-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 7px; margin-bottom: 12px; }
+    .how-card { background: rgba(38,16,42,0.82); border: 1px solid rgba(255,255,255,0.08); border-radius: 10px; padding: 8px 6px; font-size: 11px; color: var(--text); }
+    .how-card strong { display: block; color: var(--gold); margin-bottom: 2px; font-size: 11.5px; }
+    .modal-actions { display: flex; flex-direction: column; gap: 7px; }
+    .modal-btn { width: 100%; height: 40px; border-radius: 10px; border: none; font-size: 13.5px; font-weight: 800; cursor: pointer; }
+    .modal-btn.primary { background: linear-gradient(135deg, #ff3b5c, #ff8500); color: #fff; }
+    .modal-btn.secondary { background: rgba(255,255,255,0.09); color: var(--text); border: 1px solid rgba(255,255,255,0.18); }
+    .evo-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 7px; margin-bottom: 10px; }
+    .evo-card { background: rgba(38,16,42,0.94); border: 1px solid rgba(255,209,92,0.38); border-radius: 11px; padding: 9px 7px; cursor: pointer; }
+    .evo-card:hover { border-color: var(--holy); transform: translateY(-2px); }
+    .evo-icon { font-size: 21px; margin-bottom: 3px; }
+    .evo-name { font-size: 11.5px; font-weight: 800; color: var(--gold); margin-bottom: 2px; }
+    .evo-desc { font-size: 10.5px; color: var(--muted); }
+    .go-stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 7px; margin-bottom: 11px; }
+    .go-stats div { background: rgba(38,16,42,0.85); border-radius: 9px; padding: 7px 5px; }
+    .go-stats span { display: block; font-size: 10.5px; color: var(--muted); }
+    .go-stats strong { font-size: 16px; color: var(--gold); }
+    .daily-grid { display: grid; grid-template-columns: repeat(7, 1fr); gap: 4px; margin-bottom: 10px; }
+    .daily-cell { padding: 5px 2px; border-radius: 7px; font-size: 10px; font-weight: 700; background: rgba(38,16,42,0.85); border: 1px solid rgba(255,255,255,0.1); }
+    .daily-cell.today { border-color: var(--gold); background: rgba(255,209,92,0.2); color: var(--gold); }
+    .daily-cell.done { opacity: 0.45; }
+
+    /* Compact Landscape Iframe Adaptation (800x450, 640x360, 620x349) */
+    @media (max-height: 520px), (max-width: 860px) {
+      #hud-top { height: 36px; padding: 0 8px; }
+      .stat-pill { padding: 2px 7px; font-size: 11px; }
+      .icon-btn { height: 26px; padding: 0 6px; font-size: 10.5px; }
+      #dock-bottom { height: 46px; padding: 4px 7px; gap: 4px; }
+      .dock-left, .dock-right { gap: 4px; }
+      .act-btn { height: 34px; padding: 0 7px; font-size: 10px; gap: 3px; }
+      .panel { padding: 12px 14px; }
+      .panel h1 { font-size: 20px; }
+      .modal-btn { height: 35px; font-size: 12px; }
+    }
+    @media (max-height: 390px), (max-width: 720px) {
+      #hud-top { height: 32px; gap: 4px; padding: 0 6px; }
+      .stat-pill { padding: 2px 6px; font-size: 10px; }
+      .icon-btn { height: 24px; padding: 0 5px; font-size: 10px; }
+      #dock-bottom { height: 42px; padding: 3px 5px; gap: 3px; }
+      .dock-left, .dock-right { gap: 3px; }
+      .act-btn { height: 32px; padding: 0 5px; font-size: 9px; border-radius: 7px; gap: 2px; }
+      .ad-tag { padding: 1px 3px; font-size: 8px; }
+      .panel { padding: 10px 12px; border-radius: 12px; }
+      .panel h1 { font-size: 18px; }
+      .how-card { padding: 5px 4px; font-size: 10px; }
+      .modal-btn { height: 32px; font-size: 11px; }
+    }
+    @media (max-width: 560px) and (orientation: portrait) {
+      #dock-bottom { height: auto; flex-wrap: wrap; justify-content: center; padding: 6px; }
+      .dock-left, .dock-right { flex-wrap: wrap; justify-content: center; }
+    }
+  </style>
+</head>
+<body>
+  <div id="app">
+    <header id="hud-top">
+      <div class="hud-group">
+        <div class="stat-pill wave">🌙 WAVE <span id="hud-wave">1</span></div>
+        <div class="stat-pill gold">🪙 <span id="hud-gold">80</span></div>
+        <div class="stat-pill hp">❤️ <span id="hud-hp">100</span>/<span id="hud-maxhp">100</span></div>
+        <span id="hud-2x" class="buff-pill hidden">⚡ 2X <span id="hud-2x-t">0:00</span></span>
+      </div>
+      <div class="hud-group">
+        <button id="btn-speed" class="icon-btn">⏩ 1x</button>
+        <button id="btn-mute" class="icon-btn">🔊</button>
+        <button id="btn-pause" class="icon-btn">⏸</button>
+      </div>
+    </header>
+
+    <main id="arena-wrap">
+      <canvas id="game-canvas"></canvas>
+      <div id="ret-dock">
+        <button id="ret-daily-btn" class="ret-pill">📅 Daily</button>
+        <button id="ret-chest-btn" class="ret-pill">🎁 1m Chest (60s)</button>
+      </div>
+      <div id="boss-banner" class="hidden">
+        <div class="boss-head">
+          <span id="boss-name">🧛 COUNT DRACULA</span>
+          <span id="boss-hp-text">100%</span>
+        </div>
+        <div class="boss-bar-bg"><div id="boss-bar-fill" class="boss-bar-fill"></div></div>
+      </div>
+      <div id="toast"></div>
+    </main>
+
+    <footer id="dock-bottom">
+      <div class="dock-left">
+        <button id="btn-pwr" class="act-btn btn-pwr">⚔️ DMG (🪙<span id="cost-pwr">30</span>)</button>
+        <button id="btn-spd" class="act-btn btn-spd">⚡ RATE (🪙<span id="cost-spd">35</span>)</button>
+        <button id="btn-wall" class="act-btn btn-wall">🛡️ HP (🪙<span id="cost-wall">30</span>)</button>
+      </div>
+      <div class="dock-right">
+        <button id="ad-btn-nova" class="act-btn btn-ad nova"><span class="ad-tag">▶ AD</span> SOLAR NOVA</button>
+        <button id="ad-btn-2x" class="act-btn btn-ad"><span class="ad-tag">▶ AD</span> 2X GOLD</button>
+        <button id="ad-btn-evo" class="act-btn btn-ad"><span class="ad-tag">▶ AD</span> +1 EVOLVE</button>
+      </div>
+    </footer>
+
+    <!-- Start Overlay -->
+    <div id="modal-start" class="overlay">
+      <div class="panel">
+        <div class="tag-row">
+          <span class="tag">GOTHIC ROGUELIKE TD</span>
+          <span class="tag">BEST WAVE: <strong id="best-wave">1</strong></span>
+        </div>
+        <h1>VAMPIRE BASTION: ROGUELIKE TD</h1>
+        <p>Defend your central <strong>Crystal Bastion</strong> against endless 360° vampire hordes! Auto-fire or aim with mouse/touch, evolve holy weapons &amp; slay Dracula Bosses!</p>
+        <div class="how-grid">
+          <div class="how-card"><strong>1. AUTO &amp; AIM</strong>Spire auto-shoots nearest foes; click/hold to focus targets!</div>
+          <div class="how-card"><strong>2. EVOLVE WEAPONS</strong>Draft Orbit Blades, Holy Lightning &amp; Frost Rings every 2 waves!</div>
+          <div class="how-card"><strong>3. UPGRADE SPIRE</strong>Spend blood gold on DMG, Fire Rate &amp; Bastion Walls!</div>
+        </div>
+        <div class="modal-actions">
+          <button id="btn-play" class="modal-btn primary">🦇 DEFEND THE BASTION</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Evolution 3-Choice Modal -->
+    <div id="modal-evo" class="overlay hidden">
+      <div class="panel">
+        <h2>✨ HOLY EVOLUTION DRAFT</h2>
+        <p>Choose 1 permanent bastion weapon evolution:</p>
+        <div id="evo-grid" class="evo-grid"></div>
+        <div class="modal-actions">
+          <button id="btn-ad-reroll" class="modal-btn btn-ad"><span class="ad-tag">▶ AD</span> REROLL 3 NEW EVOLUTIONS</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Pause Modal -->
+    <div id="modal-pause" class="overlay hidden">
+      <div class="panel">
+        <h2>PAUSED</h2>
+        <p>The blood moon stands still.</p>
+        <div class="modal-actions">
+          <button id="btn-resume" class="modal-btn primary">▶ RESUME DEFENSE</button>
+          <button id="btn-restart" class="modal-btn secondary">🔄 NEW RUN</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Game Over Modal -->
+    <div id="modal-gameover" class="overlay hidden">
+      <div class="panel">
+        <h2 style="color:#ff5b7a;">BASTION FALLEN!</h2>
+        <p>The nocturnal horde shattered your crystal spire.</p>
+        <div class="go-stats">
+          <div><span>Wave Reached</span><strong id="go-wave">1</strong></div>
+          <div><span>Vampires Slain</span><strong id="go-kills">0</strong></div>
+          <div><span>Evolutions</span><strong id="go-evos">0</strong></div>
+        </div>
+        <div class="modal-actions">
+          <button id="btn-ad-revive" class="modal-btn btn-ad nova"><span class="ad-tag">▶ AD</span> REVIVE BASTION (FULL HP + SOLAR NOVA!)</button>
+          <button id="btn-go-retry" class="modal-btn primary">🦇 PLAY AGAIN</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Daily Streak Modal -->
+    <div id="modal-daily" class="overlay hidden">
+      <div class="panel">
+        <h2>📅 BLOOD MOON SUPPLY</h2>
+        <p id="daily-sub">Claim your daily gold cache!</p>
+        <div id="daily-grid" class="daily-grid"></div>
+        <div class="modal-actions">
+          <button id="btn-daily-2x" class="modal-btn btn-ad"><span class="ad-tag">▶ AD</span> CLAIM 2X DAILY GOLD!</button>
+          <button id="btn-daily-claim" class="modal-btn primary">CLAIM 1X GOLD</button>
+          <button id="btn-daily-close" class="modal-btn secondary hidden">CLOSE</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+<script>
+/* CrazyGames SDK v3 Wrapper (swapped automatically by Playgama/GamePix builders) */
+(function () {
+  const STORAGE_KEY = 'vampire_bastion_roguelike_td_v1';
+  window.GameSDK = {
+    initialized: false,
+    isAdPlaying: false,
+    async init() {
+      if (window.CrazyGames && window.CrazyGames.SDK) {
+        try { await window.CrazyGames.SDK.init(); this.initialized = true; } catch (_) {}
+      }
+    },
+    gameplayStart() { if (this.initialized) try { window.CrazyGames.SDK.game.gameplayStart(); } catch (_) {} },
+    gameplayStop()  { if (this.initialized) try { window.CrazyGames.SDK.game.gameplayStop(); } catch (_) {} },
+    happytime()     { if (this.initialized) try { window.CrazyGames.SDK.game.happytime(); } catch (_) {} },
+    requestMidgameAd(onDone) {
+      if (this.isAdPlaying) { if (onDone) onDone(); return; }
+      if (!this.initialized || !window.CrazyGames?.SDK?.ad) { if (onDone) onDone(); return; }
+      this.isAdPlaying = true;
+      const prev = window.SFX ? window.SFX.muted : false;
+      if (window.SFX) window.SFX.setTempMute(true);
+      const done = () => { this.isAdPlaying = false; if (window.SFX) window.SFX.setTempMute(false, prev); if (onDone) onDone(); };
+      try { window.CrazyGames.SDK.ad.requestAd('midgame', { adFinished: done, adError: done }); } catch (_) { done(); }
+    },
+    requestRewardedAd(onReward, onCancel) {
+      if (this.isAdPlaying) return;
+      this.gameplayStop();
+      if (!this.initialized || !window.CrazyGames?.SDK?.ad) {
+        if (onReward) onReward();
+        this.gameplayStart();
+        return;
+      }
+      this.isAdPlaying = true;
+      const prev = window.SFX ? window.SFX.muted : false;
+      if (window.SFX) window.SFX.setTempMute(true);
+      try {
+        window.CrazyGames.SDK.ad.requestAd('rewarded', {
+          adFinished: () => { this.isAdPlaying = false; if (window.SFX) window.SFX.setTempMute(false, prev); if (onReward) onReward(); this.gameplayStart(); },
+          adError: () => { this.isAdPlaying = false; if (window.SFX) window.SFX.setTempMute(false, prev); if (onCancel) onCancel(); this.gameplayStart(); }
+        });
+      } catch (_) {
+        this.isAdPlaying = false; if (window.SFX) window.SFX.setTempMute(false, prev); if (onReward) onReward(); this.gameplayStart();
+      }
+    },
+    save(data) { try { localStorage.setItem(STORAGE_KEY, JSON.stringify(data)); } catch (_) {} },
+    load() { try { return JSON.parse(localStorage.getItem(STORAGE_KEY) || '{}'); } catch (_) { return {}; } }
+  };
+})();
+
+/* Procedural Web Audio SFX */
+(function () {
+  let ctx = null;
+  window.SFX = {
+    muted: false, platformMuted: false, userMuted: false,
+    ensure() {
+      if (!ctx) { const AC = window.AudioContext || window.webkitAudioContext; if (AC) ctx = new AC(); }
+      if (ctx && ctx.state === 'suspended') ctx.resume().catch(() => {});
+    },
+    isSilent() { return this.muted || this.platformMuted || this.userMuted; },
+    setPlatformMute(m) { this.platformMuted = !!m; },
+    setTempMute(temp, prev) { this.muted = temp ? true : !!prev; },
+    tone(f1, f2, dur, type = 'sine', vol = 0.08, delay = 0) {
+      if (this.isSilent()) return;
+      this.ensure(); if (!ctx) return;
+      const now = ctx.currentTime + delay;
+      const o = ctx.createOscillator(), g = ctx.createGain();
+      o.type = type; o.frequency.setValueAtTime(f1, now);
+      if (f2 !== f1) o.frequency.exponentialRampToValueAtTime(Math.max(30, f2), now + dur);
+      g.gain.setValueAtTime(vol, now); g.gain.exponentialRampToValueAtTime(0.001, now + dur);
+      o.connect(g); g.connect(ctx.destination);
+      o.start(now); o.stop(now + dur + 0.01);
+    },
+    shoot() { this.tone(680, 320, 0.055, 'triangle', 0.045); },
+    zap() { this.tone(920, 260, 0.09, 'sawtooth', 0.055); },
+    nova() { this.tone(200, 48, 0.28, 'sawtooth', 0.12); },
+    buy() { this.tone(440, 680, 0.08, 'triangle', 0.08); },
+    victory() { [523, 659, 784, 1046].forEach((n, i) => this.tone(n, n, 0.16, 'triangle', 0.09, i * 0.07)); },
+    hurt() { this.tone(180, 65, 0.2, 'sawtooth', 0.11); }
+  };
+})();
+
+/* Main Engine: Vampire Bastion: Roguelike TD */
+(function () {
+  const canvas = document.getElementById('game-canvas');
+  const ctx = canvas.getContext('2d');
+  const wrap = document.getElementById('arena-wrap');
+  const W = 960, H = 480, CX = W / 2, CY = H / 2;
+  let scale = 1, offX = 0, offY = 0;
+
+  const EVOS = [
+    { id: 'multi', icon: '🏹', name: 'Twin Silver Bolts', desc: '+1 Extra Bolt per Shot' },
+    { id: 'blade', icon: '🌀', name: 'Orbiting Blades',   desc: '+1 Spinning Silver Sawblade' },
+    { id: 'zap',   icon: '⚡', name: 'Holy Lightning',    desc: 'Auto Chain-Lightning Strike!' },
+    { id: 'frost', icon: '❄️', name: 'Garlic Frost Ring', desc: 'Periodic Slow & AOE Pulse!' },
+    { id: 'crit',  icon: '💥', name: 'Vampire Hunter',    desc: '+22% Chance for 2x Crit' },
+    { id: 'gold',  icon: '🪙', name: 'Blood Harvest',     desc: '+30% Gold from Kills & Waves' }
+  ];
+  const BOSS_NAMES = ['COUNT DRACULA', 'CRIMSON REAPER', 'NOSFERATU LORD', 'BLOOD EMPRESS', 'NIGHT OVERLORD'];
+
+  let meta = Object.assign({ bestWave: 1, streakDay: 0, lastClaim: '', sessionSec: 0, claimedMilestones: {} }, window.GameSDK.load());
+  let state = null;
+  let pointerAim = null; // { x, y, down }
+  let toastTimer = null;
+
+  function showToast(msg) {
+    const el = document.getElementById('toast');
+    el.textContent = msg; el.classList.add('show');
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => el.classList.remove('show'), 2100);
+  }
+
+  function initRun() {
+    state = {
+      phase: 'playing',
+      wave: 1,
+      gold: 80,
+      hp: 100,
+      maxHp: 100,
+      kills: 0,
+      evoCount: 0,
+      speed: 1,
+      revived: false,
+      ad2xLeft: 0,
+      pwrLvl: 1, spdLvl: 1, wallLvl: 1,
+      bolts: 1, blades: 1, zapLvl: 0, frostLvl: 0, crit: 0.08, goldMult: 1,
+      bladeAngle: 0,
+      spireAngle: 0,
+      timers: { shoot: 0, zap: 1.5, frost: 2.5, spawn: 0.3 },
+      waveActive: false,
+      wavePause: 1.2,
+      spawnQueue: [],
+      enemies: [],
+      bullets: [],
+      lightnings: [],
+      novas: [],
+      particles: [],
+      floats: [],
+      shake: 0
+    };
+    updateHUD();
+    startWave();
+  }
+
+  function getPwrCost()  { return Math.round(30 * Math.pow(1.36, state.pwrLvl - 1)); }
+  function getSpdCost()  { return Math.round(35 * Math.pow(1.38, state.spdLvl - 1)); }
+  function getWallCost() { return Math.round(30 * Math.pow(1.35, state.wallLvl - 1)); }
+
+  function startWave() {
+    state.waveActive = true;
+    const w = state.wave;
+    const isBoss = w % 5 === 0;
+    const count = isBoss ? 12 + Math.min(20, w) : 10 + Math.min(34, Math.floor(w * 2.2));
+    const baseHp = 26 * Math.pow(1.22, w - 1);
+    const q = [];
+    for (let i = 0; i < count; i++) {
+      let type = 'bat';
+      if (w >= 2 && i % 3 === 1) type = 'ghoul';
+      if (w >= 4 && i % 5 === 2) type = 'knight';
+      const mult = type === 'knight' ? 2.1 : (type === 'ghoul' ? 1.3 : 0.8);
+      const spd = type === 'bat' ? 76 : (type === 'ghoul' ? 58 : 42);
+      q.push({
+        type, hp: Math.round(baseHp * mult), maxHp: Math.round(baseHp * mult),
+        spd: spd + Math.min(28, w * 1.1), dmg: type === 'knight' ? 14 : 8,
+        r: type === 'knight' ? 16 : (type === 'ghoul' ? 13 : 10),
+        reward: Math.round(5 + w * 1.2), boss: false, delay: Math.max(0.18, 0.55 - w * 0.02)
+      });
+    }
+    if (isBoss) {
+      const bhp = Math.round(baseHp * 13);
+      q.push({
+        type: 'boss', name: BOSS_NAMES[(Math.floor(w / 5) - 1) % BOSS_NAMES.length],
+        hp: bhp, maxHp: bhp, spd: 34 + Math.min(12, w * 0.35), dmg: 26,
+        r: 26, reward: Math.round(80 + w * 16), boss: true, delay: 0.8
+      });
+      showToast(`🧛 BOSS WAVE ${w}: ${q[q.length - 1].name}!`);
+    }
+    state.spawnQueue = q;
+    state.timers.spawn = 0.2;
+    updateHUD();
+  }
+
+  function spawnEnemyFromEdge(spec) {
+    const side = Math.floor(Math.random() * 4);
+    let x = 0, y = 0;
+    if (side === 0) { x = Math.random() * W; y = -20; }
+    else if (side === 1) { x = W + 20; y = Math.random() * H; }
+    else if (side === 2) { x = Math.random() * W; y = H + 20; }
+    else { x = -20; y = Math.random() * H; }
+    state.enemies.push(Object.assign({ x, y, slowTimer: 0, hitFlash: 0, dead: false }, spec));
+  }
+
+  function burst(x, y, color, count = 8) {
+    for (let i = 0; i < count; i++) {
+      const a = Math.random() * Math.PI * 2, sp = 45 + Math.random() * 140;
+      state.particles.push({ x, y, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp, r: 2 + Math.random() * 3, color, life: 0.35 + Math.random() * 0.2 });
+    }
+  }
+
+  function damageEnemy(e, dmg, slow = false) {
+    if (e.dead) return;
+    const crit = Math.random() < state.crit;
+    const finalDmg = Math.round(dmg * (crit ? 2 : 1));
+    e.hp -= finalDmg; e.hitFlash = 0.09;
+    if (slow) e.slowTimer = 2.2;
+    if (crit) state.floats.push({ x: e.x, y: e.y - 12, text: `${finalDmg}!`, color: '#ffd15c', life: 0.5 });
+    if (e.hp <= 0) {
+      e.dead = true; state.kills++;
+      const gain = Math.round(e.reward * state.goldMult * (state.ad2xLeft > 0 ? 2 : 1));
+      state.gold += gain;
+      burst(e.x, e.y, e.boss ? '#ff3b5c' : '#c06cff', e.boss ? 32 : 8);
+      if (e.boss) { state.shake = 15; window.SFX.nova(); }
+      updateHUD();
+    }
+  }
+
+  function onWaveCleared() {
+    state.waveActive = false;
+    const bonus = Math.round((25 + state.wave * 9) * state.goldMult * (state.ad2xLeft > 0 ? 2 : 1));
+    state.gold += bonus;
+    if (state.wave > (meta.bestWave || 1)) { meta.bestWave = state.wave; window.GameSDK.save(meta); }
+    window.SFX.victory();
+    showToast(`🌙 Wave ${state.wave} Cleared! +🪙${bonus}`);
+    const cleared = state.wave;
+    state.wave++;
+    state.wavePause = 1.6;
+    updateHUD();
+
+    if (cleared % 2 === 0) {
+      openEvoModal();
+    } else if (cleared % 5 === 0) {
+      window.GameSDK.happytime();
+      window.GameSDK.gameplayStop();
+      setTimeout(() => { if (state && state.phase === 'playing') window.GameSDK.gameplayStart(); }, 400);
+    }
+  }
+
+  function openEvoModal() {
+    state.phase = 'evo';
+    window.GameSDK.gameplayStop();
+    renderEvos();
+    document.getElementById('modal-evo').classList.remove('hidden');
+  }
+
+  function renderEvos() {
+    const picks = [...EVOS].sort(() => Math.random() - 0.5).slice(0, 3);
+    document.getElementById('evo-grid').innerHTML = picks.map((e) => `
+      <div class="evo-card" data-evo="${e.id}">
+        <div class="evo-icon">${e.icon}</div>
+        <div class="evo-name">${e.name}</div>
+        <div class="evo-desc">${e.desc}</div>
+      </div>
+    `).join('');
+  }
+
+  function applyEvo(id) {
+    state.evoCount++;
+    if (id === 'multi') state.bolts = Math.min(6, state.bolts + 1);
+    else if (id === 'blade') state.blades = Math.min(6, state.blades + 1);
+    else if (id === 'zap') state.zapLvl++;
+    else if (id === 'frost') state.frostLvl++;
+    else if (id === 'crit') state.crit = Math.min(0.7, state.crit + 0.22);
+    else if (id === 'gold') state.goldMult *= 1.3;
+    document.getElementById('modal-evo').classList.add('hidden');
+    state.phase = 'playing';
+    window.SFX.buy();
+    updateHUD();
+    window.GameSDK.gameplayStart();
+  }
+
+  function triggerGameOver() {
+    state.phase = 'gameover';
+    window.SFX.hurt();
+    window.GameSDK.gameplayStop();
+    document.getElementById('go-wave').textContent = state.wave;
+    document.getElementById('go-kills').textContent = state.kills;
+    document.getElementById('go-evos').textContent = state.evoCount;
+    document.getElementById('btn-ad-revive').classList.toggle('hidden', state.revived);
+    document.getElementById('modal-gameover').classList.remove('hidden');
+  }
+
+  function update(dt) {
+    if (!state || state.phase !== 'playing' || window.GameSDK.isAdPlaying) return;
+    const simDt = dt * state.speed;
+    if (state.shake > 0) state.shake = Math.max(0, state.shake - dt * 28);
+    if (state.ad2xLeft > 0) { state.ad2xLeft = Math.max(0, state.ad2xLeft - dt); updateBuffPill(); }
+
+    // Spawn enemies
+    if (state.waveActive) {
+      if (state.spawnQueue.length > 0) {
+        state.timers.spawn -= simDt;
+        if (state.timers.spawn <= 0) {
+          const item = state.spawnQueue.shift();
+          spawnEnemyFromEdge(item);
+          state.timers.spawn = item.delay;
+        }
+      } else if (state.enemies.length === 0) {
+        onWaveCleared();
+        return;
+      }
+    } else {
+      state.wavePause -= dt;
+      if (state.wavePause <= 0) startWave();
+    }
+
+    const baseDmg = 18 * Math.pow(1.24, state.pwrLvl - 1);
+    const fireRate = 1.9 * Math.pow(1.18, state.spdLvl - 1);
+
+    // Bastion Silver Bolt Shooting (auto-target nearest OR manual aim)
+    state.timers.shoot -= simDt;
+    if (state.timers.shoot <= 0 && (state.enemies.length > 0 || (pointerAim && pointerAim.down))) {
+      let aimAngle = state.spireAngle;
+      if (pointerAim && pointerAim.down) {
+        aimAngle = Math.atan2(pointerAim.y - CY, pointerAim.x - CX);
+      } else {
+        let best = null, bd = Infinity;
+        for (const e of state.enemies) {
+          if (e.dead) continue;
+          const d = (e.x - CX) ** 2 + (e.y - CY) ** 2;
+          if (d < bd) { bd = d; best = e; }
+        }
+        if (best) aimAngle = Math.atan2(best.y - CY, best.x - CX);
+      }
+      state.spireAngle = aimAngle;
+      state.timers.shoot = 1 / fireRate;
+      const spread = 0.14;
+      for (let i = 0; i < state.bolts; i++) {
+        const a = aimAngle + (i - (state.bolts - 1) / 2) * spread;
+        state.bullets.push({ x: CX + Math.cos(a) * 26, y: CY + Math.sin(a) * 26, vx: Math.cos(a) * 520, vy: Math.sin(a) * 520, dmg: baseDmg, r: 4.5, life: 1.4 });
+      }
+      window.SFX.shoot();
+    }
+
+    // Orbiting Silver Blades
+    state.bladeAngle += simDt * 3.2;
+    const bladeDist = 78;
+    for (let b = 0; b < state.blades; b++) {
+      const a = state.bladeAngle + (Math.PI * 2 * b) / state.blades;
+      const bx = CX + Math.cos(a) * bladeDist, by = CY + Math.sin(a) * bladeDist;
+      for (const e of state.enemies) {
+        if (!e.dead && Math.hypot(e.x - bx, e.y - by) <= e.r + 13) {
+          damageEnemy(e, baseDmg * 0.65 * simDt * 10);
+        }
+      }
+    }
+
+    // Holy Lightning Evolution
+    if (state.zapLvl > 0) {
+      state.timers.zap -= simDt;
+      if (state.timers.zap <= 0 && state.enemies.length > 0) {
+        state.timers.zap = Math.max(0.75, 2.2 - state.zapLvl * 0.25);
+        const targets = state.enemies.filter((e) => !e.dead).slice(0, 2 + state.zapLvl);
+        let px = CX, py = CY;
+        for (const t of targets) {
+          state.lightnings.push({ x1: px, y1: py, x2: t.x, y2: t.y, life: 0.16 });
+          damageEnemy(t, baseDmg * (1.4 + state.zapLvl * 0.35));
+          px = t.x; py = t.y;
+        }
+        window.SFX.zap();
+      }
+    }
+
+    // Garlic Frost Ring Evolution
+    if (state.frostLvl > 0) {
+      state.timers.frost -= simDt;
+      if (state.timers.frost <= 0) {
+        state.timers.frost = Math.max(1.8, 3.6 - state.frostLvl * 0.3);
+        const rad = 135 + state.frostLvl * 28;
+        state.novas.push({ x: CX, y: CY, r: 28, maxR: rad, color: '#63e6ff', life: 0.38 });
+        for (const e of state.enemies) {
+          if (!e.dead && Math.hypot(e.x - CX, e.y - CY) <= rad) {
+            damageEnemy(e, baseDmg * (0.9 + state.frostLvl * 0.3), true);
+          }
+        }
+      }
+    }
+
+    // Move bullets
+    for (let i = state.bullets.length - 1; i >= 0; i--) {
+      const b = state.bullets[i];
+      b.x += b.vx * simDt; b.y += b.vy * simDt; b.life -= simDt;
+      let hit = false;
+      for (const e of state.enemies) {
+        if (!e.dead && Math.hypot(e.x - b.x, e.y - b.y) <= e.r + b.r) {
+          damageEnemy(e, b.dmg);
+          hit = true; break;
+        }
+      }
+      if (hit || b.life <= 0) state.bullets.splice(i, 1);
+    }
+
+    // Move enemies toward Bastion
+    let activeBoss = null;
+    for (let i = state.enemies.length - 1; i >= 0; i--) {
+      const e = state.enemies[i];
+      if (e.dead) { state.enemies.splice(i, 1); continue; }
+      if (e.hitFlash > 0) e.hitFlash -= dt;
+      if (e.slowTimer > 0) e.slowTimer -= simDt;
+      const dx = CX - e.x, dy = CY - e.y, d = Math.hypot(dx, dy);
+      const spd = e.spd * (e.slowTimer > 0 ? 0.55 : 1);
+      if (d <= e.r + 34) {
+        state.hp = Math.max(0, state.hp - e.dmg);
+        state.shake = e.boss ? 16 : 8;
+        window.SFX.hurt();
+        if (!e.boss) state.enemies.splice(i, 1);
+        else { e.x -= (dx / d) * 60; e.y -= (dy / d) * 60; }
+        updateHUD();
+        if (state.hp <= 0) { triggerGameOver(); return; }
+        continue;
+      }
+      e.x += (dx / d) * spd * simDt;
+      e.y += (dy / d) * spd * simDt;
+      if (e.boss) activeBoss = e;
+    }
+
+    const bBanner = document.getElementById('boss-banner');
+    if (activeBoss) {
+      bBanner.classList.remove('hidden');
+      const pct = Math.max(0, Math.round((activeBoss.hp / activeBoss.maxHp) * 100));
+      document.getElementById('boss-name').textContent = `🧛 ${activeBoss.name}`;
+      document.getElementById('boss-hp-text').textContent = `${pct}%`;
+      document.getElementById('boss-bar-fill').style.width = `${pct}%`;
+    } else bBanner.classList.add('hidden');
+
+    for (let i = state.lightnings.length - 1; i >= 0; i--) { state.lightnings[i].life -= dt; if (state.lightnings[i].life <= 0) state.lightnings.splice(i, 1); }
+    for (let i = state.novas.length - 1; i >= 0; i--) { const n = state.novas[i]; n.r += (n.maxR - n.r) * Math.min(1, dt * 11); n.life -= dt; if (n.life <= 0) state.novas.splice(i, 1); }
+    for (let i = state.particles.length - 1; i >= 0; i--) { const p = state.particles[i]; p.x += p.vx * dt; p.y += p.vy * dt; p.life -= dt; if (p.life <= 0) state.particles.splice(i, 1); }
+    for (let i = state.floats.length - 1; i >= 0; i--) { const f = state.floats[i]; f.y -= 26 * dt; f.life -= dt; if (f.life <= 0) state.floats.splice(i, 1); }
+  }
+
+  function render() {
+    ctx.save();
+    ctx.clearRect(0, 0, canvas.width, canvas.height);
+    const dpr = window.devicePixelRatio || 1;
+    const cw = canvas.width / dpr, ch = canvas.height / dpr;
+    scale = Math.min(cw / W, ch / H);
+    offX = (cw - W * scale) / 2; offY = (ch - H * scale) / 2;
+    ctx.scale(dpr, dpr);
+    const sx = state && state.shake > 0 ? (Math.random() - 0.5) * state.shake : 0;
+    const sy = state && state.shake > 0 ? (Math.random() - 0.5) * state.shake : 0;
+    ctx.translate(offX + sx, offY + sy);
+    ctx.scale(scale, scale);
+
+    // Gothic Courtyard Rings
+    for (const r of [90, 185, 280]) {
+      ctx.beginPath(); ctx.arc(CX, CY, r, 0, Math.PI * 2);
+      ctx.strokeStyle = 'rgba(255, 59, 92, 0.1)'; ctx.lineWidth = 1.5; ctx.stroke();
+    }
+
+    if (state) {
+      // Novas
+      for (const n of state.novas) {
+        ctx.save(); ctx.globalAlpha = Math.max(0, n.life * 2.5);
+        ctx.beginPath(); ctx.arc(n.x, n.y, n.r, 0, Math.PI * 2);
+        ctx.strokeStyle = n.color; ctx.lineWidth = 5; ctx.stroke(); ctx.restore();
+      }
+
+      // Central Crystal Bastion
+      ctx.save(); ctx.translate(CX, CY);
+      const bg = ctx.createRadialGradient(0, 0, 8, 0, 0, 54);
+      bg.addColorStop(0, 'rgba(255, 59, 92, 0.55)'); bg.addColorStop(1, 'rgba(255, 59, 92, 0)');
+      ctx.fillStyle = bg; ctx.beginPath(); ctx.arc(0, 0, 54, 0, Math.PI * 2); ctx.fill();
+      ctx.beginPath(); ctx.arc(0, 0, 32, 0, Math.PI * 2);
+      ctx.fillStyle = '#1d0c24'; ctx.fill();
+      ctx.lineWidth = 3.5; ctx.strokeStyle = '#ff3b5c'; ctx.stroke();
+      // Turret pointer
+      ctx.save(); ctx.rotate(state.spireAngle);
+      ctx.fillStyle = '#63e6ff'; ctx.fillRect(6, -5, 28, 10);
+      ctx.restore();
+      ctx.font = '24px "Segoe UI Emoji", sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+      ctx.fillText('🏰', 0, 1);
+      ctx.restore();
+
+      // Orbiting Silver Blades
+      for (let b = 0; b < state.blades; b++) {
+        const a = state.bladeAngle + (Math.PI * 2 * b) / state.blades;
+        const bx = CX + Math.cos(a) * 78, by = CY + Math.sin(a) * 78;
+        ctx.save(); ctx.translate(bx, by); ctx.rotate(a * 3);
+        ctx.fillStyle = '#e0f7ff'; ctx.beginPath(); ctx.arc(0, 0, 9, 0, Math.PI * 2); ctx.fill();
+        ctx.strokeStyle = '#63e6ff'; ctx.lineWidth = 2.5; ctx.stroke();
+        ctx.restore();
+      }
+
+      // Enemies
+      for (const e of state.enemies) {
+        ctx.save(); ctx.translate(e.x, e.y);
+        ctx.beginPath(); ctx.arc(0, 0, e.r, 0, Math.PI * 2);
+        ctx.fillStyle = e.hitFlash > 0 ? '#fff' : (e.boss ? '#ff1f5a' : (e.type === 'knight' ? '#ff8500' : (e.type === 'ghoul' ? '#c06cff' : '#ff4d6d')));
+        ctx.fill();
+        ctx.lineWidth = e.slowTimer > 0 ? 2.5 : 1.5;
+        ctx.strokeStyle = e.slowTimer > 0 ? '#63e6ff' : '#fff'; ctx.stroke();
+        const bw = e.r * 2.2;
+        ctx.fillStyle = 'rgba(0,0,0,0.6)'; ctx.fillRect(-bw / 2, -e.r - 8, bw, 4);
+        ctx.fillStyle = e.boss ? '#ffd15c' : '#ff3b5c'; ctx.fillRect(-bw / 2, -e.r - 8, bw * Math.max(0, e.hp / e.maxHp), 4);
+        ctx.restore();
+      }
+
+      // Lightnings
+      for (const l of state.lightnings) {
+        ctx.save(); ctx.globalAlpha = Math.min(1, l.life * 6);
+        ctx.strokeStyle = '#63e6ff'; ctx.lineWidth = 3;
+        ctx.beginPath(); ctx.moveTo(l.x1, l.y1); ctx.lineTo(l.x2, l.y2); ctx.stroke(); ctx.restore();
+      }
+
+      // Bullets
+      for (const b of state.bullets) {
+        ctx.beginPath(); ctx.arc(b.x, b.y, b.r, 0, Math.PI * 2);
+        ctx.fillStyle = '#ffd15c'; ctx.fill();
+      }
+
+      for (const p of state.particles) {
+        ctx.save(); ctx.globalAlpha = Math.max(0, p.life * 2);
+        ctx.fillStyle = p.color; ctx.beginPath(); ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2); ctx.fill(); ctx.restore();
+      }
+      for (const f of state.floats) {
+        ctx.save(); ctx.globalAlpha = Math.max(0, f.life);
+        ctx.fillStyle = f.color; ctx.font = 'bold 13px Segoe UI'; ctx.textAlign = 'center';
+        ctx.fillText(f.text, f.x, f.y); ctx.restore();
+      }
+    }
+    ctx.restore();
+  }
+
+  function clientToLogical(cx, cy) {
+    const r = canvas.getBoundingClientRect();
+    return { x: (cx - r.left - offX) / scale, y: (cy - r.top - offY) / scale };
+  }
+  canvas.addEventListener('pointerdown', (e) => {
+    window.SFX.ensure();
+    const pt = clientToLogical(e.clientX, e.clientY);
+    pointerAim = { x: pt.x, y: pt.y, down: true };
+  });
+  canvas.addEventListener('pointermove', (e) => {
+    if (!pointerAim || !pointerAim.down) return;
+    const pt = clientToLogical(e.clientX, e.clientY);
+    pointerAim.x = pt.x; pointerAim.y = pt.y;
+  });
+  window.addEventListener('pointerup', () => { if (pointerAim) pointerAim.down = false; });
+
+  function updateBuffPill() {
+    const pill = document.getElementById('hud-2x');
+    if (state && state.ad2xLeft > 0) {
+      pill.classList.remove('hidden');
+      const m = Math.floor(state.ad2xLeft / 60), s = Math.floor(state.ad2xLeft % 60).toString().padStart(2, '0');
+      document.getElementById('hud-2x-t').textContent = `${m}:${s}`;
+    } else pill.classList.add('hidden');
+  }
+
+  function updateHUD() {
+    if (!state) return;
+    document.getElementById('hud-wave').textContent = state.wave;
+    document.getElementById('hud-gold').textContent = state.gold;
+    document.getElementById('hud-hp').textContent = state.hp;
+    document.getElementById('hud-maxhp').textContent = state.maxHp;
+    const cp = getPwrCost(), cs = getSpdCost(), cw = getWallCost();
+    document.getElementById('cost-pwr').textContent = cp;
+    document.getElementById('cost-spd').textContent = cs;
+    document.getElementById('cost-wall').textContent = cw;
+    document.getElementById('btn-pwr').disabled = state.gold < cp;
+    document.getElementById('btn-spd').disabled = state.gold < cs;
+    document.getElementById('btn-wall').disabled = state.gold < cw;
+    updateBuffPill();
+  }
+
+  // Retention Module
+  const MILESTONES = [
+    { id: 'm1', sec: 60,  label: '1m Chest',  gold: 110 },
+    { id: 'm3', sec: 180, label: '3m Chest',  gold: 260 },
+    { id: 'm6', sec: 360, label: '6m Chest',  gold: 580 },
+    { id: 'm10', sec: 600, label: '10m Vault', gold: 1200 }
+  ];
+  const DAILY = [100, 160, 240, 360, 500, 720, 1100];
+  const todayStr = new Date().toISOString().slice(0, 10);
+
+  function updateRetentionUI() {
+    const dBtn = document.getElementById('ret-daily-btn');
+    const claimable = meta.lastClaim !== todayStr;
+    dBtn.classList.toggle('ready', claimable);
+    dBtn.textContent = claimable ? '📅 Daily Ready!' : '📅 Daily ✓';
+    const cBtn = document.getElementById('ret-chest-btn');
+    const nxt = MILESTONES.find((m) => !meta.claimedMilestones[m.id]);
+    if (!nxt) { cBtn.classList.remove('ready'); cBtn.textContent = '🏆 All Chests Claimed'; }
+    else if (meta.sessionSec >= nxt.sec) { cBtn.classList.add('ready'); cBtn.textContent = `🎁 Claim ${nxt.label}`; }
+    else { cBtn.classList.remove('ready'); cBtn.textContent = `🎁 ${nxt.label} (${nxt.sec - meta.sessionSec}s)`; }
+  }
+  setInterval(() => {
+    if (document.hidden) return;
+    meta.sessionSec = (meta.sessionSec || 0) + 1;
+    if (meta.sessionSec % 15 === 0) window.GameSDK.save(meta);
+    updateRetentionUI();
+  }, 1000);
+
+  function resizeCanvas() {
+    const rect = wrap.getBoundingClientRect();
+    const dpr = window.devicePixelRatio || 1;
+    canvas.width = Math.max(1, Math.floor(rect.width * dpr));
+    canvas.height = Math.max(1, Math.floor(rect.height * dpr));
+  }
+  new ResizeObserver(resizeCanvas).observe(wrap);
+  window.addEventListener('resize', resizeCanvas);
+  resizeCanvas();
+
+  // Bindings
+  document.getElementById('best-wave').textContent = meta.bestWave || 1;
+  document.getElementById('btn-play').addEventListener('click', () => {
+    window.SFX.ensure();
+    document.getElementById('modal-start').classList.add('hidden');
+    initRun();
+    window.GameSDK.gameplayStart();
+  });
+  document.getElementById('btn-pwr').addEventListener('click', () => {
+    const c = getPwrCost(); if (!state || state.gold < c) return;
+    state.gold -= c; state.pwrLvl++; window.SFX.buy(); showToast(`⚔️ Bolt Power Lv.${state.pwrLvl}!`); updateHUD();
+  });
+  document.getElementById('btn-spd').addEventListener('click', () => {
+    const c = getSpdCost(); if (!state || state.gold < c) return;
+    state.gold -= c; state.spdLvl++; window.SFX.buy(); showToast(`⚡ Fire Rate Lv.${state.spdLvl}!`); updateHUD();
+  });
+  document.getElementById('btn-wall').addEventListener('click', () => {
+    const c = getWallCost(); if (!state || state.gold < c) return;
+    state.gold -= c; state.wallLvl++; state.maxHp += 35; state.hp = Math.min(state.maxHp, state.hp + 45);
+    window.SFX.buy(); showToast(`🛡️ Bastion Walls Lv.${state.wallLvl}! (+45 HP)`); updateHUD();
+  });
+  document.getElementById('btn-speed').addEventListener('click', () => {
+    if (!state) return; state.speed = state.speed === 1 ? 2 : 1;
+    document.getElementById('btn-speed').textContent = `⏩ ${state.speed}x`;
+    document.getElementById('btn-speed').classList.toggle('active', state.speed === 2);
+  });
+  document.getElementById('btn-mute').addEventListener('click', () => {
+    window.SFX.userMuted = !window.SFX.userMuted;
+    document.getElementById('btn-mute').textContent = window.SFX.userMuted ? '🔇' : '🔊';
+  });
+  document.getElementById('btn-pause').addEventListener('click', () => {
+    if (!state || state.phase !== 'playing') return;
+    state.phase = 'paused'; window.GameSDK.gameplayStop();
+    document.getElementById('modal-pause').classList.remove('hidden');
+  });
+  document.getElementById('btn-resume').addEventListener('click', () => {
+    document.getElementById('modal-pause').classList.add('hidden');
+    if (state) state.phase = 'playing'; window.GameSDK.gameplayStart();
+  });
+  document.getElementById('btn-restart').addEventListener('click', () => {
+    document.getElementById('modal-pause').classList.add('hidden');
+    initRun(); window.GameSDK.gameplayStart();
+  });
+  document.getElementById('evo-grid').addEventListener('click', (e) => {
+    const card = e.target.closest('[data-evo]'); if (card) applyEvo(card.dataset.evo);
+  });
+  document.getElementById('btn-ad-reroll').addEventListener('click', () => {
+    window.GameSDK.requestRewardedAd(() => { window.SFX.buy(); renderEvos(); });
+  });
+  document.getElementById('btn-ad-revive').addEventListener('click', () => {
+    window.GameSDK.requestRewardedAd(() => {
+      state.revived = true; state.hp = state.maxHp;
+      state.novas.push({ x: CX, y: CY, r: 30, maxR: 520, color: '#ffd15c', life: 0.5 });
+      state.enemies.forEach((e) => { if (!e.boss) e.dead = true; else damageEnemy(e, e.maxHp * 0.4); });
+      state.shake = 18; window.SFX.nova();
+      document.getElementById('modal-gameover').classList.add('hidden');
+      state.phase = 'playing'; updateHUD(); showToast('☀️ BASTION REVIVED + SOLAR NOVA!');
+    });
+  });
+  document.getElementById('btn-go-retry').addEventListener('click', () => {
+    document.getElementById('modal-gameover').classList.add('hidden');
+    initRun(); window.GameSDK.gameplayStart();
+  });
+
+  // 3 Dock Rewarded Ads
+  document.getElementById('ad-btn-nova').addEventListener('click', () => {
+    window.GameSDK.requestRewardedAd(() => {
+      if (!state) return;
+      state.novas.push({ x: CX, y: CY, r: 30, maxR: 520, color: '#ffd15c', life: 0.5 });
+      state.enemies.forEach((e) => damageEnemy(e, e.maxHp * 0.5 + 100, true));
+      state.hp = Math.min(state.maxHp, state.hp + Math.round(state.maxHp * 0.35));
+      state.shake = 16; window.SFX.nova(); showToast('☀️ SOLAR NOVA! Horde Scorched & +35% HP!'); updateHUD();
+    });
+  });
+  document.getElementById('ad-btn-2x').addEventListener('click', () => {
+    window.GameSDK.requestRewardedAd(() => {
+      if (!state) return; state.ad2xLeft += 180; window.SFX.victory(); showToast('⚡ 2X GOLD Active for 3 Minutes!'); updateHUD();
+    });
+  });
+  document.getElementById('ad-btn-evo').addEventListener('click', () => {
+    window.GameSDK.requestRewardedAd(() => {
+      if (!state) return; openEvoModal();
+    });
+  });
+
+  // Retention clicks
+  document.getElementById('ret-chest-btn').addEventListener('click', () => {
+    const nxt = MILESTONES.find((m) => !meta.claimedMilestones[m.id]);
+    if (!nxt || meta.sessionSec < nxt.sec) return;
+    meta.claimedMilestones[nxt.id] = true; window.GameSDK.save(meta);
+    if (state) { state.gold += nxt.gold; updateHUD(); }
+    window.SFX.victory(); window.GameSDK.happytime(); showToast(`🎁 ${nxt.label}: +🪙${nxt.gold}!`); updateRetentionUI();
+  });
+  function openDaily() {
+    const claimable = meta.lastClaim !== todayStr;
+    const idx = Math.min(6, meta.streakDay || 0);
+    document.getElementById('daily-grid').innerHTML = DAILY.map((a, i) => `
+      <div class="daily-cell ${i < idx ? 'done' : ''} ${i === idx ? 'today' : ''}">D${i + 1}<br/>🪙${a}</div>
+    `).join('');
+    document.getElementById('daily-sub').textContent = claimable ? `Day ${idx + 1} Supply Ready: +🪙${DAILY[idx]} Gold!` : 'Already claimed today! Come back tomorrow.';
+    document.getElementById('btn-daily-2x').classList.toggle('hidden', !claimable);
+    document.getElementById('btn-daily-claim').classList.toggle('hidden', !claimable);
+    document.getElementById('btn-daily-close').classList.toggle('hidden', claimable);
+    document.getElementById('modal-daily').classList.remove('hidden');
+    if (state) window.GameSDK.gameplayStop();
+  }
+  function finishDaily(mult) {
+    const idx = Math.min(6, meta.streakDay || 0);
+    const amt = DAILY[idx] * mult;
+    meta.lastClaim = todayStr; meta.streakDay = (idx + 1) % 7; window.GameSDK.save(meta);
+    if (state) { state.gold += amt; updateHUD(); }
+    window.SFX.victory(); document.getElementById('modal-daily').classList.add('hidden');
+    showToast(`📅 Daily Gold: +🪙${amt}!`); updateRetentionUI();
+    if (state) window.GameSDK.gameplayStart();
+  }
+  document.getElementById('ret-daily-btn').addEventListener('click', openDaily);
+  document.getElementById('btn-daily-claim').addEventListener('click', () => finishDaily(1));
+  document.getElementById('btn-daily-2x').addEventListener('click', () => {
+    document.getElementById('modal-daily').classList.add('hidden');
+    window.GameSDK.requestRewardedAd(() => finishDaily(2), () => finishDaily(1));
+  });
+  document.getElementById('btn-daily-close').addEventListener('click', () => {
+    document.getElementById('modal-daily').classList.add('hidden');
+    if (state) window.GameSDK.gameplayStart();
+  });
+
+  let lastT = performance.now();
+  function loop(now) {
+    const dt = Math.min(0.05, (now - lastT) / 1000);
+    lastT = now; update(dt); render();
+    requestAnimationFrame(loop);
+  }
+  window.GameSDK.init();
+  updateRetentionUI();
+  requestAnimationFrame(loop);
+})();
+</script>
+</body>
+</html>

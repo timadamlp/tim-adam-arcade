@@ -53,6 +53,12 @@
       genre: 'Cozy Alchemy Shop Tycoon · Goblin Helpers',
       src: 'games/potion-rush/index.html',
       playgama: 'https://playgama.ai/play/xfyzrwkriwkkps'
+    },
+    'vampire-bastion': {
+      title: 'Vampire Bastion: Roguelike TD',
+      genre: 'Gothic 360° Roguelike Tower Defense',
+      src: 'games/vampire-bastion/index.html',
+      playgama: 'https://playgama.ai/play/ico36crotr2kau'
     }
   };
 
