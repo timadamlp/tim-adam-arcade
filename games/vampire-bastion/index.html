@@ -525,11 +525,11 @@
     state = {
       phase: 'playing',
       wave: 1,
-      gold: 80 + carry,
+      gold: 110 + carry,
       rewardGold: carry,
       choices: null,
-      hp: 100,
-      maxHp: 100,
+      hp: 125,
+      maxHp: 125,
       kills: 0,
       evoCount: 0,
       speed: 1,
@@ -700,6 +700,15 @@
     if (!canPlay()) return;
     const simDt = dt * state.speed;
     if (state.shake > 0) state.shake = Math.max(0, state.shake - dt * 28);
+    if (state.hp > 0 && state.hp < state.maxHp) {
+      state.regenAcc = (state.regenAcc || 0) + 1.2 * simDt;
+      if (state.regenAcc >= 1) {
+        const heal = Math.floor(state.regenAcc);
+        state.regenAcc -= heal;
+        state.hp = Math.min(state.maxHp, state.hp + heal);
+        updateHUD();
+      }
+    }
     if (state.ad2xLeft > 0) { state.ad2xLeft = Math.max(0, state.ad2xLeft - dt); updateBuffPill(); }
 
     // Spawn enemies

@@ -513,8 +513,8 @@
       phase: 'playing',
       lvl: 1,
       xp: 0,
-      nextXp: 220,
-      gold: 60 + carry,
+      nextXp: 160,
+      gold: 90 + carry,
       rewardGold: carry,
       choices: null,
       combo: 0,
@@ -523,7 +523,7 @@
       unlockedCount: 1,
       ad2xLeft: 0,
       turboLeft: 0,
-      mods: { val: 1, spd: 1, vip: 0.14, gob: 1, pat: 1 },
+      mods: { val: 1, spd: 1, vip: 0.22, gob: 1, pat: 1 },
       cauldrons: [
         { progress: 0.4, stock: 2, maxStock: 6, flash: 0 },
         { progress: 0,   stock: 0, maxStock: 6, flash: 0 },
@@ -547,7 +547,7 @@
   function spawnCustomer(slotIdx, forceVip = false) {
     const recipeId = Math.floor(Math.random() * state.unlockedCount);
     const vip = forceVip || Math.random() < state.mods.vip;
-    const maxPat = (vip ? 24 : 20) * state.mods.pat;
+    const maxPat = (vip ? 28 : 24) * state.mods.pat;
     state.customers[slotIdx] = {
       slot: slotIdx,
       recipeId,

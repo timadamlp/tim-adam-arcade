@@ -591,7 +591,7 @@
     state = {
       phase: 'prep', // prep | battle | relic | paused | gameover
       floor: 1,
-      gold: 120 + carry,
+      gold: 155 + carry,
       externalGold: carry,
       buyCount: 0,
       kills: 0,
@@ -763,7 +763,7 @@
     spawnEnemyPreview();
     updateHUD();
 
-    if (cleared % 3 === 0) {
+    if (cleared % 2 === 0) {
       openRelicModal();
     } else if (cleared % 5 === 0) {
       window.GameSDK.happytime();
