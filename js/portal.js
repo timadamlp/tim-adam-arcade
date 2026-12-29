@@ -3,37 +3,44 @@
     'dragon-hoard': {
       title: 'Dragon Hoard Clicker',
       genre: 'Idle Clicker · Boss Rush',
-      src: 'games/dragon-hoard/index.html'
+      src: 'games/dragon-hoard/index.html',
+      playgama: 'https://playgama.ai/play/7jn3ko3b4mjcyo'
     },
     'neon-slayer': {
       title: 'Neon Slayer: 3-Min Survivor',
       genre: 'Action Survivor · 3 Heroes',
-      src: 'games/neon-slayer/index.html'
+      src: 'games/neon-slayer/index.html',
+      playgama: 'https://playgama.ai/play/odgfhlpvzuen4z'
     },
     'night-shift-1999': {
       title: 'Night Shift 1999: Anomaly Protocol',
       genre: 'Retro CRT Anomaly Thriller',
-      src: 'games/night-shift-1999/index.html'
+      src: 'games/night-shift-1999/index.html',
+      playgama: 'https://playgama.ai/play/rr2wkp3hyfccnv'
     },
     'rune-deck': {
       title: 'Rune Deck: Dungeon Roguelike',
       genre: 'Tactical Deckbuilder · 10 Floors',
-      src: 'games/rune-deck/index.html'
+      src: 'games/rune-deck/index.html',
+      playgama: 'https://playgama.ai/play/7rdeddky6zdg2n'
     },
     'truth-protocol': {
       title: 'Truth Protocol: Detective Interrogation',
       genre: 'Noir Detective · Live Polygraph',
-      src: 'games/truth-protocol/index.html'
+      src: 'games/truth-protocol/index.html',
+      playgama: 'https://playgama.ai/play/b6htvlyox2dnlu'
     },
     'office-slacker': {
       title: 'Office Slacker: Boss Alert!',
       genre: 'Viral Office Meme · Reflex',
-      src: 'games/office-slacker/index.html'
+      src: 'games/office-slacker/index.html',
+      playgama: 'https://playgama.ai/play/rvopek4rmy7mwf'
     },
     'forge-merge': {
       title: 'Forge & Merge: Cyber Defense',
       genre: 'Cyber Merge Tower Defense · T6 Orbitals',
-      src: 'games/forge-merge/index.html'
+      src: 'games/forge-merge/index.html',
+      playgama: 'https://playgama.ai/play/jmhawtx2potysq'
     }
   };
 
@@ -49,6 +56,8 @@
     frame.src = g.src;
     titleEl.textContent = g.title;
     genreEl.textContent = g.genre;
+    const pgBtn = document.getElementById('btn-playgama-live');
+    if (pgBtn && g.playgama) pgBtn.href = g.playgama;
 
     document.querySelectorAll('.game-card, .quick-btn').forEach((el) => {
       el.classList.toggle('active', el.dataset.game === id);
