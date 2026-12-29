@@ -911,7 +911,7 @@ html, body {
         <div class="stage-hp-wrap" id="stage-hp-wrap">
           <div class="stage-hp-header">
             <span id="stage-name-label" class="stage-name">Stage 1 · Wooden Chest</span>
-            <span id="boss-timer-badge" class="boss-timer-badge hidden">⏱️ 30.0s</span>
+            <span id="boss-timer-badge" class="boss-timer-badge hidden">⏱️</span>
             <span id="stage-hp-text" class="stage-hp-text">50 / 50 HP</span>
           </div>
           <div class="hp-bar-bg">
@@ -922,7 +922,7 @@ html, body {
         <!-- High-DPI Canvas Stage -->
         <div class="canvas-stage" id="canvas-stage">
           <canvas id="game-canvas" tabindex="-1"></canvas>
-          <div id="boss-warning" class="boss-warning hidden">⚠️ DRAGON BOSS! DEFEAT IN 30s FOR MYSTERY CRATE!</div>
+          <div id="boss-warning" class="boss-warning hidden">⚠️ DRAGON BOSS!</div>
           <div id="tap-hint" class="tap-hint">CLICK, TAP, OR HOLD SPACE TO SHATTER THE VAULT!</div>
         </div>
 
@@ -2591,7 +2591,7 @@ window.GameData = {
  */
 (function () {
   const ASCEND_BASE = 100000;
-  const BOSS_TIME_LIMIT = 30;
+  const BOSS_TIME_LIMIT = 40;
 
   function formatNum(n) {
     if (!isFinite(n)) return '0';
@@ -2664,12 +2664,14 @@ window.GameData = {
     state.isBoss = (stageNum % 5 === 0);
     state.stageMaxHp = calcStageMaxHp(stageNum);
     state.stageHp = state.stageMaxHp;
-    state.bossTimeLeft = 40;
+    state.bossTimeLeft = BOSS_TIME_LIMIT;
 
     const warnEl = document.getElementById('boss-warning');
     const wrapEl = document.getElementById('stage-hp-wrap');
     const timerEl = document.getElementById('boss-timer-badge');
     if (state.isBoss) {
+      warnEl.textContent = `⚠️ DRAGON BOSS! DEFEAT IN ${BOSS_TIME_LIMIT}s FOR MYSTERY CRATE!`;
+      timerEl.textContent = `⏱️ ${state.bossTimeLeft.toFixed(1)}s`;
       warnEl.classList.remove('hidden');
       wrapEl.classList.add('boss-mode');
       timerEl.classList.remove('hidden');
@@ -3337,12 +3339,12 @@ window.GameData = {
         dealDamage(gps * dt);
       }
 
-      // Boss 30s countdown
+      // Boss countdown
       if (state.isBoss) {
         state.bossTimeLeft -= dt;
         if (state.bossTimeLeft <= 0) {
           showToast('⏱️ Boss Escaped! Upgrade your Swarm & try again!');
-          setupStage(state.stage); // Reset boss HP & 30s timer so player can retry without losing progress
+          setupStage(state.stage); // Reset boss HP & timer so player can retry without losing progress
         }
       }
 
@@ -3364,7 +3366,7 @@ window.GameData = {
       state.wyvernCooldown -= dt;
       if (state.wyvernCooldown <= 0 && !renderer.wyvern) {
         renderer.spawnWyvern();
-        showToast('🐉 GOLDEN WYVERN! Click it for 8x Gold!');
+        showToast('🐉 GOLDEN WYVERN! Click it for a Gold Jackpot!');
         state.wyvernCooldown = 16 + Math.random() * 8;
       }
 

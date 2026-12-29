@@ -895,7 +895,7 @@ html, body, #app {
   const RELIC_NAMES = Object.freeze({ ember: 'Ember Core', aegis: 'Crystal Aegis', prism: 'Mana Prism' });
   const isRelic = id => typeof id === 'string' && Object.prototype.hasOwnProperty.call(RELIC_NAMES, id);
   let meta = { shards: 0, bestFloor: 0, relic: 'ember', upg: { hp: 0, str: 0, energy: 0, shards: 0 }, muted: false };
-  let phase = null, rewardPicks = [], rewardDrop = 0;
+  let phase = null, rewardPicks = [], rewardDrop = 0, rewardRecovery = null;
 
   let run = {
     active: false, floor: 1, hp: 60, maxHp: 60, block: 0, str: 0,
@@ -911,7 +911,7 @@ html, body, #app {
   const cardList = (arr, max) => Array.isArray(arr) && arr.length <= max &&
     arr.every(id => typeof id === 'string' && Object.prototype.hasOwnProperty.call(CARDS, id));
   function saveGame() {
-    const checkpoint = phase ? { version: 1, phase, run, rewardPicks, rewardDrop } : null;
+    const checkpoint = phase ? { version: 1, phase, run, rewardPicks, rewardDrop, rewardRecovery } : null;
     window.GameSDK.save({ ...meta, checkpoint });
   }
   function restoreCheckpoint(c) {
@@ -950,6 +950,9 @@ html, body, #app {
     phase = c.phase;
     rewardPicks = phase === 'reward' ? c.rewardPicks.slice() : [];
     rewardDrop = phase === 'reward' ? c.rewardDrop : 0;
+    // Old reward snapshots do not record the previous HP; never infer or grant healing again.
+    rewardRecovery = phase === 'reward' && int(c.rewardRecovery, 0, Math.min(12, r.hp - 1))
+      ? c.rewardRecovery : null;
     return true;
   }
   function menuOpen() { return !document.getElementById('modal-menu').classList.contains('hidden'); }
@@ -957,6 +960,14 @@ html, body, #app {
   function canDraft() { return phase === 'reward' && !menuOpen() && !window.GameSDK.isAdPlaying; }
   function showSavedReward() {
     document.getElementById('reward-title').textContent = `Floor ${run.floor} Cleared! (+${rewardDrop} 💎)`;
+    const recovered = rewardRecovery === null ? `Saved HP: ${run.hp}/${run.maxHp}`
+      : rewardRecovery === 0 ? 'Already at full HP'
+      : `Floor recovery: +${rewardRecovery} HP`;
+    document.getElementById('reward-sub').textContent = `${recovered}. Draft a card or rest for extra HP.`;
+    const restHp = Math.min(16, run.maxHp - run.hp);
+    document.getElementById('btn-skip-heal').textContent = restHp > 0
+      ? `Skip Draft & Heal +${restHp} HP ❤️` : 'Skip Draft (HP full)';
+    document.getElementById('btn-skip-heal').title = 'Optional rest heals up to 16 extra HP.';
     renderRewardDraft();
     document.getElementById('modal-reward').classList.remove('hidden');
   }
@@ -1003,7 +1014,7 @@ html, body, #app {
       drawPile: [], hand: [], discardPile: [],
       enemy: null, enemyIntent: null
     };
-    phase = 'combat'; rewardPicks = []; rewardDrop = 0;
+    phase = 'combat'; rewardPicks = []; rewardDrop = 0; rewardRecovery = null;
     document.getElementById('modal-abandon').classList.add('hidden');
     document.getElementById('modal-menu').classList.add('hidden');
     document.getElementById('modal-end').classList.add('hidden');
@@ -1013,7 +1024,7 @@ html, body, #app {
   }
 
   function startFloor(floorNum) {
-    phase = 'combat'; run.active = true; rewardPicks = []; rewardDrop = 0;
+    phase = 'combat'; run.active = true; rewardPicks = []; rewardDrop = 0; rewardRecovery = null;
     run.floor = floorNum;
     const tpl = ENEMIES[Math.min(ENEMIES.length - 1, floorNum - 1)];
     run.enemy = { name: tpl.name, icon: tpl.icon, hp: tpl.hp, maxHp: tpl.hp, atk: tpl.atk, block: 0, boss: !!tpl.boss };
@@ -1193,7 +1204,9 @@ html, body, #app {
     meta.shards += drop;
     meta.bestFloor = Math.max(meta.bestFloor, run.floor);
     // Post-floor recovery keeps players advancing deeper toward Floor 10 (9-min target)
-    run.hp = Math.min(run.maxHp, run.hp + 12);
+    rewardRecovery = Math.min(12, run.maxHp - run.hp);
+    run.hp += rewardRecovery;
+    if (rewardRecovery > 0) showFx(`❤️ +${rewardRecovery} HP FLOOR RECOVERY`);
     window.SFX.victory();
 
     if (run.floor >= ENEMIES.length) {
@@ -1227,7 +1240,7 @@ html, body, #app {
   }
 
   function endRun(victory) {
-    run.active = false; phase = null; rewardPicks = []; rewardDrop = 0;
+    run.active = false; phase = null; rewardPicks = []; rewardDrop = 0; rewardRecovery = null;
     saveGame();
     renderBattle();
     window.GameSDK.gameplayStop();
