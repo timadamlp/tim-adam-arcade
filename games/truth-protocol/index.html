@@ -1133,7 +1133,7 @@ html, body, #app {
     state.spiking = false;
     state.retried = false;
     state.wrongStreak = 0;
-    state.challengeAttempts = 2;
+    state.challengeAttempts = 3;
     state.selectedEvidence = -1;
     state.challenged = {};
 
@@ -1203,13 +1203,13 @@ html, body, #app {
     updateChallenge();
 
     if (item.isLie && !state.exposed[i]) {
-      const spikeBpm = 88 + Math.floor(Math.random() * 33) + (meta.upg.sens || 0) * 4;
-      updatePolyHud(spikeBpm >= 100, spikeBpm);
-      if (spikeBpm >= 100) window.SFX.spike(); else window.SFX.ask();
+      const spikeBpm = 102 + Math.floor(Math.random() * 24) + (meta.upg.sens || 0) * 5;
+      updatePolyHud(true, spikeBpm);
+      window.SFX.spike();
     } else {
-      const bpm = 72 + Math.floor(Math.random() * 42);
-      updatePolyHud(bpm >= 100, bpm);
-      if (bpm >= 100) window.SFX.spike(); else window.SFX.ask();
+      const bpm = 68 + Math.floor(Math.random() * 24);
+      updatePolyHud(false, bpm);
+      window.SFX.ask();
     }
     renderQuestions();
     updateVerdictProgress();
@@ -1227,8 +1227,8 @@ html, body, #app {
   function updateChallenge() {
     const btn = document.getElementById('btn-callout');
     btn.disabled = !canChallenge();
-    btn.textContent = `🚨 CALL OUT (${state.challengeAttempts ?? 2} LEFT)`;
-    btn.title = 'Ask two questions, select related evidence, then challenge a statement. Two challenges per attempt.';
+    btn.textContent = `🚨 CALL OUT (${state.challengeAttempts ?? 3} LEFT)`;
+    btn.title = 'Ask two questions, select related evidence, then challenge a statement. Three challenges per attempt.';
   }
   function callOutLie() {
     if (!canChallenge()) return;
@@ -1301,7 +1301,7 @@ html, body, #app {
     document.getElementById('res-verdict').textContent = correct ? 'CORRECT ✓' : 'WRONG ✕';
     document.getElementById('res-rep').textContent = replay ? '+0 ⭐ (Practice)' : `+${earned} ⭐`;
 
-    document.getElementById('btn-ad-retry').classList.toggle('hidden', correct || state.retried || replay || !state.wrongStreak);
+    document.getElementById('btn-ad-retry').classList.toggle('hidden', correct || state.retried || replay);
     const nextBtn = document.getElementById('btn-next-case');
     const allSolved = countSolved() === CASES.length;
     const next = allSolved && replay ? (state.caseIdx + 1) % CASES.length : nextUnsolvedCase();
@@ -1412,11 +1412,11 @@ html, body, #app {
     });
 
     document.getElementById('btn-ad-retry').addEventListener('click', () => {
-      if (!state.verdictSubmitted || state.retried || !state.wrongStreak ||
+      if (!state.verdictSubmitted || state.retried ||
           meta.solvedMap[state.caseIdx] || window.GameSDK.isAdPlaying) return;
       const caseIdx = state.caseIdx, priorStreak = state.wrongStreak;
       window.GameSDK.requestRewardedAd(() => {
-        if (!state.verdictSubmitted || state.caseIdx !== caseIdx || state.wrongStreak !== priorStreak) return;
+        if (!state.verdictSubmitted || state.caseIdx !== caseIdx) return;
         state.wrongStreak = 0;
         loadCase(caseIdx);
         state.streak = priorStreak;

@@ -917,7 +917,7 @@ html, body, #app {
   function restoreCheckpoint(c) {
     if (!c || c.version !== 1 || !['combat', 'reward'].includes(c.phase)) return false;
     const r = c.run;
-    if (!r || !int(r.floor, 1, 10) || !int(r.maxHp, 60, 120) ||
+    if (!r || !int(r.floor, 1, 10) || !int(r.maxHp, 60, 140) ||
         !int(r.hp, 1, r.maxHp) || !int(r.block, 0, 1000000) ||
         !int(r.str, 0, 1000000) || r.maxEnergy !== 3 ||
         !int(r.energy, 0, 1000000) || !int(r.shardsEarned, 0, 1000000) ||
@@ -994,7 +994,7 @@ html, body, #app {
   }
 
   function startRun() {
-    const maxHp = 60 + (meta.upg.hp || 0) * 12;
+    const maxHp = 75 + (meta.upg.hp || 0) * 12;
     run = {
       active: true, floor: 1, hp: maxHp, maxHp, block: 0, str: 0,
       energy: 3, maxEnergy: 3, shardsEarned: 0, revived: false,
@@ -1125,10 +1125,10 @@ html, body, #app {
     }
     if (c.draw) drawCards(c.draw);
 
-    // v2.0 Arcane Chain Combo: every 3rd card played in a turn triggers +4 bonus arcane burst!
+    // v2.0 Arcane Chain Combo: every 3rd card played in a turn triggers bonus arcane burst!
     run.turnCards = (run.turnCards || 0) + 1;
     if (run.turnCards > 0 && run.turnCards % 3 === 0 && run.enemy.hp > 0) {
-      let bonusDmg = 4 + Math.floor(run.floor / 3);
+      let bonusDmg = 6 + Math.floor(run.floor / 2);
       if (run.enemy.block > 0) {
         const ab = Math.min(run.enemy.block, bonusDmg);
         run.enemy.block -= ab;
@@ -1192,6 +1192,8 @@ html, body, #app {
     run.shardsEarned += drop;
     meta.shards += drop;
     meta.bestFloor = Math.max(meta.bestFloor, run.floor);
+    // Post-floor recovery keeps players advancing deeper toward Floor 10 (9-min target)
+    run.hp = Math.min(run.maxHp, run.hp + 12);
     window.SFX.victory();
 
     if (run.floor >= ENEMIES.length) {

@@ -793,7 +793,7 @@ html, body, #app {
     { id: 'viral',   name: 'Viral Cat Feed',   desc: '+50% Close Call bonus',  cost: 160, max: 3 }
   ];
 
-  const slackGoal = (dayIdx) => 60 + dayIdx * 20;
+  const slackGoal = (dayIdx) => 50 + dayIdx * 18;
   let meta = { muted: false, cash: 0, bestDay: 0, bestOvertime: 0, upg: { rate: 0, radar: 0, privacy: 0, viral: 0 } };
 
   let homeConfirm = false;
@@ -1015,14 +1015,14 @@ html, body, #app {
             if (run.bossState === 'safe') {
               run.bossState = 'warn';
               run.closeCallPaid = false;
-              const warnDur = Math.max(0.62, 1.3 - run.dayIdx * 0.12) + (meta.upg.radar || 0) * 0.35;
+              const warnDur = Math.max(0.72, 1.45 - run.dayIdx * 0.12) + (meta.upg.radar || 0) * 0.35;
               run.bossTimer = warnDur;
               run.warnLeft = warnDur;
               window.SFX.warn();
             } else if (run.bossState === 'warn') {
               run.bossState = 'stare';
               run.bossTimer = 1.2 + Math.random() * 1.1;
-              run.stareGrace = (meta.upg.privacy || 0) * 0.22;
+              run.stareGrace = 0.18 + (meta.upg.privacy || 0) * 0.22;
               if (run.holding && run.stareGrace <= 0) { endShift(false); }
             } else {
               run.bossState = 'safe';
