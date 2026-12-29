@@ -906,11 +906,13 @@ html, body, #game-root {
   ];
 
   const RUN_MISSIONS = [
-    { title: 'Kill 35 Drones',    metric: 'kills',   target: 35,  reward: 30 },
-    { title: 'Reach Level 4',     metric: 'level',   target: 4,   reward: 35 },
-    { title: 'Grab 1 Map Pickup', metric: 'pickups', target: 1,   reward: 40 },
-    { title: 'Kill 120 Drones',   metric: 'kills',   target: 120, reward: 60 },
-    { title: 'Slay a Boss',       metric: 'bosses',  target: 1,   reward: 90 }
+    { title: 'Kill 30 Drones',     metric: 'kills',   target: 30,  reward: 30 },
+    { title: 'Reach Level 4',      metric: 'level',   target: 4,   reward: 35 },
+    { title: 'Grab 1 Map Pickup',  metric: 'pickups', target: 1,   reward: 40 },
+    { title: 'Kill 120 Drones',    metric: 'kills',   target: 120, reward: 60 },
+    { title: 'Slay a Boss',        metric: 'bosses',  target: 1,   reward: 90 },
+    { title: 'Reach 5:00 Overdrive', metric: 'elapsed', target: 300, reward: 150 },
+    { title: 'Slay 2 Bosses',      metric: 'bosses',  target: 2,   reward: 200 }
   ];
 
   let meta = { muted: false, coins: 0, heroId: 'vanguard', armory: { hp: 0, dmg: 0, speed: 0, magnet: 0 }, bestKills: 0 };
@@ -996,9 +998,9 @@ html, body, #game-root {
     sessionRuns++;
     const hero = getHero();
     const streakHpMult = sessionRuns >= 2 ? 1.2 : 1;
-    const maxHp = Math.round(100 * hero.hpMult * (1 + (meta.armory.hp || 0) * 0.15) * streakHpMult);
-    const speed = 228 * hero.spdMult * (1 + (meta.armory.speed || 0) * 0.08);
-    const magnet = 100 * (1 + (meta.armory.magnet || 0) * 0.22);
+    const maxHp = Math.round(125 * hero.hpMult * (1 + (meta.armory.hp || 0) * 0.15) * streakHpMult);
+    const speed = 232 * hero.spdMult * (1 + (meta.armory.speed || 0) * 0.08);
+    const magnet = 112 * (1 + (meta.armory.magnet || 0) * 0.22);
 
     const startSkills = { bolt: 0, blades: 0, lightning: 0, nova: 0, missile: 0, haste: 0, vitality: 0, magnet: 0 };
     startSkills[hero.startSkill] = 1;
@@ -1006,16 +1008,17 @@ html, body, #game-root {
 
     run = {
       phase: 'playing', timeLeft: RUN_DURATION, elapsed: 0, kills: 0, coins: 0, endless: false,
-      revived: false, doubledCoins: false, settledCoins: 0, awardDelta: 0, adPending: false, lastResult: null, shake: 0,
+      revived: false, empUsed: false, firstPickupDone: false, nextOverdriveBoss: 255,
+      doubledCoins: false, settledCoins: 0, awardDelta: 0, adPending: false, lastResult: null, shake: 0,
       miniBossSpawned: false, finalBossSpawned: false,
       hero,
-      player: { x: 0, y: 0, angle: 0, r: 16, hp: maxHp, maxHp, speed, magnet, xp: 0, nextXp: 8, level: 1, invuln: 0 },
+      player: { x: 0, y: 0, angle: 0, r: 16, hp: maxHp, maxHp, speed, magnet, xp: 0, nextXp: 6, level: 1, invuln: 0 },
       skills: startSkills,
       missionIdx: 0, pickupsGrabbed: 0, bossesSlain: 0,
       enemies: [], bullets: [], gems: [], pickups: [],
       particles: [], lightnings: [], novas: [], floats: [],
       streak: 0, streakTimer: 0, lastMilestone: 0,
-      timers: { spawn: 0.2, pickup: 7.5, bolt: 0.2, lightning: 1.0, nova: 2.0, missile: 1.4, bladeAngle: 0 }
+      timers: { spawn: 0.2, pickup: 6.5, bolt: 0.2, lightning: 1.0, nova: 2.0, missile: 1.4, bladeAngle: 0 }
     };
 
     hideAllScreens();
@@ -1036,7 +1039,7 @@ html, body, #game-root {
       return;
     }
     const m = RUN_MISSIONS[run.missionIdx];
-    const cur = m.metric === 'kills' ? run.kills : m.metric === 'level' ? run.player.level : m.metric === 'pickups' ? run.pickupsGrabbed : run.bossesSlain;
+    const cur = m.metric === 'kills' ? run.kills : m.metric === 'level' ? run.player.level : m.metric === 'pickups' ? run.pickupsGrabbed : m.metric === 'elapsed' ? Math.floor(run.elapsed) : run.bossesSlain;
     if (cur >= m.target) {
       run.coins += m.reward;
       run.missionIdx += 1;
@@ -1205,8 +1208,8 @@ html, body, #game-root {
     meta.bestKills = Math.max(meta.bestKills || 0, run.kills);
     window.GameSDK.save(meta);
 
-    document.getElementById('go-badge').textContent = victory ? '🏆 VICTORY!' : 'DEFEATED';
-    document.getElementById('go-title').textContent = victory ? 'You Survived the 3-Min Swarm!' : 'The Neon Swarm Overwhelmed You!';
+    document.getElementById('go-badge').textContent = victory ? '🏆 PHASE 1 CLEARED!' : 'DEFEATED';
+    document.getElementById('go-title').textContent = victory ? 'Enter Endless Overdrive for 2x Coins & Mega Bosses!' : 'The Neon Swarm Overwhelmed You!';
     const m = Math.floor(run.elapsed / 60), s = Math.floor(run.elapsed % 60).toString().padStart(2, '0');
     document.getElementById('go-time').textContent = `${m}:${s}`;
     document.getElementById('go-kills').textContent = run.kills;
@@ -1282,6 +1285,10 @@ html, body, #game-root {
 
     const p = run.player;
     if (p.invuln > 0) p.invuln -= dt;
+    // Smooth passive Nano-Regen to reward dodging and extend sessions past 6 min
+    if (p.hp > 0 && p.hp < p.maxHp) {
+      p.hp = Math.min(p.maxHp, p.hp + (run.endless ? 3.0 : 1.5) * dt);
+    }
 
     let vx = 0, vy = 0;
     if (keys['KeyW'] || keys['ArrowUp']) vy -= 1;
@@ -1309,16 +1316,28 @@ html, body, #game-root {
       }
     }
 
-    // Map Pickups Spawner
+    // Map Pickups Spawner (early Supply Crate at 6.5s, smart Medkit bias when low HP)
     run.timers.pickup -= dt;
     if (run.timers.pickup <= 0 && run.pickups.length < 4) {
-      run.timers.pickup = 22;
-      spawnPickup();
+      run.timers.pickup = 15;
+      if (!run.firstPickupDone) {
+        run.firstPickupDone = true;
+        spawnPickup('crate');
+      } else if (p.hp < p.maxHp * 0.6 && Math.random() < 0.65) {
+        spawnPickup('medkit');
+      } else {
+        spawnPickup();
+      }
     }
 
-    // Boss & Wave Spawner
+    // Boss & Wave Spawner (plus recurring Overdrive Bosses past 3:00!)
     if (!run.miniBossSpawned && run.elapsed >= 75) { run.miniBossSpawned = true; spawnEnemy('miniboss'); showStreak('⚠️ CYBER WARDEN INCOMING!'); }
     if (!run.finalBossSpawned && run.elapsed >= 145) { run.finalBossSpawned = true; spawnEnemy('boss'); showStreak('⚠️ NEON DREADNOUGHT BOSS!'); }
+    if (run.endless && run.elapsed >= run.nextOverdriveBoss) {
+      run.nextOverdriveBoss += 75;
+      spawnEnemy('boss');
+      showStreak('🔥 OVERDRIVE DREADNOUGHT INCOMING!');
+    }
     run.timers.spawn -= dt;
     if (run.timers.spawn <= 0) {
       run.timers.spawn = Math.max(0.15, 0.82 - run.elapsed * 0.0042);
@@ -1476,7 +1495,17 @@ html, body, #game-root {
       const dx = p.x - e.x, dy = p.y - e.y, d = Math.hypot(dx, dy) || 1;
       e.x += (dx / d) * e.spd * dt; e.y += (dy / d) * e.spd * dt;
       if (d < e.r + p.r - 2 && p.invuln <= 0) {
-        p.hp -= e.dmg; p.invuln = 0.45; run.shake = 9; window.SFX.hurt();
+        p.hp -= e.dmg; p.invuln = 0.65; run.shake = 9; window.SFX.hurt();
+        if (!run.empUsed && p.hp <= p.maxHp * 0.25) {
+          run.empUsed = true;
+          p.hp = Math.min(p.maxHp, Math.max(p.hp, 0) + Math.round(p.maxHp * 0.35));
+          p.invuln = 1.8;
+          run.enemies = run.enemies.filter((en) => !!en.bossName || Math.hypot(en.x - p.x, en.y - p.y) > 260);
+          run.novas.push({ x: p.x, y: p.y, r: 18, maxR: 320, life: 0.4 });
+          window.SFX.nova();
+          showStreak('⚡ EMERGENCY EMP SHIELD! +35% HP!');
+          break;
+        }
         if (p.hp <= 0) { p.hp = 0; endRun(false); return; }
       }
     }
@@ -1519,7 +1548,7 @@ html, body, #game-root {
         p.xp += g.xp; run.gems.splice(i, 1); window.SFX.gem();
         if (p.xp >= p.nextXp) {
           p.xp -= p.nextXp; p.level++;
-          p.nextXp = Math.floor(p.nextXp * 1.38 + 8);
+          p.nextXp = Math.floor(p.nextXp * 1.32 + 6);
           openLevelUp();
           return;
         }
