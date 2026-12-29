@@ -394,7 +394,7 @@ html, body, #game-root {
           <button id="btn-ad-2xcoins" class="btn-ad btn-gold-ad">
             <span class="ad-tag">▶ AD</span> Claim 2x Run Coins!
           </button>
-          <button id="btn-retry" class="btn-primary">Play Again</button>
+          <button id="btn-retry" class="btn-primary">▶ Play Again (+20% Streak Bonus!)</button>
           <button id="btn-to-menu" class="btn-secondary">Armory &amp; Heroes</button>
         </div>
       </div>
@@ -932,13 +932,16 @@ html, body, #game-root {
   };
 
   function getHero() { return HEROES.find((h) => h.id === meta.heroId) || HEROES[0]; }
+  let sessionRuns = 0;
   function getDmgMult() { return 1 + (meta.armory.dmg || 0) * 0.15; }
-  function getFireRateMult() { return (1 + (run.skills.haste || 0) * 0.18) * run.hero.frMult; }
+  function getFireRateMult() { return (1 + (run.skills.haste || 0) * 0.18) * run.hero.frMult * (sessionRuns >= 2 ? 1.2 : 1); }
 
   function startRun() {
     clearInput();
+    sessionRuns++;
     const hero = getHero();
-    const maxHp = Math.round(100 * hero.hpMult * (1 + (meta.armory.hp || 0) * 0.15));
+    const streakHpMult = sessionRuns >= 2 ? 1.2 : 1;
+    const maxHp = Math.round(100 * hero.hpMult * (1 + (meta.armory.hp || 0) * 0.15) * streakHpMult);
     const speed = 228 * hero.spdMult * (1 + (meta.armory.speed || 0) * 0.08);
     const magnet = 100 * (1 + (meta.armory.magnet || 0) * 0.22);
 
@@ -951,13 +954,13 @@ html, body, #game-root {
       revived: false, doubledCoins: false, shake: 0,
       miniBossSpawned: false, finalBossSpawned: false,
       hero,
-      player: { x: 0, y: 0, angle: 0, r: 16, hp: maxHp, maxHp, speed, magnet, xp: 0, nextXp: 12, level: 1, invuln: 0 },
+      player: { x: 0, y: 0, angle: 0, r: 16, hp: maxHp, maxHp, speed, magnet, xp: 0, nextXp: 8, level: 1, invuln: 0 },
       skills: startSkills,
       missionIdx: 0, pickupsGrabbed: 0, bossesSlain: 0,
       enemies: [], bullets: [], gems: [], pickups: [],
       particles: [], lightnings: [], novas: [], floats: [],
       streak: 0, streakTimer: 0, lastMilestone: 0,
-      timers: { spawn: 0.2, pickup: 16, bolt: 0.2, lightning: 1.0, nova: 2.0, missile: 1.4, bladeAngle: 0 }
+      timers: { spawn: 0.2, pickup: 7.5, bolt: 0.2, lightning: 1.0, nova: 2.0, missile: 1.4, bladeAngle: 0 }
     };
 
     hideAllScreens();
@@ -967,6 +970,7 @@ html, body, #game-root {
     updateMissionUI();
     focusGame();
     window.GameSDK.gameplayStart();
+    if (sessionRuns >= 2) showStreak('🔥 STREAK BONUS: +20% FIRE RATE & HP!');
   }
 
   function updateMissionUI() {

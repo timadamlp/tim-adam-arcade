@@ -3031,7 +3031,10 @@ window.GameData = {
 
     const stageLabel = getStageDisplayName();
     document.getElementById('tier-badge').textContent = stageLabel;
-    document.getElementById('stage-name-label').textContent = stageLabel;
+    const toBoss = 5 - (state.stage % 5);
+    document.getElementById('stage-name-label').textContent = state.isBoss
+      ? stageLabel
+      : `${stageLabel} · 🎁 Boss Crate in ${toBoss}`;
     const hpPct = Math.max(0, Math.min(100, (state.stageHp / state.stageMaxHp) * 100));
     document.getElementById('hp-bar-fill').style.width = `${hpPct}%`;
     document.getElementById('stage-hp-text').textContent = `${formatNum(Math.ceil(state.stageHp))} / ${formatNum(state.stageMaxHp)} HP`;
@@ -3266,7 +3269,8 @@ window.GameData = {
       state.wyvernCooldown -= dt;
       if (state.wyvernCooldown <= 0 && !renderer.wyvern) {
         renderer.spawnWyvern();
-        state.wyvernCooldown = 35 + Math.random() * 20;
+        showToast('🐉 GOLDEN WYVERN! Click it for 5x Gold!');
+        state.wyvernCooldown = 25 + Math.random() * 15;
       }
 
       renderer._hpRatio = Math.max(0, state.stageHp / Math.max(1, state.stageMaxHp));
