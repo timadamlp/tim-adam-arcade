@@ -29,6 +29,11 @@
       title: 'Office Slacker: Boss Alert!',
       genre: 'Viral Office Meme · Reflex',
       src: 'games/office-slacker/index.html'
+    },
+    'forge-merge': {
+      title: 'Forge & Merge: Cyber Defense',
+      genre: 'Cyber Merge Tower Defense · T6 Orbitals',
+      src: 'games/forge-merge/index.html'
     }
   };
 
