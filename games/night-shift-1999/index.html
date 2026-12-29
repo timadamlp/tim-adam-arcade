@@ -485,7 +485,7 @@ html, body, #app {
       <div class="os-metrics">
         <span class="metric-chip" id="hud-night">NIGHT 1/5</span>
         <span class="metric-chip clock-chip" id="hud-clock">00:00 AM</span>
-        <span class="metric-chip sanity-chip" id="hud-sanity">SANITY: ❤️❤️❤️</span>
+        <span class="metric-chip sanity-chip" id="hud-sanity">SANITY: ❤️❤️❤️❤️</span>
         <span class="metric-chip pay-chip" id="hud-pay">$0</span>
         <button id="btn-mute" class="os-btn" title="Mute">🔊</button>
       </div>
@@ -1334,9 +1334,10 @@ html, body, #app {
     totalCases: 8,
     endlessStreak: 0,
     runBestStreak: 0,
-    sanity: 3,
-    maxSanity: 3,
+    sanity: 4,
+    maxSanity: 4,
     correct: 0,
+    auditStreak: 0,
     mistakes: 0,
     shiftPay: 0,
     settledPay: 0,
@@ -1626,6 +1627,7 @@ html, body, #app {
 
     if (correct) {
       state.correct++;
+      if (!state.isEndless) state.auditStreak++;
       const payMult = 1 + (meta.upgrades.pay || 0) * 0.35;
       const earned = Math.round((25 + (state.isEndless ? 65 : state.night * 10)) * payMult);
       state.shiftPay += earned;
@@ -1639,7 +1641,7 @@ html, body, #app {
         unlockEnding('cursed314');
       }
 
-      if (!state.isEndless && state.correct > 0 && state.correct % 4 === 0) {
+      if (!state.isEndless && state.auditStreak % 4 === 0) {
         state.shiftPay += 60;
         addLog(`🔥 4x AUDIT STREAK BONUS: +$60 HAZARD PAY!`, 'log-ok');
       }
@@ -1661,6 +1663,7 @@ html, body, #app {
       }
     } else {
       state.mistakes++;
+      state.auditStreak = 0;
       if (state.isEndless) state.endlessStreak = 0;
       state.sanity--;
       if (state.sanity <= 0) window.SFX.jumpscare();
@@ -1698,6 +1701,7 @@ html, body, #app {
     state.maxSanity = 4 + (meta.upgrades.sanity || 0);
     state.sanity = state.maxSanity;
     state.correct = 0;
+    state.auditStreak = 0;
     state.mistakes = 0;
     state.shiftPay = 0;
     state.settledPay = 0;
@@ -1869,11 +1873,6 @@ html, body, #app {
     });
 
     document.getElementById('btn-next-shift').addEventListener('click', () => {
-      if (!state.isEndless && state.correct > 0 && state.correct % 4 === 0) {
-        state.shiftPay += 60;
-        addLog(`🔥 4x AUDIT STREAK BONUS: +$60 HAZARD PAY!`, 'log-ok');
-      }
-
       if (state.isEndless) {
         startShift(6, true);
       } else if (state.sanity > 0 && state.night === 5) {

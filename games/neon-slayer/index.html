@@ -279,6 +279,19 @@ html, body, #game-root {
 .go-actions .hidden { display: none; }
 .ad-sim-count { font-size: 46px; font-weight: 900; color: var(--gold); }
 
+/* A centered flex child may overflow above the scroll origin on short screens. */
+#screen-gameover { align-items: flex-start; }
+#screen-gameover > .panel { margin-block: auto; flex-shrink: 0; }
+@media (max-height: 420px) {
+  #screen-gameover { padding: 8px; }
+  .gameover-panel { padding: 10px 14px; }
+  .gameover-panel h2 { font-size: 22px; }
+  .gameover-panel .go-stats { margin: 8px 0 10px; gap: 6px; }
+  .gameover-panel .go-stats div { padding: 6px 4px; }
+  .gameover-panel .go-actions { gap: 5px; }
+  .gameover-panel .go-actions button { padding: 8px 10px; font-size: 13px; }
+}
+
 @media (max-width: 640px) {
   .hud-left { width: min(30vw, 145px); }
   .hud-right { gap: 5px; bottom: max(60px, env(safe-area-inset-bottom)); }
@@ -386,7 +399,7 @@ html, body, #game-root {
         </div>
         <div class="go-actions">
           <button id="btn-endless" class="btn-primary hidden" style="background:linear-gradient(135deg,#ff006e,#ff8c00);">
-            🔥 CONTINUE ENDLESS OVERDRIVE (2x COINS!)
+            🔥 ENDLESS OVERDRIVE (2x KILL COINS!)
           </button>
           <button id="btn-ad-revive" class="btn-ad btn-revive">
             <span class="ad-tag">▶ AD</span> REVIVE FULL HP + NUKE ARENA!
@@ -1066,14 +1079,47 @@ html, body, #game-root {
     el._t = setTimeout(() => el.classList.add('hidden'), 2000);
   }
 
-  function spawnPickup(forcedType, fx, fy) {
+  function visiblePickupOffset(earlyCrate) {
+    // Keep timed supplies in the playable view, not under the HUD or control dock.
+    // Allow enough clearance for the pickup pulse, outline and small camera shake.
+    const pad = 30;
+    const blocked = [...document.querySelectorAll('.hud-left, .hud-center, .hud-right, #mission-pill, #streak-banner, .ret-dock')]
+      .map((el) => el.getBoundingClientRect()).filter((r) => r.width && r.height);
+    const safe = (dx, dy) => {
+      const sx = W / 2 + dx, sy = H / 2 + dy;
+      return sx >= pad && sx <= W - pad && sy >= pad && sy <= H - pad
+        && !blocked.some((r) => sx + pad > r.left && sx - pad < r.right && sy + pad > r.top && sy - pad < r.bottom)
+        && !run.pickups.some((pk) => Math.hypot(pk.x - run.player.x - dx, pk.y - run.player.y - dy) < 55);
+    };
     const a = Math.random() * Math.PI * 2;
-    const dist = 210 + Math.random() * 140;
-    const x = fx !== undefined ? fx : run.player.x + Math.cos(a) * dist;
-    const y = fy !== undefined ? fy : run.player.y + Math.sin(a) * dist;
+    const dist = earlyCrate ? 130 + Math.random() * 50 : 210 + Math.random() * 140;
+    // Try the desired radius and nearer rings, preserving a useful walking distance.
+    for (const radius of [dist, dist * 0.8, dist * 0.6, 90]) {
+      for (let i = 0; i < 16; i++) {
+        const angle = a + i * Math.PI / 8;
+        const dx = Math.cos(angle) * radius, dy = Math.sin(angle) * radius;
+        if (safe(dx, dy)) return { dx, dy };
+      }
+    }
+    // Fallback search on unusual aspect ratios before settling for an in-view spot.
+    for (const fx of [0.18, 0.82, 0.3, 0.7, 0.5]) {
+      for (const fy of [0.55, 0.65, 0.45, 0.78, 0.32]) {
+        const dx = (fx - 0.5) * W, dy = (fy - 0.5) * H;
+        if (Math.hypot(dx, dy) >= 55 && safe(dx, dy)) return { dx, dy };
+      }
+    }
+    return { dx: (Math.cos(a) >= 0 ? 1 : -1) * Math.max(0, Math.min(W * 0.3, W / 2 - pad)), dy: 0 };
+  }
+
+  function spawnPickup(forcedType, fx, fy, earlyCrate = false) {
+    // A boss drop stays at the defeated boss; timed pickups are visible on spawn.
+    const fixed = fx !== undefined && fy !== undefined;
+    const offset = fixed ? null : visiblePickupOffset(earlyCrate);
+    const x = fixed ? fx : run.player.x + offset.dx;
+    const y = fixed ? fy : run.player.y + offset.dy;
     const types = ['magnet', 'medkit', 'crate'];
     const type = forcedType || types[Math.floor(Math.random() * types.length)];
-    run.pickups.push({ x, y, type, pulse: 0 });
+    run.pickups.push({ x, y, type, pulse: 0, expiresAt: run.elapsed + (fixed ? 60 : 45) });
   }
 
   function spawnEnemy(type = 'swarmer') {
@@ -1209,7 +1255,7 @@ html, body, #game-root {
     window.GameSDK.save(meta);
 
     document.getElementById('go-badge').textContent = victory ? '🏆 PHASE 1 CLEARED!' : 'DEFEATED';
-    document.getElementById('go-title').textContent = victory ? 'Enter Endless Overdrive for 2x Coins & Mega Bosses!' : 'The Neon Swarm Overwhelmed You!';
+    document.getElementById('go-title').textContent = victory ? 'Endless Overdrive Awaits!' : 'The Neon Swarm Overwhelmed You!';
     const m = Math.floor(run.elapsed / 60), s = Math.floor(run.elapsed % 60).toString().padStart(2, '0');
     document.getElementById('go-time').textContent = `${m}:${s}`;
     document.getElementById('go-kills').textContent = run.kills;
@@ -1217,7 +1263,9 @@ html, body, #game-root {
     document.getElementById('btn-endless').classList.toggle('hidden', !victory);
     document.getElementById('btn-ad-revive').classList.toggle('hidden', victory || run.revived);
     document.getElementById('btn-ad-2xcoins').classList.toggle('hidden', run.awardDelta <= 0 || run.doubledCoins);
-    document.getElementById('screen-gameover').classList.remove('hidden');
+    const gameoverScreen = document.getElementById('screen-gameover');
+    gameoverScreen.classList.remove('hidden');
+    gameoverScreen.scrollTop = 0;
   }
 
   function pauseGame() {
@@ -1316,13 +1364,17 @@ html, body, #game-root {
       }
     }
 
+    // Old supplies expire in simulation time so missed, distant pickups cannot fill the map forever.
+    for (let i = run.pickups.length - 1; i >= 0; i--) {
+      if (run.pickups[i].expiresAt <= run.elapsed) run.pickups.splice(i, 1);
+    }
     // Map Pickups Spawner (early Supply Crate at 6.5s, smart Medkit bias when low HP)
     run.timers.pickup -= dt;
     if (run.timers.pickup <= 0 && run.pickups.length < 4) {
       run.timers.pickup = 15;
       if (!run.firstPickupDone) {
         run.firstPickupDone = true;
-        spawnPickup('crate');
+        spawnPickup('crate', undefined, undefined, true);
       } else if (p.hp < p.maxHp * 0.6 && Math.random() < 0.65) {
         spawnPickup('medkit');
       } else {
@@ -1573,7 +1625,7 @@ html, body, #game-root {
     }
 
     // HUD
-    document.getElementById('hud-hp-text').textContent = `${Math.ceil(p.hp)}/${p.maxHp}`;
+    document.getElementById('hud-hp-text').textContent = `${p.hp > 0 ? Math.max(1, Math.ceil(p.hp - 1e-8)) : 0}/${p.maxHp}`;
     document.getElementById('hud-hp-fill').style.width = `${(p.hp / p.maxHp) * 100}%`;
     document.getElementById('hud-lvl').textContent = `LVL ${p.level}`;
     document.getElementById('hud-kills').textContent = `☠️ ${run.kills}`;
@@ -1914,7 +1966,7 @@ html, body, #game-root {
       run.phase = 'playing';
       focusGame();
       window.GameSDK.gameplayStart();
-      showStreak('🔥 ENDLESS OVERDRIVE · 2X COINS!');
+      showStreak('🔥 ENDLESS OVERDRIVE · 2X KILL COINS!');
     });
 
     document.getElementById('btn-ad-revive').addEventListener('click', () => {

@@ -338,7 +338,7 @@
         <div class="how-grid">
           <div class="how-card"><strong>1. BUY TURRETS</strong>Spawn T1 Pulse Blasters onto empty glowing pads.</div>
           <div class="how-card"><strong>2. DRAG OR CLICK</strong>Merge 2 matching turrets into a stronger tier!</div>
-          <div class="how-card"><strong>3. DRAFT TECH</strong>Pick roguelike upgrades every 3 waves &amp; beat Bosses.</div>
+          <div class="how-card"><strong>3. DRAFT TECH</strong>Pick roguelike upgrades every 2 waves &amp; beat Bosses.</div>
         </div>
         <div class="modal-actions">
           <button id="btn-play" class="modal-btn primary">▶ DEPLOY &amp; DEFEND</button>
@@ -911,12 +911,9 @@
     state.waveCooldown = 3.2;
     updateHUD();
 
-    // Every 2 waves: offer Roguelike Tech Draft (and natural interstitial break!)
-    if (finishedWave % 2 === 0) {
-      openTechModal();
-    } else if (finishedWave % 5 === 0) {
-      window.GameSDK.happytime();
-    }
+    // Boss celebrations and tech drafts are independent milestones.
+    if (finishedWave % 5 === 0) window.GameSDK.happytime();
+    if (finishedWave % 2 === 0) openTechModal();
     saveProgress();
   }
 

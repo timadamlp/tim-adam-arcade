@@ -363,10 +363,10 @@ html, body, #app {
   <!-- Title / Agency Menu -->
   <div id="modal-menu" class="modal-overlay">
     <div class="modal-card">
-      <div class="tag-pill">V2.0 CASE ARCHIVE · 8 NOIR CASES</div>
+      <div class="tag-pill">CASE ARCHIVE · 8 NOIR CASES</div>
       <h2>TRUTH PROTOCOL</h2>
       <p class="modal-sub">
-        Compare every suspect's answers against the <strong>Hard Evidence</strong> and watch their <strong>Live Polygraph ECG</strong> for spikes. Ask at least two questions and review one clue before deciding. Select a matching clue to challenge a statement (two challenges per case attempt).<br/>
+        Compare every suspect's answers against the <strong>Hard Evidence</strong> and watch their <strong>Live Polygraph ECG</strong> for stress (not proof of a lie). Ask at least two questions and review one clue before deciding. Select a matching clue to challenge a statement (three challenges per case attempt).<br/>
         Climb Detective Ranks from <strong>Rookie</strong> to <strong>Master Profiler</strong> across all 8 cases!<br/>First clear earns Rep and streak; replays are for practice.
       </p>
       <div class="stats-row">
@@ -1019,8 +1019,15 @@ html, body, #app {
 
   // Candidate evidence for each question, selected by factual topic rather than answer.
   const QUESTION_CLUES = [[1,2,0],[0,1,2],[1,0,2],[1,0,2],[2,1,0],[1,2,0],[0,1,2],[1,0,2]];
+  // Story-specific stress: a truthful suspect can be nervous, and a liar can be calm.
+  // Both levels of stress and BPM ranges overlap across the two kinds of statements.
+  // Sample each reading once per attempt; revisiting questions cannot reroll the signal.
+  const QUESTION_STRESS = [
+    [108, 107, 86], [108, 84, 104], [86, 79, 111], [83, 110, 92],
+    [88, 110, 86], [111, 96, 86], [103, 86, 109], [103, 88, 107]
+  ];
   const UPGRADES = [
-    { id: 'sens', name: 'Polygraph Amp',  desc: 'Louder lie heart-spikes', cost: 100, max: 2 },
+    { id: 'sens', name: 'Polygraph Amp',  desc: 'Clearer ECG & more precise BPM', cost: 100, max: 2 },
     { id: 'rep',  name: 'Press Bonus',    desc: '+40% Rep per case',       cost: 120, max: 3 }
   ];
 
@@ -1068,7 +1075,7 @@ html, body, #app {
   }
   let state = {
     caseIdx: 0, streak: 0, activeQ: -1, asked: {}, exposed: {}, reviewed: {}, verdictSubmitted: true,
-    targetBpm: 72, curBpm: 72, spiking: false, retried: false
+    targetBpm: 72, curBpm: 72, spiking: false, retried: false, attemptId: 0, ecgReadings: []
   };
 
   // --- Live Polygraph ECG Canvas ---
@@ -1110,7 +1117,8 @@ html, body, #app {
     // Waveform
     const col = state.spiking ? '#ff3b5c' : '#2ee59d';
     ctx.strokeStyle = col;
-    ctx.lineWidth = 2.4;
+    // The amp improves waveform legibility for every statement, never a lie-only effect.
+    ctx.lineWidth = 2.4 + (meta.upg.sens || 0) * 0.45;
     ctx.shadowColor = col; ctx.shadowBlur = 8;
     ctx.beginPath();
     pts.forEach((v, i) => {
@@ -1124,6 +1132,8 @@ html, body, #app {
 
   function loadCase(idx) {
     state.caseIdx = idx % CASES.length;
+    state.attemptId++;
+    state.ecgReadings = QUESTION_STRESS[state.caseIdx].map((base) => base + Math.floor(Math.random() * 9) - 4);
     state.activeQ = -1;
     state.asked = {};
     state.exposed = {};
@@ -1202,15 +1212,11 @@ html, body, #app {
     document.getElementById('speech-text').textContent = state.exposed[i] ? item.crack : item.ans;
     updateChallenge();
 
-    if (item.isLie && !state.exposed[i]) {
-      const spikeBpm = 102 + Math.floor(Math.random() * 24) + (meta.upg.sens || 0) * 5;
-      updatePolyHud(true, spikeBpm);
-      window.SFX.spike();
-    } else {
-      const bpm = 68 + Math.floor(Math.random() * 24);
-      updatePolyHud(false, bpm);
-      window.SFX.ask();
-    }
+    const resolution = [5, 2, 1][Math.min(2, Math.max(0, meta.upg.sens || 0))];
+    const bpm = Math.round(state.ecgReadings[i] / resolution) * resolution;
+    const stressed = bpm >= 100;
+    updatePolyHud(stressed, bpm);
+    if (stressed) window.SFX.spike(); else window.SFX.ask();
     renderQuestions();
     updateVerdictProgress();
   }
@@ -1301,7 +1307,7 @@ html, body, #app {
     document.getElementById('res-verdict').textContent = correct ? 'CORRECT ✓' : 'WRONG ✕';
     document.getElementById('res-rep').textContent = replay ? '+0 ⭐ (Practice)' : `+${earned} ⭐`;
 
-    document.getElementById('btn-ad-retry').classList.toggle('hidden', correct || state.retried || replay);
+    document.getElementById('btn-ad-retry').classList.toggle('hidden', correct || state.retried || replay || !state.wrongStreak);
     const nextBtn = document.getElementById('btn-next-case');
     const allSolved = countSolved() === CASES.length;
     const next = allSolved && replay ? (state.caseIdx + 1) % CASES.length : nextUnsolvedCase();
@@ -1412,11 +1418,14 @@ html, body, #app {
     });
 
     document.getElementById('btn-ad-retry').addEventListener('click', () => {
-      if (!state.verdictSubmitted || state.retried ||
-          meta.solvedMap[state.caseIdx] || window.GameSDK.isAdPlaying) return;
-      const caseIdx = state.caseIdx, priorStreak = state.wrongStreak;
+      if (!state.verdictSubmitted || state.retried || !state.wrongStreak ||
+          meta.solvedMap[state.caseIdx] || window.GameSDK.isAdPlaying ||
+          document.getElementById('modal-result').classList.contains('hidden')) return;
+      const caseIdx = state.caseIdx, attemptId = state.attemptId, priorStreak = state.wrongStreak;
       window.GameSDK.requestRewardedAd(() => {
-        if (!state.verdictSubmitted || state.caseIdx !== caseIdx) return;
+        if (!state.verdictSubmitted || state.caseIdx !== caseIdx || state.attemptId !== attemptId ||
+            state.retried || state.wrongStreak !== priorStreak || meta.solvedMap[caseIdx] ||
+            document.getElementById('modal-result').classList.contains('hidden')) return;
         state.wrongStreak = 0;
         loadCase(caseIdx);
         state.streak = priorStreak;

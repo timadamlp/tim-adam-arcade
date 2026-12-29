@@ -279,7 +279,7 @@
         <div class="how-grid">
           <div class="how-card"><strong>1. SUMMON SQUAD</strong>Recruit ★1 Heroes onto your 10-tile dungeon grid.</div>
           <div class="how-card"><strong>2. MERGE STARS</strong>Drag or click identical heroes to evolve up to ★5!</div>
-          <div class="how-card"><strong>3. AUTO-BATTLE</strong>Hit FIGHT when ready, or enable AUTO. Draft a relic every 3 floors.</div>
+          <div class="how-card"><strong>3. AUTO-BATTLE</strong>Hit FIGHT when ready, or enable AUTO. Draft a relic every 2 floors.</div>
         </div>
         <div class="modal-actions">
           <button id="btn-play" class="modal-btn primary">⚔️ ENTER DUNGEON</button>
@@ -763,11 +763,9 @@
     spawnEnemyPreview();
     updateHUD();
 
-    if (cleared % 2 === 0) {
-      openRelicModal();
-    } else if (cleared % 5 === 0) {
-      window.GameSDK.happytime();
-    }
+    // Boss celebrations and relic drafts can coincide on the same floor.
+    if (cleared % 5 === 0) window.GameSDK.happytime();
+    if (cleared % 2 === 0) openRelicModal();
     checkpoint();
   }
 
