@@ -144,4 +144,28 @@
     <changefreq>monthly</changefreq>
     <priority>0.8</priority>
   </url>
+  <url>
+    <loc>https://timadamlp.github.io/tim-adam-arcade/reviews/best-free-html5-browser-games-2027.html</loc>
+    <lastmod>2026-12-29</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.85</priority>
+  </url>
+  <url>
+    <loc>https://timadamlp.github.io/tim-adam-arcade/reviews/best-free-roguelike-survivor-games-browser.html</loc>
+    <lastmod>2026-12-29</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.85</priority>
+  </url>
+  <url>
+    <loc>https://timadamlp.github.io/tim-adam-arcade/reviews/best-free-idle-clicker-tycoon-games-browser.html</loc>
+    <lastmod>2026-12-29</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.85</priority>
+  </url>
+  <url>
+    <loc>https://timadamlp.github.io/tim-adam-arcade/reviews/best-free-horror-detective-browser-games.html</loc>
+    <lastmod>2026-12-29</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.85</priority>
+  </url>
 </urlset>
