@@ -1575,8 +1575,8 @@ html, body, #app {
     }
 
     state.currentCase = { isAnomaly, name, idCode, floor, exp, note, visualAnomaly, reason };
-    const speedShrink = state.isEndless ? Math.min(4.8, state.endlessStreak * 0.28) : (night * 1.1);
-    state.maxTime = Math.max(7.2, 16.5 - speedShrink) + (meta.upgrades.time || 0) * 3.5;
+    const speedShrink = state.isEndless ? Math.min(5.2, state.endlessStreak * 0.26) : (night * 1.1);
+    state.maxTime = Math.max(8.5, 19.5 - speedShrink) + (meta.upgrades.time || 0) * 3.5;
     state.timeLeft = state.maxTime;
 
     // Render UI
@@ -1639,6 +1639,11 @@ html, body, #app {
         unlockEnding('cursed314');
       }
 
+      if (!state.isEndless && state.correct > 0 && state.correct % 4 === 0) {
+        state.shiftPay += 60;
+        addLog(`🔥 4x AUDIT STREAK BONUS: +$60 HAZARD PAY!`, 'log-ok');
+      }
+
       if (state.isEndless) {
         state.endlessStreak++;
         state.runBestStreak = Math.max(state.runBestStreak, state.endlessStreak);
@@ -1690,7 +1695,7 @@ html, body, #app {
     state.endlessStreak = 0;
     state.runBestStreak = 0;
     state.totalCases = endless ? 9999 : (6 + state.night * 2);
-    state.maxSanity = 3 + (meta.upgrades.sanity || 0);
+    state.maxSanity = 4 + (meta.upgrades.sanity || 0);
     state.sanity = state.maxSanity;
     state.correct = 0;
     state.mistakes = 0;
@@ -1770,7 +1775,7 @@ html, body, #app {
       nextBtn.textContent = '♾️ RETRY ENDLESS BLACKOUT';
     } else {
       nextBtn.textContent = survived
-        ? (state.night < 5 ? `▶ START NIGHT ${state.night + 1}` : '♾️ ENTER NIGHT 6 ENDLESS')
+        ? (state.night < 5 ? `▶ START NIGHT ${state.night + 1} (NEW ANOMALIES!)` : '♾️ ENTER NIGHT 6 ENDLESS')
         : `▶ RETRY NIGHT ${state.night}`;
     }
 
@@ -1864,6 +1869,11 @@ html, body, #app {
     });
 
     document.getElementById('btn-next-shift').addEventListener('click', () => {
+      if (!state.isEndless && state.correct > 0 && state.correct % 4 === 0) {
+        state.shiftPay += 60;
+        addLog(`🔥 4x AUDIT STREAK BONUS: +$60 HAZARD PAY!`, 'log-ok');
+      }
+
       if (state.isEndless) {
         startShift(6, true);
       } else if (state.sanity > 0 && state.night === 5) {

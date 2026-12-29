@@ -2636,7 +2636,7 @@ window.GameData = {
     feverTimeLeft: 0,
     feverMult: 3,
     ad2xTimeLeft: 0,
-    wyvernCooldown: 30,
+    wyvernCooldown: 16,
     lastSavedAt: Date.now(),
 
     totalMinions() {
@@ -2664,7 +2664,7 @@ window.GameData = {
     state.isBoss = (stageNum % 5 === 0);
     state.stageMaxHp = calcStageMaxHp(stageNum);
     state.stageHp = state.stageMaxHp;
-    state.bossTimeLeft = BOSS_TIME_LIMIT;
+    state.bossTimeLeft = 40;
 
     const warnEl = document.getElementById('boss-warning');
     const wrapEl = document.getElementById('stage-hp-wrap');
@@ -2819,6 +2819,7 @@ window.GameData = {
       openMysteryCrate(true);
     } else {
       if (bountySys) bountySys.record('stages', 1);
+      if (state.stage % 2 === 0) window.GameSDK.happytime();
       showToast(`💥 Vault Shattered! +${formatNum(clearBonus)} Bonus Gold!`);
       setupStage(state.stage + 1);
     }
@@ -2871,7 +2872,7 @@ window.GameData = {
     renderAllUI();
   }
 
-  function triggerFever(durationSec = 12, mult = 3) {
+  function triggerFever(durationSec = 16, mult = 3) {
     const relicBonus = state.relics['relic_fever'] ? 2 : 1;
     state.feverActive = true;
     state.feverTimeLeft = Math.max(state.feverTimeLeft, durationSec * relicBonus);
@@ -2896,10 +2897,11 @@ window.GameData = {
 
     const wyvernHit = renderer.hitTestWyvern(x, y);
     if (wyvernHit) {
-      const reward = Math.max(300, Math.floor(getTotalGps() * 30 + getClickPower() * 30));
+      const reward = Math.max(350, Math.floor(getTotalGps() * 35 + getClickPower() * 35));
       addGold(reward);
       state.wyvernsCaught += 1;
       window.AudioFX.wyvern();
+      window.GameSDK.happytime();
       renderer.pulseClick(wyvernHit.x, wyvernHit.y, `🐉 +${formatNum(reward)}!`, true, '#ffe680');
       showToast(`🐉 Golden Wyvern Caught! +${formatNum(reward)} Gold!`);
       checkAchievements();
@@ -2917,9 +2919,9 @@ window.GameData = {
     dealDamage(power);
 
     if (!state.feverActive) {
-      const chargeStep = state.relics['relic_fever'] ? 6.5 : 4.5;
+      const chargeStep = state.relics['relic_fever'] ? 10.0 : 7.5;
       state.feverCharge = Math.min(100, state.feverCharge + chargeStep);
-      if (state.feverCharge >= 100) triggerFever(12, 3);
+      if (state.feverCharge >= 100) triggerFever(16, 3);
     }
 
     if (isCrit) window.AudioFX.crit();
@@ -3362,8 +3364,8 @@ window.GameData = {
       state.wyvernCooldown -= dt;
       if (state.wyvernCooldown <= 0 && !renderer.wyvern) {
         renderer.spawnWyvern();
-        showToast('🐉 GOLDEN WYVERN! Click it for 5x Gold!');
-        state.wyvernCooldown = 25 + Math.random() * 15;
+        showToast('🐉 GOLDEN WYVERN! Click it for 8x Gold!');
+        state.wyvernCooldown = 16 + Math.random() * 8;
       }
 
       renderer._hpRatio = Math.max(0, state.stageHp / Math.max(1, state.stageMaxHp));
@@ -3567,6 +3569,7 @@ window.GameData = {
           window.AudioFX.evolve();
           renderer.celebrateBurst(true);
           showToast(`🎯 Bounty Claimed (${title}): +${formatNum(goldAmt)} Gold!`);
+          window.GameSDK.happytime();
           if (isCrate) openMysteryCrate(true);
           renderAllUI();
           saveGame(false);
