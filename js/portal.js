@@ -41,6 +41,12 @@
       genre: 'Cyber Merge Tower Defense · T6 Orbitals',
       src: 'games/forge-merge/index.html',
       playgama: 'https://playgama.ai/play/jmhawtx2potysq'
+    },
+    'dungeon-merge': {
+      title: 'Dungeon Merge: Auto-Battler',
+      genre: 'Fantasy Merge Auto-Battler · ★5 Synergies',
+      src: 'games/dungeon-merge/index.html',
+      playgama: 'https://playgama.ai/play/r5ugipk6xhjip4'
     }
   };
 

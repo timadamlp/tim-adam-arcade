@@ -1,0 +1,1215 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Dungeon Merge: Auto-Battler</title>
+  <meta name="description" content="Merge Knights, Archers, and Mages up to 5-Star Mythic Heroes, trigger class synergies, draft roguelike relics, and crush giant dungeon bosses in instant auto-battles!" />
+  <script src="https://sdk.crazygames.com/crazygames-sdk-v3.js"></script>
+  <style>
+    :root {
+      --bg: #0c0916;
+      --panel: rgba(22, 16, 38, 0.95);
+      --border: rgba(255, 196, 61, 0.3);
+      --gold: #ffc83d;
+      --crimson: #ff3b6b;
+      --cyan: #38e8ff;
+      --purple: #b86cff;
+      --green: #38f29c;
+      --text: #f6f1ff;
+      --muted: #a699c4;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; user-select: none; -webkit-user-select: none; }
+    html, body {
+      width: 100%; height: 100%; overflow: hidden;
+      background: radial-gradient(circle at 50% 35%, #23163d 0%, #0c0916 78%);
+      color: var(--text);
+      font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
+      touch-action: none;
+    }
+    #app { display: flex; flex-direction: column; width: 100vw; height: 100vh; overflow: hidden; position: relative; }
+
+    /* Top HUD */
+    #hud-top {
+      height: 44px; flex: 0 0 auto;
+      display: flex; align-items: center; justify-content: space-between;
+      gap: 6px; padding: 0 10px;
+      background: linear-gradient(180deg, rgba(18,12,32,0.98), rgba(14,10,24,0.9));
+      border-bottom: 1px solid var(--border);
+      z-index: 10;
+    }
+    .hud-group { display: flex; align-items: center; gap: 6px; min-width: 0; }
+    .stat-pill {
+      display: inline-flex; align-items: center; gap: 4px;
+      padding: 4px 9px; border-radius: 999px;
+      background: rgba(34, 24, 58, 0.9);
+      border: 1px solid rgba(255, 200, 61, 0.28);
+      font-size: 12px; font-weight: 800; white-space: nowrap;
+    }
+    .stat-pill.gold { color: var(--gold); border-color: rgba(255,200,61,0.5); }
+    .stat-pill.floor { color: var(--cyan); border-color: rgba(56,232,255,0.4); }
+    .stat-pill.syn { color: var(--green); border-color: rgba(56,242,156,0.35); font-size: 11px; }
+    .buff-pill {
+      padding: 3px 8px; border-radius: 999px; font-size: 11px; font-weight: 800;
+      background: linear-gradient(135deg, #c98600, #ffc83d); color: #1a1000; white-space: nowrap;
+    }
+    .hidden { display: none !important; }
+    .icon-btn {
+      height: 30px; padding: 0 8px; border-radius: 8px;
+      border: 1px solid rgba(166,153,196,0.3);
+      background: rgba(32, 22, 54, 0.9); color: var(--text);
+      font-size: 11px; font-weight: 700; cursor: pointer;
+      display: inline-flex; align-items: center; gap: 3px;
+    }
+    .icon-btn.active { background: rgba(255,200,61,0.2); border-color: var(--gold); color: var(--gold); }
+
+    /* Arena */
+    #arena-wrap { flex: 1 1 auto; min-height: 0; position: relative; width: 100%; overflow: hidden; }
+    #game-canvas { display: block; width: 100%; height: 100%; }
+
+    #ret-dock {
+      position: absolute; left: 8px; top: 6px; z-index: 8;
+      display: flex; gap: 5px;
+    }
+    .ret-pill {
+      padding: 3px 8px; border-radius: 999px; font-size: 10.5px; font-weight: 800;
+      border: 1px solid rgba(255,200,61,0.45); background: rgba(22,16,38,0.92);
+      color: var(--gold); cursor: pointer;
+    }
+    .ret-pill.ready {
+      background: linear-gradient(135deg, #c98600, #ffc83d); color: #1a1000;
+      animation: retPulse 1.2s infinite;
+    }
+    @keyframes retPulse {
+      0%,100% { box-shadow: 0 0 0 0 rgba(255,200,61,0.5); }
+      50% { box-shadow: 0 0 0 6px rgba(255,200,61,0); }
+    }
+
+    #boss-banner {
+      position: absolute; top: 6px; left: 50%; transform: translateX(-50%);
+      width: min(340px, 70%); padding: 4px 10px; border-radius: 10px;
+      background: rgba(38, 10, 24, 0.92); border: 1px solid rgba(255,59,107,0.7);
+      pointer-events: none; z-index: 6;
+    }
+    .boss-head { display: flex; justify-content: space-between; font-size: 10.5px; font-weight: 800; color: #ff85a8; margin-bottom: 3px; }
+    .boss-bar-bg { width: 100%; height: 6px; border-radius: 999px; background: rgba(255,255,255,0.14); overflow: hidden; }
+    .boss-bar-fill { height: 100%; width: 100%; background: linear-gradient(90deg, #ff3b6b, #ff9900); transition: width 0.12s; }
+
+    #toast {
+      position: absolute; top: 8px; right: 10px; z-index: 25;
+      padding: 5px 11px; border-radius: 9px; font-size: 11.5px; font-weight: 700;
+      background: rgba(22, 16, 38, 0.95); border: 1px solid var(--gold);
+      color: var(--text); pointer-events: none; opacity: 0; transform: translateY(-5px);
+      transition: opacity 0.2s, transform 0.2s;
+    }
+    #toast.show { opacity: 1; transform: translateY(0); }
+
+    /* Bottom Action Dock */
+    #dock-bottom {
+      height: 56px; flex: 0 0 auto;
+      display: flex; align-items: center; justify-content: space-between;
+      gap: 6px; padding: 6px 10px;
+      background: linear-gradient(0deg, rgba(14,10,24,0.98), rgba(22,16,38,0.94));
+      border-top: 1px solid var(--border);
+      z-index: 10;
+    }
+    .dock-left, .dock-right { display: flex; align-items: center; gap: 6px; flex-wrap: nowrap; }
+    .act-btn {
+      height: 40px; padding: 0 11px; border-radius: 10px; border: none;
+      font-size: 11.5px; font-weight: 800; cursor: pointer;
+      display: inline-flex; align-items: center; gap: 5px; white-space: nowrap;
+      transition: transform 0.1s, filter 0.15s;
+    }
+    .act-btn:hover { filter: brightness(1.08); }
+    .act-btn:active { transform: scale(0.96); }
+    .act-btn:disabled { opacity: 0.45; cursor: not-allowed; filter: none; }
+    .btn-buy { background: linear-gradient(135deg, #38e8ff, #0077ff); color: #061224; }
+    .btn-merge { background: linear-gradient(135deg, #9d4edd, #ff3b6b); color: #fff; }
+    .btn-fight { background: linear-gradient(135deg, #38f29c, #00b875); color: #051c12; box-shadow: 0 0 12px rgba(56,242,156,0.35); }
+    .btn-ad { background: linear-gradient(135deg, #c98600, #ffc83d); color: #1b1100; border: 1px solid rgba(255,235,160,0.6); }
+    .btn-ad.meteor { background: linear-gradient(135deg, #ff3355, #ff8c00); color: #fff; border-color: rgba(255,190,120,0.6); }
+    .ad-tag { padding: 1px 4px; border-radius: 4px; background: rgba(0,0,0,0.28); font-size: 9.5px; font-weight: 900; }
+
+    /* Modals */
+    .overlay {
+      position: absolute; inset: 0; z-index: 30;
+      background: rgba(6, 4, 14, 0.82); backdrop-filter: blur(5px);
+      display: flex; align-items: center; justify-content: center; padding: 10px;
+    }
+    .panel {
+      width: min(460px, 95vw); max-height: calc(100vh - 14px); overflow-y: auto;
+      background: var(--panel); border: 1px solid var(--border);
+      border-radius: 16px; padding: 16px 18px; text-align: center;
+      box-shadow: 0 18px 50px rgba(0,0,0,0.7);
+    }
+    .panel h1 {
+      font-size: 25px; font-weight: 900;
+      background: linear-gradient(90deg, #ffc83d, #ff5e7e, #b86cff);
+      -webkit-background-clip: text; -webkit-text-fill-color: transparent;
+      margin-bottom: 5px;
+    }
+    .panel h2 { font-size: 19px; font-weight: 900; color: var(--gold); margin-bottom: 6px; }
+    .panel p { font-size: 12.5px; color: var(--muted); line-height: 1.4; margin-bottom: 12px; }
+    .tag-row { display: flex; justify-content: center; gap: 7px; margin-bottom: 8px; flex-wrap: wrap; }
+    .tag {
+      padding: 3px 9px; border-radius: 999px; font-size: 11px; font-weight: 800;
+      background: rgba(255,200,61,0.14); border: 1px solid rgba(255,200,61,0.35); color: var(--gold);
+    }
+    .how-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 7px; margin-bottom: 12px; }
+    .how-card {
+      background: rgba(34,24,58,0.78); border: 1px solid rgba(255,255,255,0.08);
+      border-radius: 10px; padding: 8px 6px; font-size: 11px; color: var(--text);
+    }
+    .how-card strong { display: block; color: var(--gold); margin-bottom: 2px; font-size: 11.5px; }
+    .modal-actions { display: flex; flex-direction: column; gap: 7px; }
+    .modal-btn { width: 100%; height: 40px; border-radius: 10px; border: none; font-size: 13.5px; font-weight: 800; cursor: pointer; }
+    .modal-btn.primary { background: linear-gradient(135deg, #ffc83d, #ff7b00); color: #1b0f00; }
+    .modal-btn.secondary { background: rgba(255,255,255,0.09); color: var(--text); border: 1px solid rgba(255,255,255,0.18); }
+    .relic-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 7px; margin-bottom: 10px; }
+    .relic-card {
+      background: rgba(34,24,58,0.9); border: 1px solid rgba(255,200,61,0.35);
+      border-radius: 11px; padding: 9px 7px; cursor: pointer;
+    }
+    .relic-card:hover { border-color: var(--cyan); transform: translateY(-2px); }
+    .relic-icon { font-size: 21px; margin-bottom: 3px; }
+    .relic-name { font-size: 11.5px; font-weight: 800; color: var(--gold); margin-bottom: 2px; }
+    .relic-desc { font-size: 10.5px; color: var(--muted); }
+    .go-stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 7px; margin-bottom: 11px; }
+    .go-stats div { background: rgba(34,24,58,0.85); border-radius: 9px; padding: 7px 5px; }
+    .go-stats span { display: block; font-size: 10.5px; color: var(--muted); }
+    .go-stats strong { font-size: 16px; color: var(--gold); }
+    .daily-grid { display: grid; grid-template-columns: repeat(7, 1fr); gap: 4px; margin-bottom: 10px; }
+    .daily-cell { padding: 5px 2px; border-radius: 7px; font-size: 10px; font-weight: 700; background: rgba(34,24,58,0.85); border: 1px solid rgba(255,255,255,0.1); }
+    .daily-cell.today { border-color: var(--gold); background: rgba(255,200,61,0.2); color: var(--gold); }
+    .daily-cell.done { opacity: 0.45; }
+
+    /* Compact Landscape Iframe Adaptation (800x450, 640x360, 620x349) */
+    @media (max-height: 520px) {
+      #hud-top { height: 36px; padding: 0 8px; }
+      .stat-pill { padding: 2px 7px; font-size: 11px; }
+      .icon-btn { height: 26px; padding: 0 6px; font-size: 10.5px; }
+      #dock-bottom { height: 46px; padding: 4px 8px; gap: 5px; }
+      .act-btn { height: 34px; padding: 0 8px; font-size: 10.5px; gap: 4px; }
+      .panel { padding: 12px 14px; }
+      .panel h1 { font-size: 20px; }
+      .modal-btn { height: 35px; font-size: 12px; }
+    }
+    @media (max-height: 390px), (max-width: 720px) {
+      #hud-top { height: 32px; gap: 4px; padding: 0 6px; }
+      .stat-pill { padding: 2px 6px; font-size: 10px; }
+      .stat-pill.syn { display: none; }
+      .icon-btn { height: 24px; padding: 0 5px; font-size: 10px; }
+      #dock-bottom { height: 42px; padding: 3px 6px; gap: 4px; }
+      .dock-left, .dock-right { gap: 4px; }
+      .act-btn { height: 32px; padding: 0 6px; font-size: 9.5px; border-radius: 8px; gap: 3px; }
+      .ad-tag { padding: 1px 3px; font-size: 8.5px; }
+      .lbl-extra { display: none; }
+      .panel { padding: 10px 12px; border-radius: 12px; }
+      .panel h1 { font-size: 18px; }
+      .how-card { padding: 5px 4px; font-size: 10px; }
+      .modal-btn { height: 32px; font-size: 11px; }
+    }
+    @media (max-width: 560px) and (orientation: portrait) {
+      #dock-bottom { height: auto; flex-wrap: wrap; justify-content: center; padding: 6px; }
+      .dock-left, .dock-right { flex-wrap: wrap; justify-content: center; }
+    }
+  </style>
+</head>
+<body>
+  <div id="app">
+    <header id="hud-top">
+      <div class="hud-group">
+        <div class="stat-pill floor">🏰 FLOOR <span id="hud-floor">1</span></div>
+        <div class="stat-pill gold">🪙 <span id="hud-gold">120</span></div>
+        <div class="stat-pill syn" id="hud-syn">⚔️ Squad Ready</div>
+        <span id="hud-2x" class="buff-pill hidden">⚡ 2X GOLD <span id="hud-2x-t">0:00</span></span>
+      </div>
+      <div class="hud-group">
+        <button id="btn-speed" class="icon-btn">⏩ 1x</button>
+        <button id="btn-auto" class="icon-btn active">🔄 AUTO</button>
+        <button id="btn-mute" class="icon-btn">🔊</button>
+        <button id="btn-pause" class="icon-btn">⏸</button>
+      </div>
+    </header>
+
+    <main id="arena-wrap">
+      <canvas id="game-canvas"></canvas>
+      <div id="ret-dock">
+        <button id="ret-daily-btn" class="ret-pill">📅 Daily</button>
+        <button id="ret-chest-btn" class="ret-pill">🎁 1m Chest (60s)</button>
+      </div>
+      <div id="boss-banner" class="hidden">
+        <div class="boss-head">
+          <span id="boss-name">💀 LICH KING</span>
+          <span id="boss-hp-text">100%</span>
+        </div>
+        <div class="boss-bar-bg"><div id="boss-bar-fill" class="boss-bar-fill"></div></div>
+      </div>
+      <div id="toast"></div>
+    </main>
+
+    <footer id="dock-bottom">
+      <div class="dock-left">
+        <button id="btn-buy" class="act-btn btn-buy">➕ SUMMON (🪙<span id="buy-cost">40</span>)</button>
+        <button id="btn-merge-auto" class="act-btn btn-merge">⚡ MERGE</button>
+        <button id="btn-fight" class="act-btn btn-fight">⚔️ FIGHT<span class="lbl-extra"> FLOOR</span></button>
+      </div>
+      <div class="dock-right">
+        <button id="ad-btn-star3" class="act-btn btn-ad"><span class="ad-tag">▶ AD</span> ★3 HERO</button>
+        <button id="ad-btn-2x" class="act-btn btn-ad"><span class="ad-tag">▶ AD</span> 2X GOLD<span class="lbl-extra"> 3m</span></button>
+        <button id="ad-btn-meteor" class="act-btn btn-ad meteor"><span class="ad-tag">▶ AD</span> METEOR</button>
+      </div>
+    </footer>
+
+    <!-- Start Overlay -->
+    <div id="modal-start" class="overlay">
+      <div class="panel">
+        <div class="tag-row">
+          <span class="tag">MERGE AUTO-BATTLER</span>
+          <span class="tag">BEST FLOOR: <strong id="best-floor">1</strong></span>
+        </div>
+        <h1>DUNGEON MERGE: AUTO-BATTLER</h1>
+        <p>Summon <strong>Knights, Archers &amp; Mages</strong>, merge matching heroes up to <strong>★5 Mythic</strong>, activate class synergies, and crush endless Dungeon Bosses!</p>
+        <div class="how-grid">
+          <div class="how-card"><strong>1. SUMMON SQUAD</strong>Recruit ★1 Heroes onto your 10-tile dungeon grid.</div>
+          <div class="how-card"><strong>2. MERGE STARS</strong>Drag or click identical heroes to evolve up to ★5!</div>
+          <div class="how-card"><strong>3. AUTO-BATTLE</strong>Hit FIGHT to charge &amp; draft relics every 3 floors.</div>
+        </div>
+        <div class="modal-actions">
+          <button id="btn-play" class="modal-btn primary">⚔️ ENTER DUNGEON</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Relic Draft Modal -->
+    <div id="modal-relic" class="overlay hidden">
+      <div class="panel">
+        <h2>✨ DUNGEON RELIC DRAFT</h2>
+        <p>Choose 1 permanent relic for your squad:</p>
+        <div id="relic-grid" class="relic-grid"></div>
+        <div class="modal-actions">
+          <button id="btn-ad-reroll" class="modal-btn btn-ad"><span class="ad-tag">▶ AD</span> REROLL 3 NEW RELICS</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Pause Modal -->
+    <div id="modal-pause" class="overlay hidden">
+      <div class="panel">
+        <h2>PAUSED</h2>
+        <p>Your warband awaits your command.</p>
+        <div class="modal-actions">
+          <button id="btn-resume" class="modal-btn primary">▶ RESUME</button>
+          <button id="btn-restart" class="modal-btn secondary">🔄 NEW RUN</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Game Over Modal -->
+    <div id="modal-gameover" class="overlay hidden">
+      <div class="panel">
+        <h2 style="color:#ff5b84;">SQUAD DEFEATED!</h2>
+        <p>The dungeon horde overpowered your warband.</p>
+        <div class="go-stats">
+          <div><span>Floor Reached</span><strong id="go-floor">1</strong></div>
+          <div><span>Monsters Slain</span><strong id="go-kills">0</strong></div>
+          <div><span>Highest Hero</span><strong id="go-star">★1</strong></div>
+        </div>
+        <div class="modal-actions">
+          <button id="btn-ad-revive" class="modal-btn btn-ad meteor"><span class="ad-tag">▶ AD</span> REVIVE SQUAD (FULL HP + METEOR!)</button>
+          <button id="btn-go-retry" class="modal-btn primary">⚔️ PLAY AGAIN</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Daily Streak Modal -->
+    <div id="modal-daily" class="overlay hidden">
+      <div class="panel">
+        <h2>📅 DAILY TREASURE CHEST</h2>
+        <p id="daily-sub">Claim your daily dungeon gold!</p>
+        <div id="daily-grid" class="daily-grid"></div>
+        <div class="modal-actions">
+          <button id="btn-daily-2x" class="modal-btn btn-ad"><span class="ad-tag">▶ AD</span> CLAIM 2X DAILY GOLD!</button>
+          <button id="btn-daily-claim" class="modal-btn primary">CLAIM 1X GOLD</button>
+          <button id="btn-daily-close" class="modal-btn secondary hidden">CLOSE</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+<script>
+/* CrazyGames SDK v3 Wrapper (swapped automatically by Playgama/GamePix builders) */
+(function () {
+  const STORAGE_KEY = 'dungeon_merge_autobattler_v1';
+  window.GameSDK = {
+    initialized: false,
+    isAdPlaying: false,
+    async init() {
+      if (window.CrazyGames && window.CrazyGames.SDK) {
+        try { await window.CrazyGames.SDK.init(); this.initialized = true; } catch (_) {}
+      }
+    },
+    gameplayStart() { if (this.initialized) try { window.CrazyGames.SDK.game.gameplayStart(); } catch (_) {} },
+    gameplayStop()  { if (this.initialized) try { window.CrazyGames.SDK.game.gameplayStop(); } catch (_) {} },
+    happytime()     { if (this.initialized) try { window.CrazyGames.SDK.game.happytime(); } catch (_) {} },
+    requestMidgameAd(onDone) {
+      if (this.isAdPlaying) { if (onDone) onDone(); return; }
+      if (!this.initialized || !window.CrazyGames?.SDK?.ad) { if (onDone) onDone(); return; }
+      this.isAdPlaying = true;
+      const prev = window.SFX ? window.SFX.muted : false;
+      if (window.SFX) window.SFX.setTempMute(true);
+      const done = () => { this.isAdPlaying = false; if (window.SFX) window.SFX.setTempMute(false, prev); if (onDone) onDone(); };
+      try { window.CrazyGames.SDK.ad.requestAd('midgame', { adFinished: done, adError: done }); } catch (_) { done(); }
+    },
+    requestRewardedAd(onReward, onCancel) {
+      if (this.isAdPlaying) return;
+      this.gameplayStop();
+      if (!this.initialized || !window.CrazyGames?.SDK?.ad) {
+        if (onReward) onReward();
+        this.gameplayStart();
+        return;
+      }
+      this.isAdPlaying = true;
+      const prev = window.SFX ? window.SFX.muted : false;
+      if (window.SFX) window.SFX.setTempMute(true);
+      try {
+        window.CrazyGames.SDK.ad.requestAd('rewarded', {
+          adFinished: () => { this.isAdPlaying = false; if (window.SFX) window.SFX.setTempMute(false, prev); if (onReward) onReward(); this.gameplayStart(); },
+          adError: () => { this.isAdPlaying = false; if (window.SFX) window.SFX.setTempMute(false, prev); if (onCancel) onCancel(); this.gameplayStart(); }
+        });
+      } catch (_) {
+        this.isAdPlaying = false; if (window.SFX) window.SFX.setTempMute(false, prev); if (onReward) onReward(); this.gameplayStart();
+      }
+    },
+    save(data) { try { localStorage.setItem(STORAGE_KEY, JSON.stringify(data)); } catch (_) {} },
+    load() { try { return JSON.parse(localStorage.getItem(STORAGE_KEY) || '{}'); } catch (_) { return {}; } }
+  };
+})();
+
+/* Procedural Web Audio SFX Engine */
+(function () {
+  let ctx = null;
+  window.SFX = {
+    muted: false, platformMuted: false, userMuted: false,
+    ensure() {
+      if (!ctx) { const AC = window.AudioContext || window.webkitAudioContext; if (AC) ctx = new AC(); }
+      if (ctx && ctx.state === 'suspended') ctx.resume().catch(() => {});
+    },
+    isSilent() { return this.muted || this.platformMuted || this.userMuted; },
+    setPlatformMute(m) { this.platformMuted = !!m; },
+    setTempMute(temp, prev) { this.muted = temp ? true : !!prev; },
+    tone(f1, f2, dur, type = 'sine', vol = 0.08, delay = 0) {
+      if (this.isSilent()) return;
+      this.ensure(); if (!ctx) return;
+      const now = ctx.currentTime + delay;
+      const o = ctx.createOscillator(), g = ctx.createGain();
+      o.type = type; o.frequency.setValueAtTime(f1, now);
+      if (f2 !== f1) o.frequency.exponentialRampToValueAtTime(Math.max(30, f2), now + dur);
+      g.gain.setValueAtTime(vol, now); g.gain.exponentialRampToValueAtTime(0.001, now + dur);
+      o.connect(g); g.connect(ctx.destination);
+      o.start(now); o.stop(now + dur + 0.01);
+    },
+    hit() { this.tone(240, 110, 0.06, 'triangle', 0.055); },
+    shoot() { this.tone(620, 320, 0.06, 'triangle', 0.045); },
+    fireball() { this.tone(180, 55, 0.16, 'sawtooth', 0.07); },
+    merge(s) { const b = 360 + s * 90; this.tone(b, b * 1.3, 0.12, 'triangle', 0.11); this.tone(b * 1.5, b * 2, 0.18, 'sine', 0.11, 0.07); },
+    buy() { this.tone(440, 660, 0.08, 'triangle', 0.08); },
+    victory() { [523, 659, 784, 1046].forEach((n, i) => this.tone(n, n, 0.15, 'triangle', 0.09, i * 0.07)); },
+    hurt() { this.tone(190, 70, 0.2, 'sawtooth', 0.11); }
+  };
+})();
+
+/* Main Engine: Dungeon Merge: Auto-Battler */
+(function () {
+  const canvas = document.getElementById('game-canvas');
+  const ctx = canvas.getContext('2d');
+  const wrap = document.getElementById('arena-wrap');
+  const W = 960, H = 480;
+  let scale = 1, offX = 0, offY = 0;
+
+  const CLASSES = {
+    knight: { id: 'knight', name: 'Knight', icon: '⚔️', color: '#38e8ff', hp: 135, atk: 20, range: 52,  spd: 88, rate: 1.05, splash: 0  },
+    archer: { id: 'archer', name: 'Archer', icon: '🏹', color: '#38f29c', hp: 82,  atk: 26, range: 260, spd: 80, rate: 1.35, splash: 0  },
+    mage:   { id: 'mage',   name: 'Mage',   icon: '🔮', color: '#c06cff', hp: 74,  atk: 34, range: 245, spd: 74, rate: 0.92, splash: 68 }
+  };
+  const CLASS_KEYS = ['knight', 'archer', 'mage'];
+
+  // 10 Player Grid Tiles (2 cols x 5 rows on left side, clean spacing)
+  const SLOTS = [];
+  for (let col = 0; col < 2; col++) {
+    for (let row = 0; row < 5; row++) {
+      SLOTS.push({ id: col * 5 + row, x: 145 + col * 110, y: 92 + row * 78 });
+    }
+  }
+
+  const RELICS = [
+    { id: 'atk',  icon: '⚔️', name: 'Berserker Blade', desc: '+25% All Hero Attack DMG' },
+    { id: 'hp',   icon: '🛡️', name: 'Titan Aegis',     desc: '+28% All Hero Max HP' },
+    { id: 'rate', icon: '⚡', name: 'Haste Banner',    desc: '+20% Attack Speed' },
+    { id: 'gold', icon: '🪙', name: 'Greed Chalice',   desc: '+30% Gold from Floors' },
+    { id: 'crit', icon: '💥', name: 'Assassin Eye',    desc: '+20% Chance for 2x Crit' },
+    { id: 'vamp', icon: '🩸', name: 'Blood Fang',      desc: 'Heroes Heal 18% of DMG Dealt' }
+  ];
+
+  const BOSS_NAMES = ['LICH KING', 'INFERNO GOLEM', 'CRIMSON WYRM', 'VOID WARLORD', 'ABYSS TITAN'];
+
+  let meta = Object.assign({ bestFloor: 1, streakDay: 0, lastClaim: '', sessionSec: 0, claimedMilestones: {} }, window.GameSDK.load());
+  let state = null;
+  let dragging = null;
+  let selectedSlot = -1;
+  let toastTimer = null;
+
+  function showToast(msg) {
+    const el = document.getElementById('toast');
+    el.textContent = msg;
+    el.classList.add('show');
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => el.classList.remove('show'), 2100);
+  }
+
+  function initRun() {
+    state = {
+      phase: 'prep', // prep | battle | relic | paused | gameover
+      floor: 1,
+      gold: 120,
+      buyCount: 0,
+      kills: 0,
+      maxStar: 1,
+      speed: 1,
+      autoBattle: true,
+      autoTimer: 2.8,
+      revived: false,
+      ad2xLeft: 0,
+      mods: { atk: 1, hp: 1, rate: 1, gold: 1, crit: 0, vamp: 0 },
+      roster: new Array(SLOTS.length).fill(null), // { cls, star }
+      allies: [],
+      enemies: [],
+      projectiles: [],
+      particles: [],
+      floats: [],
+      shake: 0
+    };
+    // Starter squad: 2 Knights + 1 Archer so player can merge or fight immediately!
+    state.roster[5] = { cls: 'knight', star: 1 };
+    state.roster[7] = { cls: 'knight', star: 1 };
+    state.roster[2] = { cls: 'archer', star: 1 };
+    selectedSlot = -1;
+    dragging = null;
+    spawnEnemyPreview();
+    updateHUD();
+  }
+
+  function getBuyCost() {
+    return Math.round(38 + state.buyCount * 10 + Math.pow(state.buyCount, 1.2) * 2);
+  }
+
+  function getSynergies() {
+    const counts = { knight: 0, archer: 0, mage: 0 };
+    state.roster.forEach((h) => { if (h) counts[h.cls]++; });
+    return {
+      armor: counts.knight >= 2 ? 0.25 : 0,
+      spd:   counts.archer >= 2 ? 0.25 : 0,
+      spell: counts.mage   >= 2 ? 0.30 : 0,
+      counts
+    };
+  }
+
+  function spawnEnemyPreview() {
+    const f = state.floor;
+    const isBoss = f % 5 === 0;
+    const scalePow = Math.pow(1.24, f - 1);
+    const list = [];
+    const count = isBoss ? 3 + Math.min(4, Math.floor(f / 5)) : 3 + Math.min(6, Math.floor(f * 0.75));
+    for (let i = 0; i < count; i++) {
+      const col = Math.floor(i / 4);
+      const row = i % 4;
+      const isRanged = i % 3 === 2;
+      const hp = Math.round((isRanged ? 65 : 95) * scalePow);
+      const atk = Math.round((isRanged ? 14 : 11) * Math.pow(1.17, f - 1));
+      list.push({
+        id: `e_${i}`, name: isRanged ? 'Dark Archer' : (f >= 3 ? 'Orc Brute' : 'Skeleton'),
+        icon: isRanged ? '☠️' : (f >= 3 ? '👹' : '💀'),
+        color: isRanged ? '#b86cff' : '#ff4d6d',
+        x: 680 + col * 92 + (row % 2) * 18, y: 115 + row * 82,
+        hp, maxHp: hp, atk, range: isRanged ? 225 : 48, spd: isRanged ? 65 : 76,
+        rate: isRanged ? 1.0 : 0.95, cd: 0.3 + Math.random() * 0.3,
+        r: isRanged ? 17 : 19, boss: false, hitFlash: 0, dead: false
+      });
+    }
+    if (isBoss) {
+      const bhp = Math.round(520 * scalePow);
+      const batk = Math.round(28 * Math.pow(1.18, f - 1));
+      list.push({
+        id: 'boss', name: BOSS_NAMES[(Math.floor(f / 5) - 1) % BOSS_NAMES.length],
+        icon: '🐉', color: '#ff2e63',
+        x: 785, y: 240, hp: bhp, maxHp: bhp, atk: batk,
+        range: 75, spd: 58, rate: 0.85, cd: 0.4,
+        r: 30, boss: true, hitFlash: 0, dead: false
+      });
+    }
+    state.enemies = list;
+  }
+
+  function buyHero() {
+    if (!state || state.phase !== 'prep') return;
+    const cost = getBuyCost();
+    if (state.gold < cost) { showToast(`Need 🪙${cost} Gold!`); return; }
+    const empty = state.roster.findIndex((h) => !h);
+    if (empty === -1) { showToast('Grid full! Merge heroes first!'); return; }
+    state.gold -= cost;
+    state.buyCount++;
+    const cls = CLASS_KEYS[Math.floor(Math.random() * CLASS_KEYS.length)];
+    state.roster[empty] = { cls, star: 1 };
+    const p = SLOTS[empty];
+    burst(p.x, p.y, CLASSES[cls].color, 14);
+    window.SFX.buy();
+    updateHUD();
+  }
+
+  function mergeSlots(from, to) {
+    const a = state.roster[from], b = state.roster[to];
+    if (!a || !b || from === to) return false;
+    if (a.cls !== b.cls || a.star !== b.star || a.star >= 5) return false;
+    const ns = a.star + 1;
+    state.roster[from] = null;
+    state.roster[to] = { cls: a.cls, star: ns };
+    state.maxStar = Math.max(state.maxStar, ns);
+    const p = SLOTS[to];
+    burst(p.x, p.y, '#ffc83d', 24);
+    state.floats.push({ x: p.x, y: p.y - 22, text: `★${ns} ${CLASSES[a.cls].name.toUpperCase()}!`, color: '#ffc83d', life: 1.1 });
+    state.shake = Math.min(10, 4 + ns);
+    window.SFX.merge(ns);
+    if (ns >= 4) window.GameSDK.happytime();
+    updateHUD();
+    return true;
+  }
+
+  function autoMergeOne() {
+    if (!state || state.phase !== 'prep') return;
+    for (let s = 1; s < 5; s++) {
+      for (const cls of CLASS_KEYS) {
+        const idxs = [];
+        state.roster.forEach((h, i) => { if (h && h.cls === cls && h.star === s) idxs.push(i); });
+        if (idxs.length >= 2) { mergeSlots(idxs[0], idxs[1]); return; }
+      }
+    }
+    showToast('No matching heroes to merge yet!');
+  }
+
+  function startBattle() {
+    if (!state || state.phase !== 'prep') return;
+    const hasHero = state.roster.some((h) => !!h);
+    if (!hasHero) { showToast('Summon at least 1 hero!'); return; }
+    state.phase = 'battle';
+    selectedSlot = -1; dragging = null;
+    const syn = getSynergies();
+    state.allies = [];
+    state.roster.forEach((h, idx) => {
+      if (!h) return;
+      const c = CLASSES[h.cls];
+      const mult = Math.pow(1.92, h.star - 1);
+      const hp = Math.round(c.hp * mult * state.mods.hp * (1 + syn.armor));
+      const atk = Math.round(c.atk * mult * state.mods.atk * (h.cls === 'mage' ? 1 + syn.spell : 1));
+      const rate = c.rate * state.mods.rate * (h.cls === 'archer' ? 1 + syn.spd : 1);
+      state.allies.push({
+        cls: h.cls, star: h.star, icon: c.icon, color: c.color,
+        x: SLOTS[idx].x, y: SLOTS[idx].y,
+        hp, maxHp: hp, atk, range: c.range, spd: c.spd, rate, splash: c.splash,
+        cd: 0.15 + Math.random() * 0.2, r: 17 + h.star * 1.6, hitFlash: 0, dead: false
+      });
+    });
+    updateHUD();
+  }
+
+  function onFloorWon() {
+    const reward = Math.round((45 + state.floor * 16) * state.mods.gold * (state.ad2xLeft > 0 ? 2 : 1));
+    state.gold += reward;
+    if (state.floor > (meta.bestFloor || 1)) {
+      meta.bestFloor = state.floor;
+      window.GameSDK.save(meta);
+    }
+    window.SFX.victory();
+    showToast(`🏆 Floor ${state.floor} Cleared! +🪙${reward}`);
+    const cleared = state.floor;
+    state.floor++;
+    state.projectiles = [];
+    state.phase = 'prep';
+    state.autoTimer = 3.0;
+    spawnEnemyPreview();
+    updateHUD();
+
+    if (cleared % 3 === 0) {
+      openRelicModal();
+    } else if (cleared % 5 === 0) {
+      window.GameSDK.happytime();
+      window.GameSDK.gameplayStop();
+      setTimeout(() => { if (state && state.phase === 'prep') window.GameSDK.gameplayStart(); }, 400);
+    }
+  }
+
+  function openRelicModal() {
+    state.phase = 'relic';
+    window.GameSDK.gameplayStop();
+    renderRelics();
+    document.getElementById('modal-relic').classList.remove('hidden');
+  }
+
+  function renderRelics() {
+    const picks = [...RELICS].sort(() => Math.random() - 0.5).slice(0, 3);
+    document.getElementById('relic-grid').innerHTML = picks.map((r) => `
+      <div class="relic-card" data-relic="${r.id}">
+        <div class="relic-icon">${r.icon}</div>
+        <div class="relic-name">${r.name}</div>
+        <div class="relic-desc">${r.desc}</div>
+      </div>
+    `).join('');
+  }
+
+  function applyRelic(id) {
+    if (id === 'atk') state.mods.atk *= 1.25;
+    else if (id === 'hp') state.mods.hp *= 1.28;
+    else if (id === 'rate') state.mods.rate *= 1.2;
+    else if (id === 'gold') state.mods.gold *= 1.3;
+    else if (id === 'crit') state.mods.crit = Math.min(0.65, state.mods.crit + 0.2);
+    else if (id === 'vamp') state.mods.vamp = Math.min(0.45, state.mods.vamp + 0.18);
+    document.getElementById('modal-relic').classList.add('hidden');
+    state.phase = 'prep';
+    state.autoTimer = 2.6;
+    window.SFX.merge(3);
+    updateHUD();
+    window.GameSDK.gameplayStart();
+  }
+
+  function triggerGameOver() {
+    state.phase = 'gameover';
+    window.SFX.hurt();
+    window.GameSDK.gameplayStop();
+    document.getElementById('go-floor').textContent = state.floor;
+    document.getElementById('go-kills').textContent = state.kills;
+    document.getElementById('go-star').textContent = `★${state.maxStar}`;
+    document.getElementById('btn-ad-revive').classList.toggle('hidden', state.revived);
+    document.getElementById('modal-gameover').classList.remove('hidden');
+  }
+
+  function burst(x, y, color, count = 10) {
+    for (let i = 0; i < count; i++) {
+      const a = Math.random() * Math.PI * 2, sp = 40 + Math.random() * 130;
+      state.particles.push({ x, y, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp, r: 2 + Math.random() * 3, color, life: 0.35 + Math.random() * 0.2 });
+    }
+  }
+
+  function dealDamage(attacker, target, dmg, isAllyAtk) {
+    if (target.dead) return;
+    let crit = isAllyAtk && state.mods.crit > 0 && Math.random() < state.mods.crit;
+    const finalDmg = Math.round(dmg * (crit ? 2 : 1));
+    target.hp -= finalDmg;
+    target.hitFlash = 0.1;
+    if (isAllyAtk && state.mods.vamp > 0 && !attacker.dead) {
+      attacker.hp = Math.min(attacker.maxHp, attacker.hp + Math.round(finalDmg * state.mods.vamp));
+    }
+    state.floats.push({ x: target.x, y: target.y - target.r - 4, text: crit ? `${finalDmg}!` : `-${finalDmg}`, color: crit ? '#ffc83d' : (isAllyAtk ? '#ffffff' : '#ff6b8b'), life: 0.55 });
+    if (target.hp <= 0) {
+      target.dead = true;
+      burst(target.x, target.y, target.color, target.boss ? 30 : 12);
+      if (isAllyAtk) {
+        state.kills++;
+        const drop = Math.round((6 + state.floor * 1.5) * state.mods.gold * (state.ad2xLeft > 0 ? 2 : 1));
+        state.gold += drop;
+        updateHUD();
+      }
+    }
+  }
+
+  function stepUnits(units, foes, isAlly, dt) {
+    for (const u of units) {
+      if (u.dead) continue;
+      if (u.hitFlash > 0) u.hitFlash -= dt;
+      // Find nearest living foe
+      let best = null, bestD = Infinity;
+      for (const f of foes) {
+        if (f.dead) continue;
+        const d = Math.hypot(f.x - u.x, f.y - u.y);
+        if (d < bestD) { bestD = d; best = f; }
+      }
+      if (!best) continue;
+      u.cd -= dt;
+      if (bestD <= u.range + best.r) {
+        if (u.cd <= 0) {
+          u.cd = 1 / u.rate;
+          if (u.range > 90) {
+            state.projectiles.push({
+              x: u.x, y: u.y, target: best, attacker: u, isAlly,
+              dmg: u.atk, color: u.color, splash: u.splash || 0, spd: 460, r: u.splash ? 6 : 4
+            });
+            u.splash ? window.SFX.fireball() : window.SFX.shoot();
+          } else {
+            dealDamage(u, best, u.atk, isAlly);
+            window.SFX.hit();
+          }
+        }
+      } else {
+        const dx = best.x - u.x, dy = best.y - u.y;
+        u.x += (dx / bestD) * u.spd * dt;
+        u.y += (dy / bestD) * u.spd * dt;
+      }
+    }
+  }
+
+  function update(dt) {
+    if (!state || window.GameSDK.isAdPlaying) return;
+    if (state.ad2xLeft > 0) {
+      state.ad2xLeft = Math.max(0, state.ad2xLeft - dt);
+      updateBuffPill();
+    }
+    if (state.shake > 0) state.shake = Math.max(0, state.shake - dt * 28);
+
+    if (state.phase === 'prep') {
+      if (state.autoBattle && state.roster.some((h) => !!h)) {
+        state.autoTimer -= dt;
+        if (state.autoTimer <= 0) startBattle();
+      }
+    } else if (state.phase === 'battle') {
+      const simDt = dt * state.speed;
+      stepUnits(state.allies, state.enemies, true, simDt);
+      stepUnits(state.enemies, state.allies, false, simDt);
+
+      for (let i = state.projectiles.length - 1; i >= 0; i--) {
+        const p = state.projectiles[i];
+        if (!p.target || p.target.dead) { state.projectiles.splice(i, 1); continue; }
+        const dx = p.target.x - p.x, dy = p.target.y - p.y, d = Math.hypot(dx, dy);
+        if (d <= p.spd * simDt + p.target.r) {
+          dealDamage(p.attacker, p.target, p.dmg, p.isAlly);
+          if (p.splash > 0) {
+            burst(p.target.x, p.target.y, p.color, 8);
+            const pool = p.isAlly ? state.enemies : state.allies;
+            for (const o of pool) {
+              if (o !== p.target && !o.dead && Math.hypot(o.x - p.target.x, o.y - p.target.y) <= p.splash) {
+                dealDamage(p.attacker, o, p.dmg * 0.6, p.isAlly);
+              }
+            }
+          }
+          state.projectiles.splice(i, 1);
+        } else {
+          p.x += (dx / d) * p.spd * simDt;
+          p.y += (dy / d) * p.spd * simDt;
+        }
+      }
+
+      // Boss HP Banner
+      const boss = state.enemies.find((e) => e.boss && !e.dead);
+      const bBanner = document.getElementById('boss-banner');
+      if (boss) {
+        bBanner.classList.remove('hidden');
+        const pct = Math.max(0, Math.round((boss.hp / boss.maxHp) * 100));
+        document.getElementById('boss-name').textContent = `💀 ${boss.name}`;
+        document.getElementById('boss-hp-text').textContent = `${pct}%`;
+        document.getElementById('boss-bar-fill').style.width = `${pct}%`;
+      } else {
+        bBanner.classList.add('hidden');
+      }
+
+      const aliveEnemies = state.enemies.some((e) => !e.dead);
+      const aliveAllies = state.allies.some((a) => !a.dead);
+      if (!aliveEnemies) { onFloorWon(); return; }
+      if (!aliveAllies) { triggerGameOver(); return; }
+    }
+
+    for (let i = state.particles.length - 1; i >= 0; i--) {
+      const p = state.particles[i]; p.x += p.vx * dt; p.y += p.vy * dt; p.life -= dt;
+      if (p.life <= 0) state.particles.splice(i, 1);
+    }
+    for (let i = state.floats.length - 1; i >= 0; i--) {
+      const f = state.floats[i]; f.y -= 26 * dt; f.life -= dt;
+      if (f.life <= 0) state.floats.splice(i, 1);
+    }
+  }
+
+  function drawUnit(x, y, r, color, icon, label, hpPct, hitFlash) {
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.beginPath(); ctx.arc(0, 0, r, 0, Math.PI * 2);
+    ctx.fillStyle = hitFlash > 0 ? '#ffffff' : 'rgba(20, 14, 36, 0.94)';
+    ctx.fill();
+    ctx.lineWidth = 3; ctx.strokeStyle = color; ctx.stroke();
+
+    ctx.font = `${Math.round(r * 0.95)}px "Segoe UI Emoji", sans-serif`;
+    ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    ctx.fillText(icon, 0, 1);
+
+    if (label) {
+      ctx.fillStyle = '#ffc83d';
+      ctx.font = '900 10px Segoe UI, sans-serif';
+      ctx.fillText(label, 0, r + 10);
+    }
+    if (hpPct !== null) {
+      const bw = r * 2.2;
+      ctx.fillStyle = 'rgba(0,0,0,0.65)';
+      ctx.fillRect(-bw / 2, -r - 9, bw, 4.5);
+      ctx.fillStyle = hpPct > 0.35 ? '#38f29c' : '#ff3b6b';
+      ctx.fillRect(-bw / 2, -r - 9, bw * Math.max(0, hpPct), 4.5);
+    }
+    ctx.restore();
+  }
+
+  function render() {
+    ctx.save();
+    ctx.clearRect(0, 0, canvas.width, canvas.height);
+    const dpr = window.devicePixelRatio || 1;
+    const cw = canvas.width / dpr, ch = canvas.height / dpr;
+    scale = Math.min(cw / W, ch / H);
+    offX = (cw - W * scale) / 2;
+    offY = (ch - H * scale) / 2;
+    ctx.scale(dpr, dpr);
+    const sx = state && state.shake > 0 ? (Math.random() - 0.5) * state.shake : 0;
+    const sy = state && state.shake > 0 ? (Math.random() - 0.5) * state.shake : 0;
+    ctx.translate(offX + sx, offY + sy);
+    ctx.scale(scale, scale);
+
+    // Dungeon floor stone tiles
+    ctx.fillStyle = 'rgba(26, 18, 46, 0.72)';
+    ctx.beginPath(); ctx.roundRect(40, 34, 880, 412, 20); ctx.fill();
+    ctx.strokeStyle = 'rgba(255, 200, 61, 0.22)'; ctx.lineWidth = 2; ctx.stroke();
+
+    // Center divider
+    ctx.save();
+    ctx.setLineDash([10, 12]);
+    ctx.strokeStyle = 'rgba(255, 200, 61, 0.18)';
+    ctx.beginPath(); ctx.moveTo(460, 48); ctx.lineTo(460, 432); ctx.stroke();
+    ctx.restore();
+
+    // Draw 10 Player Slots during Prep
+    if (state && state.phase !== 'battle') {
+      const active = dragging ? state.roster[dragging.slot] : (selectedSlot >= 0 ? state.roster[selectedSlot] : null);
+      for (let i = 0; i < SLOTS.length; i++) {
+        const s = SLOTS[i], h = state.roster[i];
+        const canMerge = active && h && h.cls === active.cls && h.star === active.star && h.star < 5 && i !== (dragging ? dragging.slot : selectedSlot);
+        ctx.save();
+        ctx.translate(s.x, s.y);
+        ctx.fillStyle = canMerge ? 'rgba(255, 200, 61, 0.24)' : 'rgba(16, 11, 28, 0.85)';
+        ctx.beginPath(); ctx.roundRect(-34, -30, 68, 60, 12); ctx.fill();
+        ctx.lineWidth = canMerge || selectedSlot === i ? 2.5 : 1.4;
+        ctx.strokeStyle = canMerge ? '#ffc83d' : (selectedSlot === i ? '#38e8ff' : 'rgba(184, 108, 255, 0.35)');
+        ctx.stroke();
+        ctx.restore();
+
+        if (h && (!dragging || dragging.slot !== i)) {
+          const c = CLASSES[h.cls];
+          drawUnit(s.x, s.y - 3, 18 + h.star * 1.4, c.color, c.icon, `★${h.star}`, null, 0);
+        }
+      }
+      // Enemy preview on right
+      for (const e of state.enemies) {
+        drawUnit(e.x, e.y, e.r, e.color, e.icon, e.boss ? 'BOSS' : '', 1, 0);
+      }
+      if (dragging && state.roster[dragging.slot]) {
+        const h = state.roster[dragging.slot], c = CLASSES[h.cls];
+        drawUnit(dragging.x, dragging.y, 20 + h.star * 1.4, c.color, c.icon, `★${h.star}`, null, 0);
+      }
+    } else if (state) {
+      for (const a of state.allies) {
+        if (!a.dead) drawUnit(a.x, a.y, a.r, a.color, a.icon, `★${a.star}`, a.hp / a.maxHp, a.hitFlash);
+      }
+      for (const e of state.enemies) {
+        if (!e.dead) drawUnit(e.x, e.y, e.r, e.color, e.icon, e.boss ? 'BOSS' : '', e.hp / e.maxHp, e.hitFlash);
+      }
+    }
+
+    if (state) {
+      for (const p of state.projectiles) {
+        ctx.beginPath(); ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2);
+        ctx.fillStyle = p.color; ctx.fill();
+      }
+      for (const p of state.particles) {
+        ctx.save(); ctx.globalAlpha = Math.max(0, p.life * 2);
+        ctx.fillStyle = p.color; ctx.beginPath(); ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2); ctx.fill(); ctx.restore();
+      }
+      for (const f of state.floats) {
+        ctx.save(); ctx.globalAlpha = Math.max(0, f.life);
+        ctx.fillStyle = f.color; ctx.font = 'bold 13px Segoe UI, sans-serif'; ctx.textAlign = 'center';
+        ctx.fillText(f.text, f.x, f.y); ctx.restore();
+      }
+    }
+    ctx.restore();
+  }
+
+  function clientToLogical(cx, cy) {
+    const r = canvas.getBoundingClientRect();
+    return { x: (cx - r.left - offX) / scale, y: (cy - r.top - offY) / scale };
+  }
+  function findSlotAt(x, y) {
+    for (let i = 0; i < SLOTS.length; i++) {
+      if (Math.abs(SLOTS[i].x - x) <= 36 && Math.abs(SLOTS[i].y - y) <= 32) return i;
+    }
+    return -1;
+  }
+
+  canvas.addEventListener('pointerdown', (e) => {
+    if (!state || state.phase !== 'prep') return;
+    window.SFX.ensure();
+    const pt = clientToLogical(e.clientX, e.clientY);
+    const slot = findSlotAt(pt.x, pt.y);
+    if (slot === -1) { selectedSlot = -1; return; }
+    if (selectedSlot >= 0 && selectedSlot !== slot && state.roster[selectedSlot]) {
+      if (!state.roster[slot]) { state.roster[slot] = state.roster[selectedSlot]; state.roster[selectedSlot] = null; selectedSlot = -1; return; }
+      if (mergeSlots(selectedSlot, slot)) { selectedSlot = -1; return; }
+    }
+    if (state.roster[slot]) {
+      selectedSlot = slot;
+      dragging = { slot, x: pt.x, y: pt.y, sx: pt.x, sy: pt.y };
+      canvas.setPointerCapture(e.pointerId);
+    } else selectedSlot = -1;
+  });
+  canvas.addEventListener('pointermove', (e) => {
+    if (!dragging) return;
+    const pt = clientToLogical(e.clientX, e.clientY);
+    dragging.x = pt.x; dragging.y = pt.y;
+  });
+  canvas.addEventListener('pointerup', (e) => {
+    if (!dragging) return;
+    const pt = clientToLogical(e.clientX, e.clientY);
+    const drop = findSlotAt(pt.x, pt.y), from = dragging.slot;
+    const moved = Math.hypot(pt.x - dragging.sx, pt.y - dragging.sy) > 12;
+    dragging = null;
+    if (!moved || drop === -1 || drop === from) return;
+    if (!state.roster[drop]) { state.roster[drop] = state.roster[from]; state.roster[from] = null; selectedSlot = -1; }
+    else if (mergeSlots(from, drop)) { selectedSlot = -1; }
+    else { const tmp = state.roster[drop]; state.roster[drop] = state.roster[from]; state.roster[from] = tmp; selectedSlot = -1; }
+  });
+  canvas.addEventListener('pointercancel', () => { dragging = null; });
+
+  function updateBuffPill() {
+    const pill = document.getElementById('hud-2x');
+    if (state && state.ad2xLeft > 0) {
+      pill.classList.remove('hidden');
+      const m = Math.floor(state.ad2xLeft / 60), s = Math.floor(state.ad2xLeft % 60).toString().padStart(2, '0');
+      document.getElementById('hud-2x-t').textContent = `${m}:${s}`;
+    } else pill.classList.add('hidden');
+  }
+
+  function updateHUD() {
+    if (!state) return;
+    document.getElementById('hud-floor').textContent = state.floor;
+    document.getElementById('hud-gold').textContent = state.gold;
+    const syn = getSynergies();
+    const activeSyn = [];
+    if (syn.armor) activeSyn.push('🛡️+25%');
+    if (syn.spd)   activeSyn.push('🏹+25%');
+    if (syn.spell) activeSyn.push('🔮+30%');
+    document.getElementById('hud-syn').textContent = activeSyn.length ? activeSyn.join(' ') : '⚔️ Squad Ready';
+    const cost = getBuyCost();
+    document.getElementById('buy-cost').textContent = cost;
+    document.getElementById('btn-buy').disabled = state.phase !== 'prep' || state.gold < cost || state.roster.every((h) => !!h);
+    document.getElementById('btn-merge-auto').disabled = state.phase !== 'prep';
+    document.getElementById('btn-fight').disabled = state.phase !== 'prep';
+    updateBuffPill();
+  }
+
+  // Retention Module
+  const MILESTONES = [
+    { id: 'm1', sec: 60,  label: '1m Chest',  gold: 100 },
+    { id: 'm3', sec: 180, label: '3m Chest',  gold: 250 },
+    { id: 'm6', sec: 360, label: '6m Chest',  gold: 550 },
+    { id: 'm10', sec: 600, label: '10m Vault', gold: 1100 }
+  ];
+  const DAILY = [100, 160, 240, 340, 480, 680, 1000];
+  const todayStr = new Date().toISOString().slice(0, 10);
+
+  function updateRetentionUI() {
+    const dBtn = document.getElementById('ret-daily-btn');
+    const claimable = meta.lastClaim !== todayStr;
+    dBtn.classList.toggle('ready', claimable);
+    dBtn.textContent = claimable ? '📅 Daily Ready!' : '📅 Daily ✓';
+    const cBtn = document.getElementById('ret-chest-btn');
+    const nxt = MILESTONES.find((m) => !meta.claimedMilestones[m.id]);
+    if (!nxt) { cBtn.classList.remove('ready'); cBtn.textContent = '🏆 All Chests Claimed'; }
+    else if (meta.sessionSec >= nxt.sec) { cBtn.classList.add('ready'); cBtn.textContent = `🎁 Claim ${nxt.label}`; }
+    else { cBtn.classList.remove('ready'); cBtn.textContent = `🎁 ${nxt.label} (${nxt.sec - meta.sessionSec}s)`; }
+  }
+  setInterval(() => {
+    if (document.hidden) return;
+    meta.sessionSec = (meta.sessionSec || 0) + 1;
+    if (meta.sessionSec % 15 === 0) window.GameSDK.save(meta);
+    updateRetentionUI();
+  }, 1000);
+
+  function resizeCanvas() {
+    const rect = wrap.getBoundingClientRect();
+    const dpr = window.devicePixelRatio || 1;
+    canvas.width = Math.max(1, Math.floor(rect.width * dpr));
+    canvas.height = Math.max(1, Math.floor(rect.height * dpr));
+  }
+  new ResizeObserver(resizeCanvas).observe(wrap);
+  window.addEventListener('resize', resizeCanvas);
+  resizeCanvas();
+
+  // Controls
+  document.getElementById('best-floor').textContent = meta.bestFloor || 1;
+  document.getElementById('btn-play').addEventListener('click', () => {
+    window.SFX.ensure();
+    document.getElementById('modal-start').classList.add('hidden');
+    initRun();
+    window.GameSDK.gameplayStart();
+  });
+  document.getElementById('btn-buy').addEventListener('click', buyHero);
+  document.getElementById('btn-merge-auto').addEventListener('click', autoMergeOne);
+  document.getElementById('btn-fight').addEventListener('click', startBattle);
+  document.getElementById('btn-speed').addEventListener('click', () => {
+    if (!state) return;
+    state.speed = state.speed === 1 ? 2 : 1;
+    document.getElementById('btn-speed').textContent = `⏩ ${state.speed}x`;
+    document.getElementById('btn-speed').classList.toggle('active', state.speed === 2);
+  });
+  document.getElementById('btn-auto').addEventListener('click', () => {
+    if (!state) return;
+    state.autoBattle = !state.autoBattle;
+    document.getElementById('btn-auto').classList.toggle('active', state.autoBattle);
+  });
+  document.getElementById('btn-mute').addEventListener('click', () => {
+    window.SFX.userMuted = !window.SFX.userMuted;
+    document.getElementById('btn-mute').textContent = window.SFX.userMuted ? '🔇' : '🔊';
+  });
+  document.getElementById('btn-pause').addEventListener('click', () => {
+    if (!state || (state.phase !== 'prep' && state.phase !== 'battle')) return;
+    state.prevPhase = state.phase; state.phase = 'paused';
+    window.GameSDK.gameplayStop();
+    document.getElementById('modal-pause').classList.remove('hidden');
+  });
+  document.getElementById('btn-resume').addEventListener('click', () => {
+    document.getElementById('modal-pause').classList.add('hidden');
+    if (state) state.phase = state.prevPhase || 'prep';
+    window.GameSDK.gameplayStart();
+  });
+  document.getElementById('btn-restart').addEventListener('click', () => {
+    document.getElementById('modal-pause').classList.add('hidden');
+    initRun();
+    window.GameSDK.gameplayStart();
+  });
+  document.getElementById('relic-grid').addEventListener('click', (e) => {
+    const card = e.target.closest('[data-relic]');
+    if (card) applyRelic(card.dataset.relic);
+  });
+  document.getElementById('btn-ad-reroll').addEventListener('click', () => {
+    window.GameSDK.requestRewardedAd(() => { window.SFX.buy(); renderRelics(); });
+  });
+  document.getElementById('btn-ad-revive').addEventListener('click', () => {
+    window.GameSDK.requestRewardedAd(() => {
+      state.revived = true;
+      document.getElementById('modal-gameover').classList.add('hidden');
+      state.phase = 'prep';
+      state.autoTimer = 1.5;
+      state.enemies.forEach((e) => { e.hp = Math.round(e.maxHp * 0.65); e.dead = false; });
+      window.SFX.victory();
+      showToast('⚡ SQUAD REVIVED + ENEMIES WEAKENED!');
+      updateHUD();
+    });
+  });
+  document.getElementById('btn-go-retry').addEventListener('click', () => {
+    document.getElementById('modal-gameover').classList.add('hidden');
+    initRun();
+    window.GameSDK.gameplayStart();
+  });
+
+  // 3 Dock Rewarded Ads
+  document.getElementById('ad-btn-star3').addEventListener('click', () => {
+    window.GameSDK.requestRewardedAd(() => {
+      if (!state) return;
+      const empty = state.roster.findIndex((h) => !h);
+      const cls = CLASS_KEYS[Math.floor(Math.random() * CLASS_KEYS.length)];
+      if (empty !== -1) {
+        state.roster[empty] = { cls, star: 3 };
+        state.maxStar = Math.max(state.maxStar, 3);
+        burst(SLOTS[empty].x, SLOTS[empty].y, '#ffc83d', 24);
+        window.SFX.merge(3);
+        showToast(`🎁 ★3 ${CLASSES[cls].name} Joined Your Squad!`);
+      } else {
+        state.gold += 320;
+        window.SFX.victory();
+        showToast('🎁 Squad Full! +🪙320 Bonus Gold!');
+      }
+      updateHUD();
+    });
+  });
+  document.getElementById('ad-btn-2x').addEventListener('click', () => {
+    window.GameSDK.requestRewardedAd(() => {
+      if (!state) return;
+      state.ad2xLeft += 180;
+      window.SFX.victory();
+      showToast('⚡ 2X GOLD Active for 3 Minutes!');
+      updateHUD();
+    });
+  });
+  document.getElementById('ad-btn-meteor').addEventListener('click', () => {
+    window.GameSDK.requestRewardedAd(() => {
+      if (!state) return;
+      state.enemies.forEach((e) => { if (!e.dead) dealDamage({ dead: true }, e, e.maxHp * 0.45 + 60, true); });
+      state.allies.forEach((a) => { if (!a.dead) a.hp = Math.min(a.maxHp, a.hp + Math.round(a.maxHp * 0.4)); });
+      state.shake = 16;
+      window.SFX.fireball();
+      showToast('☄️ METEOR STRIKE! Enemies Blasted & Squad Healed!');
+      updateHUD();
+    });
+  });
+
+  // Retention clicks
+  document.getElementById('ret-chest-btn').addEventListener('click', () => {
+    const nxt = MILESTONES.find((m) => !meta.claimedMilestones[m.id]);
+    if (!nxt || meta.sessionSec < nxt.sec) return;
+    meta.claimedMilestones[nxt.id] = true;
+    window.GameSDK.save(meta);
+    if (state) { state.gold += nxt.gold; updateHUD(); }
+    window.SFX.victory();
+    window.GameSDK.happytime();
+    showToast(`🎁 ${nxt.label}: +🪙${nxt.gold}!`);
+    updateRetentionUI();
+  });
+  function openDaily() {
+    const claimable = meta.lastClaim !== todayStr;
+    const idx = Math.min(6, meta.streakDay || 0);
+    document.getElementById('daily-grid').innerHTML = DAILY.map((a, i) => `
+      <div class="daily-cell ${i < idx ? 'done' : ''} ${i === idx ? 'today' : ''}">D${i + 1}<br/>🪙${a}</div>
+    `).join('');
+    document.getElementById('daily-sub').textContent = claimable ? `Day ${idx + 1} Chest Ready: +🪙${DAILY[idx]} Gold!` : 'Already claimed today! Come back tomorrow.';
+    document.getElementById('btn-daily-2x').classList.toggle('hidden', !claimable);
+    document.getElementById('btn-daily-claim').classList.toggle('hidden', !claimable);
+    document.getElementById('btn-daily-close').classList.toggle('hidden', claimable);
+    document.getElementById('modal-daily').classList.remove('hidden');
+    if (state) window.GameSDK.gameplayStop();
+  }
+  function finishDaily(mult) {
+    const idx = Math.min(6, meta.streakDay || 0);
+    const amt = DAILY[idx] * mult;
+    meta.lastClaim = todayStr; meta.streakDay = (idx + 1) % 7;
+    window.GameSDK.save(meta);
+    if (state) { state.gold += amt; updateHUD(); }
+    window.SFX.victory();
+    document.getElementById('modal-daily').classList.add('hidden');
+    showToast(`📅 Daily Gold: +🪙${amt}!`);
+    updateRetentionUI();
+    if (state) window.GameSDK.gameplayStart();
+  }
+  document.getElementById('ret-daily-btn').addEventListener('click', openDaily);
+  document.getElementById('btn-daily-claim').addEventListener('click', () => finishDaily(1));
+  document.getElementById('btn-daily-2x').addEventListener('click', () => {
+    document.getElementById('modal-daily').classList.add('hidden');
+    window.GameSDK.requestRewardedAd(() => finishDaily(2), () => finishDaily(1));
+  });
+  document.getElementById('btn-daily-close').addEventListener('click', () => {
+    document.getElementById('modal-daily').classList.add('hidden');
+    if (state) window.GameSDK.gameplayStart();
+  });
+
+  let lastT = performance.now();
+  function loop(now) {
+    const dt = Math.min(0.05, (now - lastT) / 1000);
+    lastT = now;
+    update(dt);
+    render();
+    requestAnimationFrame(loop);
+  }
+  window.GameSDK.init();
+  updateRetentionUI();
+  requestAnimationFrame(loop);
+})();
+</script>
+</body>
+</html>
