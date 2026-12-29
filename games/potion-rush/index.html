@@ -1,0 +1,978 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Potion Rush: Alchemy Tycoon</title>
+  <meta name="description" content="Brew glowing Ruby, Sapphire, and Cosmic potions, serve VIP fantasy heroes, hire Goblin assistants, draft alchemy perks, and build a magical shop empire!" />
+  <script src="https://sdk.crazygames.com/crazygames-sdk-v3.js"></script>
+  <style>
+    :root {
+      --bg: #12091c;
+      --panel: rgba(28, 16, 44, 0.96);
+      --border: rgba(255, 200, 90, 0.34);
+      --gold: #ffd15c;
+      --ruby: #ff477e;
+      --sapphire: #38d9ff;
+      --cosmic: #c77dff;
+      --mint: #3ef0a5;
+      --text: #fff8f0;
+      --muted: #bfa8d6;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; user-select: none; -webkit-user-select: none; }
+    html, body {
+      width: 100%; height: 100%; overflow: hidden;
+      background: radial-gradient(circle at 50% 30%, #2d164a 0%, #12091c 78%);
+      color: var(--text);
+      font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
+      touch-action: none;
+    }
+    #app { display: flex; flex-direction: column; width: 100vw; height: 100vh; overflow: hidden; position: relative; }
+
+    /* Top HUD */
+    #hud-top {
+      height: 44px; flex: 0 0 auto;
+      display: flex; align-items: center; justify-content: space-between;
+      gap: 6px; padding: 0 10px;
+      background: linear-gradient(180deg, rgba(24,13,38,0.98), rgba(18,10,28,0.92));
+      border-bottom: 1px solid var(--border);
+      z-index: 10;
+    }
+    .hud-group { display: flex; align-items: center; gap: 6px; min-width: 0; }
+    .stat-pill {
+      display: inline-flex; align-items: center; gap: 4px;
+      padding: 4px 9px; border-radius: 999px;
+      background: rgba(44, 26, 68, 0.9);
+      border: 1px solid rgba(255, 209, 92, 0.3);
+      font-size: 12px; font-weight: 800; white-space: nowrap;
+    }
+    .stat-pill.gold { color: var(--gold); border-color: rgba(255,209,92,0.55); }
+    .stat-pill.lvl { color: var(--mint); border-color: rgba(62,240,165,0.42); }
+    .stat-pill.combo { color: #ff8fb1; border-color: rgba(255,71,126,0.45); }
+    .buff-pill {
+      padding: 3px 8px; border-radius: 999px; font-size: 11px; font-weight: 800;
+      background: linear-gradient(135deg, #d98a00, #ffd15c); color: #1f1200; white-space: nowrap;
+    }
+    .hidden { display: none !important; }
+    .icon-btn {
+      height: 30px; padding: 0 8px; border-radius: 8px;
+      border: 1px solid rgba(191,168,214,0.32);
+      background: rgba(42, 24, 66, 0.9); color: var(--text);
+      font-size: 11px; font-weight: 700; cursor: pointer;
+      display: inline-flex; align-items: center; gap: 3px;
+    }
+    .icon-btn.active { background: rgba(255,209,92,0.2); border-color: var(--gold); color: var(--gold); }
+
+    /* Arena */
+    #arena-wrap { flex: 1 1 auto; min-height: 0; position: relative; width: 100%; overflow: hidden; }
+    #game-canvas { display: block; width: 100%; height: 100%; }
+
+    #ret-dock { position: absolute; left: 8px; top: 6px; z-index: 8; display: flex; gap: 5px; }
+    .ret-pill {
+      padding: 3px 8px; border-radius: 999px; font-size: 10.5px; font-weight: 800;
+      border: 1px solid rgba(255,209,92,0.45); background: rgba(28,16,44,0.92);
+      color: var(--gold); cursor: pointer;
+    }
+    .ret-pill.ready { background: linear-gradient(135deg, #d98a00, #ffd15c); color: #1f1200; animation: retPulse 1.2s infinite; }
+    @keyframes retPulse { 0%,100%{box-shadow:0 0 0 0 rgba(255,209,92,0.5)} 50%{box-shadow:0 0 0 6px rgba(255,209,92,0)} }
+
+    #xp-banner {
+      position: absolute; top: 6px; left: 50%; transform: translateX(-50%);
+      width: min(260px, 44%); padding: 4px 10px; border-radius: 10px;
+      background: rgba(34, 18, 54, 0.9); border: 1px solid rgba(199,125,255,0.45);
+      pointer-events: none; z-index: 6;
+    }
+    .xp-head { display: flex; justify-content: space-between; font-size: 10px; font-weight: 800; color: var(--cosmic); margin-bottom: 2px; }
+    .xp-bg { width: 100%; height: 5px; border-radius: 999px; background: rgba(255,255,255,0.12); overflow: hidden; }
+    .xp-fill { height: 100%; width: 0%; background: linear-gradient(90deg, #c77dff, #ffd15c); transition: width 0.15s; }
+
+    #toast {
+      position: absolute; top: 8px; right: 10px; z-index: 25;
+      padding: 5px 11px; border-radius: 9px; font-size: 11.5px; font-weight: 700;
+      background: rgba(28, 16, 44, 0.95); border: 1px solid var(--gold);
+      color: var(--text); pointer-events: none; opacity: 0; transform: translateY(-5px);
+      transition: opacity 0.2s, transform 0.2s;
+    }
+    #toast.show { opacity: 1; transform: translateY(0); }
+
+    /* Bottom Dock */
+    #dock-bottom {
+      height: 56px; flex: 0 0 auto;
+      display: flex; align-items: center; justify-content: space-between;
+      gap: 6px; padding: 6px 10px;
+      background: linear-gradient(0deg, rgba(16,9,26,0.98), rgba(28,16,44,0.94));
+      border-top: 1px solid var(--border);
+      z-index: 10;
+    }
+    .dock-left, .dock-right { display: flex; align-items: center; gap: 6px; flex-wrap: nowrap; }
+    .act-btn {
+      height: 40px; padding: 0 11px; border-radius: 10px; border: none;
+      font-size: 11.5px; font-weight: 800; cursor: pointer;
+      display: inline-flex; align-items: center; gap: 5px; white-space: nowrap;
+      transition: transform 0.1s, filter 0.15s;
+    }
+    .act-btn:hover { filter: brightness(1.08); }
+    .act-btn:active { transform: scale(0.96); }
+    .act-btn:disabled { opacity: 0.45; cursor: not-allowed; filter: none; }
+    .btn-upg { background: linear-gradient(135deg, #38d9ff, #0077ff); color: #061326; }
+    .btn-goblin { background: linear-gradient(135deg, #3ef0a5, #00b875); color: #041d12; }
+    .btn-unlock { background: linear-gradient(135deg, #c77dff, #ff477e); color: #fff; }
+    .btn-ad { background: linear-gradient(135deg, #d98a00, #ffd15c); color: #1f1200; border: 1px solid rgba(255,235,160,0.65); }
+    .btn-ad.rush { background: linear-gradient(135deg, #ff477e, #ff9900); color: #fff; border-color: rgba(255,200,140,0.65); }
+    .ad-tag { padding: 1px 4px; border-radius: 4px; background: rgba(0,0,0,0.28); font-size: 9.5px; font-weight: 900; }
+
+    /* Modals */
+    .overlay {
+      position: absolute; inset: 0; z-index: 30;
+      background: rgba(10, 5, 18, 0.82); backdrop-filter: blur(5px);
+      display: flex; align-items: center; justify-content: center; padding: 10px;
+    }
+    .panel {
+      width: min(460px, 95vw); max-height: calc(100vh - 14px); overflow-y: auto;
+      background: var(--panel); border: 1px solid var(--border);
+      border-radius: 16px; padding: 16px 18px; text-align: center;
+      box-shadow: 0 18px 50px rgba(0,0,0,0.7);
+    }
+    .panel h1 {
+      font-size: 25px; font-weight: 900;
+      background: linear-gradient(90deg, #ffd15c, #ff6b9d, #c77dff);
+      -webkit-background-clip: text; -webkit-text-fill-color: transparent;
+      margin-bottom: 5px;
+    }
+    .panel h2 { font-size: 19px; font-weight: 900; color: var(--gold); margin-bottom: 6px; }
+    .panel p { font-size: 12.5px; color: var(--muted); line-height: 1.4; margin-bottom: 12px; }
+    .tag-row { display: flex; justify-content: center; gap: 7px; margin-bottom: 8px; flex-wrap: wrap; }
+    .tag {
+      padding: 3px 9px; border-radius: 999px; font-size: 11px; font-weight: 800;
+      background: rgba(255,209,92,0.14); border: 1px solid rgba(255,209,92,0.35); color: var(--gold);
+    }
+    .how-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 7px; margin-bottom: 12px; }
+    .how-card { background: rgba(44,26,68,0.78); border: 1px solid rgba(255,255,255,0.08); border-radius: 10px; padding: 8px 6px; font-size: 11px; color: var(--text); }
+    .how-card strong { display: block; color: var(--gold); margin-bottom: 2px; font-size: 11.5px; }
+    .modal-actions { display: flex; flex-direction: column; gap: 7px; }
+    .modal-btn { width: 100%; height: 40px; border-radius: 10px; border: none; font-size: 13.5px; font-weight: 800; cursor: pointer; }
+    .modal-btn.primary { background: linear-gradient(135deg, #ffd15c, #ff8500); color: #1f1000; }
+    .modal-btn.secondary { background: rgba(255,255,255,0.09); color: var(--text); border: 1px solid rgba(255,255,255,0.18); }
+    .perk-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 7px; margin-bottom: 10px; }
+    .perk-card { background: rgba(44,26,68,0.92); border: 1px solid rgba(255,209,92,0.38); border-radius: 11px; padding: 9px 7px; cursor: pointer; }
+    .perk-card:hover { border-color: var(--mint); transform: translateY(-2px); }
+    .perk-icon { font-size: 21px; margin-bottom: 3px; }
+    .perk-name { font-size: 11.5px; font-weight: 800; color: var(--gold); margin-bottom: 2px; }
+    .perk-desc { font-size: 10.5px; color: var(--muted); }
+    .daily-grid { display: grid; grid-template-columns: repeat(7, 1fr); gap: 4px; margin-bottom: 10px; }
+    .daily-cell { padding: 5px 2px; border-radius: 7px; font-size: 10px; font-weight: 700; background: rgba(44,26,68,0.85); border: 1px solid rgba(255,255,255,0.1); }
+    .daily-cell.today { border-color: var(--gold); background: rgba(255,209,92,0.2); color: var(--gold); }
+    .daily-cell.done { opacity: 0.45; }
+
+    /* Compact Landscape Iframe Adaptation (800x450, 640x360, 620x349) */
+    @media (max-height: 520px), (max-width: 860px) {
+      #hud-top { height: 36px; padding: 0 8px; }
+      .stat-pill { padding: 2px 7px; font-size: 11px; }
+      .icon-btn { height: 26px; padding: 0 6px; font-size: 10.5px; }
+      #dock-bottom { height: 46px; padding: 4px 7px; gap: 4px; }
+      .dock-left, .dock-right { gap: 4px; }
+      .act-btn { height: 34px; padding: 0 7px; font-size: 10px; gap: 3px; }
+      .panel { padding: 12px 14px; }
+      .panel h1 { font-size: 20px; }
+      .modal-btn { height: 35px; font-size: 12px; }
+    }
+    @media (max-height: 390px), (max-width: 720px) {
+      #hud-top { height: 32px; gap: 4px; padding: 0 6px; }
+      .stat-pill { padding: 2px 6px; font-size: 10px; }
+      .stat-pill.combo { display: none; }
+      .icon-btn { height: 24px; padding: 0 5px; font-size: 10px; }
+      #dock-bottom { height: 42px; padding: 3px 5px; gap: 3px; }
+      .dock-left, .dock-right { gap: 3px; }
+      .act-btn { height: 32px; padding: 0 5px; font-size: 9px; border-radius: 7px; gap: 2px; }
+      .ad-tag { padding: 1px 3px; font-size: 8px; }
+      .lbl-extra { display: none; }
+      #xp-banner { width: 170px; padding: 3px 7px; }
+      .panel { padding: 10px 12px; border-radius: 12px; }
+      .panel h1 { font-size: 18px; }
+      .how-card { padding: 5px 4px; font-size: 10px; }
+      .modal-btn { height: 32px; font-size: 11px; }
+    }
+    @media (max-width: 560px) and (orientation: portrait) {
+      #dock-bottom { height: auto; flex-wrap: wrap; justify-content: center; padding: 6px; }
+      .dock-left, .dock-right { flex-wrap: wrap; justify-content: center; }
+    }
+  </style>
+</head>
+<body>
+  <div id="app">
+    <header id="hud-top">
+      <div class="hud-group">
+        <div class="stat-pill lvl">⚗️ SHOP LV.<span id="hud-lvl">1</span></div>
+        <div class="stat-pill gold">🪙 <span id="hud-gold">60</span></div>
+        <div class="stat-pill combo">🔥 <span id="hud-combo">0</span>x</div>
+        <span id="hud-2x" class="buff-pill hidden">⚡ 2X <span id="hud-2x-t">0:00</span></span>
+      </div>
+      <div class="hud-group">
+        <button id="btn-mute" class="icon-btn">🔊</button>
+        <button id="btn-pause" class="icon-btn">⏸</button>
+      </div>
+    </header>
+
+    <main id="arena-wrap">
+      <canvas id="game-canvas"></canvas>
+      <div id="ret-dock">
+        <button id="ret-daily-btn" class="ret-pill">📅 Daily</button>
+        <button id="ret-chest-btn" class="ret-pill">🎁 1m Chest (60s)</button>
+      </div>
+      <div id="xp-banner">
+        <div class="xp-head"><span>✨ SHOP RANK</span><span id="xp-text">0 / 220</span></div>
+        <div class="xp-bg"><div id="xp-fill" class="xp-fill"></div></div>
+      </div>
+      <div id="toast"></div>
+    </main>
+
+    <footer id="dock-bottom">
+      <div class="dock-left">
+        <button id="btn-upg" class="act-btn btn-upg">🔥 BREW (🪙<span id="cost-upg">45</span>)</button>
+        <button id="btn-goblin" class="act-btn btn-goblin">👺 GOBLIN (🪙<span id="cost-gob">80</span>)</button>
+        <button id="btn-unlock" class="act-btn btn-unlock">✨ RECIPE (🪙<span id="cost-unl">140</span>)</button>
+      </div>
+      <div class="dock-right">
+        <button id="ad-btn-rush" class="act-btn btn-ad rush"><span class="ad-tag">▶ AD</span> VIP RUSH</button>
+        <button id="ad-btn-2x" class="act-btn btn-ad"><span class="ad-tag">▶ AD</span> 2X GOLD</button>
+        <button id="ad-btn-turbo" class="act-btn btn-ad"><span class="ad-tag">▶ AD</span> TURBO</button>
+      </div>
+    </footer>
+
+    <!-- Start Overlay -->
+    <div id="modal-start" class="overlay">
+      <div class="panel">
+        <div class="tag-row">
+          <span class="tag">COZY ALCHEMY TYCOON</span>
+          <span class="tag">BEST LV.<strong id="best-lvl">1</strong></span>
+        </div>
+        <h1>POTION RUSH: ALCHEMY TYCOON</h1>
+        <p>Tap glowing cauldrons to brew <strong>Ruby, Sapphire &amp; Cosmic Potions</strong>, serve VIP fantasy heroes, hire Goblin helpers &amp; grow your magic shop!</p>
+        <div class="how-grid">
+          <div class="how-card"><strong>1. BREW FAST</strong>Tap cauldrons to speed up glowing potion brews.</div>
+          <div class="how-card"><strong>2. SERVE HEROES</strong>Tap waiting customers to deliver potions &amp; stack tips!</div>
+          <div class="how-card"><strong>3. HIRE GOBLINS</strong>Automate brewing &amp; serving while unlocking new recipes!</div>
+        </div>
+        <div class="modal-actions">
+          <button id="btn-play" class="modal-btn primary">⚗️ OPEN ALCHEMY SHOP</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Perk Draft Modal -->
+    <div id="modal-perk" class="overlay hidden">
+      <div class="panel">
+        <h2>✨ SHOP LEVEL UP!</h2>
+        <p>Choose 1 permanent alchemy mastery perk:</p>
+        <div id="perk-grid" class="perk-grid"></div>
+        <div class="modal-actions">
+          <button id="btn-ad-reroll" class="modal-btn btn-ad"><span class="ad-tag">▶ AD</span> REROLL 3 NEW PERKS</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Pause Modal -->
+    <div id="modal-pause" class="overlay hidden">
+      <div class="panel">
+        <h2>SHOP PAUSED</h2>
+        <p>Your cauldrons are simmering safely.</p>
+        <div class="modal-actions">
+          <button id="btn-resume" class="modal-btn primary">▶ RESUME BREWING</button>
+          <button id="btn-reset" class="modal-btn secondary">🔄 NEW SHOP RUN</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Daily Streak Modal -->
+    <div id="modal-daily" class="overlay hidden">
+      <div class="panel">
+        <h2>📅 DAILY ALCHEMY BONUS</h2>
+        <p id="daily-sub">Claim your daily gold pouch!</p>
+        <div id="daily-grid" class="daily-grid"></div>
+        <div class="modal-actions">
+          <button id="btn-daily-2x" class="modal-btn btn-ad"><span class="ad-tag">▶ AD</span> CLAIM 2X DAILY GOLD!</button>
+          <button id="btn-daily-claim" class="modal-btn primary">CLAIM 1X GOLD</button>
+          <button id="btn-daily-close" class="modal-btn secondary hidden">CLOSE</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+<script>
+/* CrazyGames SDK v3 Wrapper (swapped automatically by Playgama/GamePix builders) */
+(function () {
+  const STORAGE_KEY = 'potion_rush_alchemy_tycoon_v1';
+  window.GameSDK = {
+    initialized: false,
+    isAdPlaying: false,
+    async init() {
+      if (window.CrazyGames && window.CrazyGames.SDK) {
+        try { await window.CrazyGames.SDK.init(); this.initialized = true; } catch (_) {}
+      }
+    },
+    gameplayStart() { if (this.initialized) try { window.CrazyGames.SDK.game.gameplayStart(); } catch (_) {} },
+    gameplayStop()  { if (this.initialized) try { window.CrazyGames.SDK.game.gameplayStop(); } catch (_) {} },
+    happytime()     { if (this.initialized) try { window.CrazyGames.SDK.game.happytime(); } catch (_) {} },
+    requestMidgameAd(onDone) {
+      if (this.isAdPlaying) { if (onDone) onDone(); return; }
+      if (!this.initialized || !window.CrazyGames?.SDK?.ad) { if (onDone) onDone(); return; }
+      this.isAdPlaying = true;
+      const prev = window.SFX ? window.SFX.muted : false;
+      if (window.SFX) window.SFX.setTempMute(true);
+      const done = () => { this.isAdPlaying = false; if (window.SFX) window.SFX.setTempMute(false, prev); if (onDone) onDone(); };
+      try { window.CrazyGames.SDK.ad.requestAd('midgame', { adFinished: done, adError: done }); } catch (_) { done(); }
+    },
+    requestRewardedAd(onReward, onCancel) {
+      if (this.isAdPlaying) return;
+      this.gameplayStop();
+      if (!this.initialized || !window.CrazyGames?.SDK?.ad) {
+        if (onReward) onReward();
+        this.gameplayStart();
+        return;
+      }
+      this.isAdPlaying = true;
+      const prev = window.SFX ? window.SFX.muted : false;
+      if (window.SFX) window.SFX.setTempMute(true);
+      try {
+        window.CrazyGames.SDK.ad.requestAd('rewarded', {
+          adFinished: () => { this.isAdPlaying = false; if (window.SFX) window.SFX.setTempMute(false, prev); if (onReward) onReward(); this.gameplayStart(); },
+          adError: () => { this.isAdPlaying = false; if (window.SFX) window.SFX.setTempMute(false, prev); if (onCancel) onCancel(); this.gameplayStart(); }
+        });
+      } catch (_) {
+        this.isAdPlaying = false; if (window.SFX) window.SFX.setTempMute(false, prev); if (onReward) onReward(); this.gameplayStart();
+      }
+    },
+    save(data) { try { localStorage.setItem(STORAGE_KEY, JSON.stringify(data)); } catch (_) {} },
+    load() { try { return JSON.parse(localStorage.getItem(STORAGE_KEY) || '{}'); } catch (_) { return {}; } }
+  };
+})();
+
+/* Procedural Web Audio SFX */
+(function () {
+  let ctx = null;
+  window.SFX = {
+    muted: false, platformMuted: false, userMuted: false,
+    ensure() {
+      if (!ctx) { const AC = window.AudioContext || window.webkitAudioContext; if (AC) ctx = new AC(); }
+      if (ctx && ctx.state === 'suspended') ctx.resume().catch(() => {});
+    },
+    isSilent() { return this.muted || this.platformMuted || this.userMuted; },
+    setPlatformMute(m) { this.platformMuted = !!m; },
+    setTempMute(temp, prev) { this.muted = temp ? true : !!prev; },
+    tone(f1, f2, dur, type = 'sine', vol = 0.08, delay = 0) {
+      if (this.isSilent()) return;
+      this.ensure(); if (!ctx) return;
+      const now = ctx.currentTime + delay;
+      const o = ctx.createOscillator(), g = ctx.createGain();
+      o.type = type; o.frequency.setValueAtTime(f1, now);
+      if (f2 !== f1) o.frequency.exponentialRampToValueAtTime(Math.max(30, f2), now + dur);
+      g.gain.setValueAtTime(vol, now); g.gain.exponentialRampToValueAtTime(0.001, now + dur);
+      o.connect(g); g.connect(ctx.destination);
+      o.start(now); o.stop(now + dur + 0.01);
+    },
+    bubble() { this.tone(360, 620, 0.07, 'sine', 0.06); },
+    serve() { this.tone(660, 990, 0.09, 'triangle', 0.08); this.tone(990, 1320, 0.1, 'sine', 0.07, 0.06); },
+    buy() { this.tone(440, 660, 0.09, 'triangle', 0.08); },
+    levelUp() { [523, 659, 784, 1046].forEach((n, i) => this.tone(n, n, 0.16, 'triangle', 0.09, i * 0.07)); }
+  };
+})();
+
+/* Main Engine: Potion Rush: Alchemy Tycoon */
+(function () {
+  const canvas = document.getElementById('game-canvas');
+  const ctx = canvas.getContext('2d');
+  const wrap = document.getElementById('arena-wrap');
+  const W = 960, H = 480;
+  let scale = 1, offX = 0, offY = 0;
+
+  const RECIPES = [
+    { id: 0, name: 'Ruby Brew',    icon: '🧪', color: '#ff477e', baseVal: 22,  brewSec: 2.2, x: 185, y: 145 },
+    { id: 1, name: 'Sapphire Mix', icon: '⚗️', color: '#38d9ff', baseVal: 58,  brewSec: 3.1, x: 185, y: 265 },
+    { id: 2, name: 'Cosmic Tonic', icon: '✨', color: '#c77dff', baseVal: 145, brewSec: 4.2, x: 185, y: 385 }
+  ];
+
+  const COUNTER_SLOTS = [
+    { x: 640, y: 135 },
+    { x: 810, y: 135 },
+    { x: 640, y: 315 },
+    { x: 810, y: 315 }
+  ];
+
+  const HERO_AVATARS = ['🛡️', '🧙', '🏹', '🧝', '👑'];
+  const PERKS = [
+    { id: 'val',   icon: '💎', name: 'Golden Essence',  desc: '+30% Potion Sale Value' },
+    { id: 'spd',   icon: '🔥', name: 'Dragon Flame',    desc: '+28% Faster Brewing Speed' },
+    { id: 'vip',   icon: '👑', name: 'Royal Fame',      desc: '+35% VIP Hero Spawn Chance' },
+    { id: 'gob',   icon: '👺', name: 'Goblin Mastery',  desc: 'Goblins Work 40% Faster' },
+    { id: 'pat',   icon: '⏳', name: 'Cozy Ambience',   desc: '+45% Customer Patience' },
+    { id: 'vault', icon: '💰', name: 'Alchemist Vault', desc: 'Instant +🪙350 Gold Bonus!' }
+  ];
+
+  let meta = Object.assign({ bestLvl: 1, streakDay: 0, lastClaim: '', sessionSec: 0, claimedMilestones: {} }, window.GameSDK.load());
+  let state = null;
+  let toastTimer = null;
+
+  function showToast(msg) {
+    const el = document.getElementById('toast');
+    el.textContent = msg;
+    el.classList.add('show');
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => el.classList.remove('show'), 2100);
+  }
+
+  function initShop() {
+    state = {
+      phase: 'playing',
+      lvl: 1,
+      xp: 0,
+      nextXp: 220,
+      gold: 60,
+      combo: 0,
+      cauldronLvl: 1,
+      goblins: 0,
+      unlockedCount: 1,
+      ad2xLeft: 0,
+      turboLeft: 0,
+      mods: { val: 1, spd: 1, vip: 0.14, gob: 1, pat: 1 },
+      cauldrons: [
+        { progress: 0.4, stock: 2, maxStock: 6, flash: 0 },
+        { progress: 0,   stock: 0, maxStock: 6, flash: 0 },
+        { progress: 0,   stock: 0, maxStock: 6, flash: 0 }
+      ],
+      customers: [null, null, null, null],
+      spawnTimer: 0.8,
+      goblinTimer: 1.5,
+      particles: [],
+      floats: []
+    };
+    spawnCustomer(0, false);
+    spawnCustomer(1, false);
+    updateHUD();
+  }
+
+  function getUpgCost()    { return Math.round(45 * Math.pow(1.42, state.cauldronLvl - 1)); }
+  function getGoblinCost() { return Math.round(80 * Math.pow(1.55, state.goblins)); }
+  function getUnlockCost() { return state.unlockedCount === 1 ? 140 : (state.unlockedCount === 2 ? 420 : Math.round(700 * Math.pow(1.5, state.unlockedCount - 2))); }
+
+  function spawnCustomer(slotIdx, forceVip = false) {
+    const recipeId = Math.floor(Math.random() * state.unlockedCount);
+    const vip = forceVip || Math.random() < state.mods.vip;
+    const maxPat = (vip ? 24 : 20) * state.mods.pat;
+    state.customers[slotIdx] = {
+      slot: slotIdx,
+      recipeId,
+      vip,
+      avatar: vip ? '👑' : HERO_AVATARS[Math.floor(Math.random() * 4)],
+      pat: maxPat,
+      maxPat,
+      bob: Math.random() * Math.PI * 2
+    };
+  }
+
+  function burst(x, y, color, count = 12) {
+    for (let i = 0; i < count; i++) {
+      const a = Math.random() * Math.PI * 2, sp = 40 + Math.random() * 130;
+      state.particles.push({ x, y, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp, r: 2.5 + Math.random() * 3, color, life: 0.4 + Math.random() * 0.25 });
+    }
+  }
+
+  function serveCustomer(slotIdx) {
+    const c = state.customers[slotIdx];
+    if (!c) return false;
+    const caul = state.cauldrons[c.recipeId];
+    if (!caul || caul.stock <= 0) {
+      showToast(`Brew more ${RECIPES[c.recipeId].name} first!`);
+      return false;
+    }
+    caul.stock--;
+    state.combo++;
+    const rec = RECIPES[c.recipeId];
+    const comboMult = 1 + Math.min(1.0, state.combo * 0.05);
+    const val = Math.round(
+      rec.baseVal * (1 + (state.cauldronLvl - 1) * 0.28) * state.mods.val *
+      (c.vip ? 2.6 : 1) * comboMult * (state.ad2xLeft > 0 ? 2 : 1)
+    );
+    state.gold += val;
+    state.xp += val;
+    const pos = COUNTER_SLOTS[slotIdx];
+    burst(pos.x, pos.y, c.vip ? '#ffd15c' : rec.color, c.vip ? 22 : 12);
+    state.floats.push({ x: pos.x, y: pos.y - 24, text: c.vip ? `👑 +🪙${val}!` : `+🪙${val}`, color: '#ffd15c', life: 0.85 });
+    state.customers[slotIdx] = null;
+    window.SFX.serve();
+
+    if (state.xp >= state.nextXp) {
+      state.xp -= state.nextXp;
+      state.lvl++;
+      state.nextXp = Math.round(state.nextXp * 1.55);
+      if (state.lvl > (meta.bestLvl || 1)) { meta.bestLvl = state.lvl; window.GameSDK.save(meta); }
+      openPerkModal();
+    }
+    updateHUD();
+    return true;
+  }
+
+  function openPerkModal() {
+    state.phase = 'perk';
+    window.SFX.levelUp();
+    window.GameSDK.happytime();
+    window.GameSDK.gameplayStop();
+    renderPerks();
+    document.getElementById('modal-perk').classList.remove('hidden');
+  }
+
+  function renderPerks() {
+    const picks = [...PERKS].sort(() => Math.random() - 0.5).slice(0, 3);
+    document.getElementById('perk-grid').innerHTML = picks.map((p) => `
+      <div class="perk-card" data-perk="${p.id}">
+        <div class="perk-icon">${p.icon}</div>
+        <div class="perk-name">${p.name}</div>
+        <div class="perk-desc">${p.desc}</div>
+      </div>
+    `).join('');
+  }
+
+  function applyPerk(id) {
+    if (id === 'val') state.mods.val *= 1.3;
+    else if (id === 'spd') state.mods.spd *= 1.28;
+    else if (id === 'vip') state.mods.vip = Math.min(0.75, state.mods.vip + 0.2);
+    else if (id === 'gob') state.mods.gob *= 1.4;
+    else if (id === 'pat') state.mods.pat *= 1.45;
+    else if (id === 'vault') state.gold += 350;
+    document.getElementById('modal-perk').classList.add('hidden');
+    state.phase = 'playing';
+    window.SFX.buy();
+    updateHUD();
+    window.GameSDK.gameplayStart();
+  }
+
+  function update(dt) {
+    if (!state || state.phase !== 'playing' || window.GameSDK.isAdPlaying) return;
+    if (state.ad2xLeft > 0) { state.ad2xLeft = Math.max(0, state.ad2xLeft - dt); updateBuffPill(); }
+    if (state.turboLeft > 0) { state.turboLeft = Math.max(0, state.turboLeft - dt); updateBuffPill(); }
+
+    const brewMult = state.mods.spd * (1 + (state.cauldronLvl - 1) * 0.14) * (state.ad2xLeft > 0 ? 1.5 : 1) * (state.turboLeft > 0 ? 2.4 : 1);
+
+    // Cauldrons brew
+    for (let i = 0; i < state.unlockedCount; i++) {
+      const c = state.cauldrons[i];
+      if (c.flash > 0) c.flash -= dt;
+      if (c.stock < c.maxStock) {
+        c.progress += (dt * brewMult) / RECIPES[i].brewSec;
+        if (c.progress >= 1) {
+          c.progress = 0;
+          c.stock++;
+          burst(RECIPES[i].x, RECIPES[i].y - 16, RECIPES[i].color, 8);
+        }
+      }
+    }
+
+    // Spawn customers
+    state.spawnTimer -= dt;
+    if (state.spawnTimer <= 0) {
+      const empty = state.customers.findIndex((c) => !c);
+      if (empty !== -1) spawnCustomer(empty, false);
+      state.spawnTimer = Math.max(1.3, 3.0 - state.lvl * 0.12);
+    }
+
+    // Customer patience
+    for (let i = 0; i < state.customers.length; i++) {
+      const c = state.customers[i];
+      if (!c) continue;
+      c.bob += dt * 4;
+      c.pat -= dt;
+      if (c.pat <= 0) {
+        state.customers[i] = null;
+        state.combo = 0;
+        updateHUD();
+      }
+    }
+
+    // Goblin Helpers auto-serve & turbo boost
+    const effectiveGoblins = state.goblins + (state.turboLeft > 0 ? 3 : 0);
+    if (effectiveGoblins > 0) {
+      state.goblinTimer -= dt * effectiveGoblins * state.mods.gob;
+      if (state.goblinTimer <= 0) {
+        state.goblinTimer = 1.65;
+        for (let i = 0; i < state.customers.length; i++) {
+          const c = state.customers[i];
+          if (c && state.cauldrons[c.recipeId].stock > 0) {
+            serveCustomer(i);
+            break;
+          }
+        }
+      }
+    }
+
+    for (let i = state.particles.length - 1; i >= 0; i--) {
+      const p = state.particles[i]; p.x += p.vx * dt; p.y += p.vy * dt; p.life -= dt;
+      if (p.life <= 0) state.particles.splice(i, 1);
+    }
+    for (let i = state.floats.length - 1; i >= 0; i--) {
+      const f = state.floats[i]; f.y -= 26 * dt; f.life -= dt;
+      if (f.life <= 0) state.floats.splice(i, 1);
+    }
+  }
+
+  function render() {
+    ctx.save();
+    ctx.clearRect(0, 0, canvas.width, canvas.height);
+    const dpr = window.devicePixelRatio || 1;
+    const cw = canvas.width / dpr, ch = canvas.height / dpr;
+    scale = Math.min(cw / W, ch / H);
+    offX = (cw - W * scale) / 2;
+    offY = (ch - H * scale) / 2;
+    ctx.scale(dpr, dpr);
+    ctx.translate(offX, offY);
+    ctx.scale(scale, scale);
+
+    // Cozy Alchemy Workshop Floor
+    ctx.fillStyle = 'rgba(36, 20, 58, 0.78)';
+    ctx.beginPath(); ctx.roundRect(36, 44, 888, 404, 22); ctx.fill();
+    ctx.strokeStyle = 'rgba(255, 209, 92, 0.25)'; ctx.lineWidth = 2; ctx.stroke();
+
+    // Wooden Shop Counter Divider
+    ctx.fillStyle = '#4e2a1e';
+    ctx.beginPath(); ctx.roundRect(420, 64, 34, 364, 12); ctx.fill();
+    ctx.strokeStyle = '#ffd15c'; ctx.lineWidth = 2; ctx.stroke();
+
+    // Section Labels
+    ctx.fillStyle = '#bfa8d6'; ctx.font = '800 12px Segoe UI'; ctx.textAlign = 'center';
+    ctx.fillText('⚗️ TAP CAULDRONS TO BREW FASTER', 220, 74);
+    ctx.fillText('🛍️ TAP HEROES TO SERVE POTIONS', 725, 74);
+
+    if (state) {
+      // Draw 3 Cauldrons
+      for (let i = 0; i < 3; i++) {
+        const r = RECIPES[i], c = state.cauldrons[i];
+        const unlocked = i < state.unlockedCount;
+        ctx.save(); ctx.translate(r.x, r.y);
+        ctx.fillStyle = unlocked ? 'rgba(24, 14, 42, 0.94)' : 'rgba(18, 12, 28, 0.6)';
+        ctx.beginPath(); ctx.roundRect(-125, -42, 250, 84, 16); ctx.fill();
+        ctx.lineWidth = c.flash > 0 ? 3.5 : 2;
+        ctx.strokeStyle = unlocked ? r.color : 'rgba(255,255,255,0.12)';
+        ctx.stroke();
+
+        // Cauldron circle
+        ctx.beginPath(); ctx.arc(-78, 0, 28, 0, Math.PI * 2);
+        ctx.fillStyle = unlocked ? r.color + '33' : 'rgba(255,255,255,0.06)'; ctx.fill();
+        ctx.lineWidth = 2.5; ctx.strokeStyle = unlocked ? r.color : '#555'; ctx.stroke();
+        ctx.font = '26px "Segoe UI Emoji", sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+        ctx.fillText(unlocked ? r.icon : '🔒', -78, 2);
+
+        // Info & Progress Bar
+        ctx.textAlign = 'left';
+        ctx.fillStyle = unlocked ? '#fff' : '#777';
+        ctx.font = '800 14px Segoe UI';
+        ctx.fillText(unlocked ? r.name : `Locked (${r.name})`, -36, -16);
+
+        if (unlocked) {
+          ctx.fillStyle = '#ffd15c'; ctx.font = '800 12px Segoe UI';
+          ctx.fillText(`Stock: ${c.stock}/${c.maxStock}`, -36, 4);
+          // Brew bar
+          ctx.fillStyle = 'rgba(255,255,255,0.14)';
+          ctx.fillRect(-36, 16, 140, 9);
+          ctx.fillStyle = r.color;
+          ctx.fillRect(-36, 16, 140 * Math.min(1, c.progress), 9);
+        }
+        ctx.restore();
+      }
+
+      // Goblin helper indicator near counter
+      if (state.goblins > 0 || state.turboLeft > 0) {
+        ctx.fillStyle = '#3ef0a5'; ctx.font = '800 13px Segoe UI'; ctx.textAlign = 'center';
+        ctx.fillText(`👺 ${state.goblins}${state.turboLeft > 0 ? '+3 TURBO' : ''} Goblin Auto-Serving`, 437, 440);
+      }
+
+      // Draw 4 Customer Counter Slots
+      for (let i = 0; i < 4; i++) {
+        const pos = COUNTER_SLOTS[i], cust = state.customers[i];
+        ctx.save(); ctx.translate(pos.x, pos.y);
+        ctx.fillStyle = cust ? (cust.vip ? 'rgba(66, 40, 22, 0.92)' : 'rgba(26, 16, 46, 0.92)') : 'rgba(18, 12, 32, 0.5)';
+        ctx.beginPath(); ctx.roundRect(-72, -58, 144, 116, 16); ctx.fill();
+        const ready = cust && state.cauldrons[cust.recipeId].stock > 0;
+        ctx.lineWidth = ready ? 3 : 1.5;
+        ctx.strokeStyle = cust ? (ready ? '#3ef0a5' : (cust.vip ? '#ffd15c' : 'rgba(255,255,255,0.2)')) : 'rgba(255,255,255,0.08)';
+        ctx.stroke();
+
+        if (cust) {
+          const rec = RECIPES[cust.recipeId];
+          const dy = Math.sin(cust.bob) * 3;
+          ctx.font = '34px "Segoe UI Emoji", sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+          ctx.fillText(cust.avatar, 0, -16 + dy);
+
+          // Order Bubble
+          ctx.fillStyle = rec.color + '33';
+          ctx.beginPath(); ctx.roundRect(-52, 12, 104, 24, 10); ctx.fill();
+          ctx.strokeStyle = rec.color; ctx.lineWidth = 1.5; ctx.stroke();
+          ctx.fillStyle = '#fff'; ctx.font = '800 11px Segoe UI';
+          ctx.fillText(`${rec.icon} ${rec.name.split(' ')[0]}`, 0, 25);
+
+          // Patience bar
+          const pct = Math.max(0, cust.pat / cust.maxPat);
+          ctx.fillStyle = 'rgba(0,0,0,0.5)'; ctx.fillRect(-52, 42, 104, 6);
+          ctx.fillStyle = pct > 0.35 ? '#3ef0a5' : '#ff477e';
+          ctx.fillRect(-52, 42, 104 * pct, 6);
+        }
+        ctx.restore();
+      }
+
+      for (const p of state.particles) {
+        ctx.save(); ctx.globalAlpha = Math.max(0, p.life * 2);
+        ctx.fillStyle = p.color; ctx.beginPath(); ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2); ctx.fill(); ctx.restore();
+      }
+      for (const f of state.floats) {
+        ctx.save(); ctx.globalAlpha = Math.max(0, f.life);
+        ctx.fillStyle = f.color; ctx.font = 'bold 14px Segoe UI'; ctx.textAlign = 'center';
+        ctx.fillText(f.text, f.x, f.y); ctx.restore();
+      }
+    }
+    ctx.restore();
+  }
+
+  function clientToLogical(cx, cy) {
+    const r = canvas.getBoundingClientRect();
+    return { x: (cx - r.left - offX) / scale, y: (cy - r.top - offY) / scale };
+  }
+
+  canvas.addEventListener('pointerdown', (e) => {
+    if (!state || state.phase !== 'playing') return;
+    window.SFX.ensure();
+    const pt = clientToLogical(e.clientX, e.clientY);
+
+    // Check Cauldron clicks (instant +38% brew progress!)
+    for (let i = 0; i < state.unlockedCount; i++) {
+      const r = RECIPES[i];
+      if (Math.abs(pt.x - r.x) <= 125 && Math.abs(pt.y - r.y) <= 42) {
+        const c = state.cauldrons[i];
+        c.flash = 0.14;
+        if (c.stock < c.maxStock) {
+          c.progress += 0.38;
+          if (c.progress >= 1) { c.progress = 0; c.stock++; }
+        }
+        burst(r.x - 78, r.y - 12, r.color, 6);
+        window.SFX.bubble();
+        return;
+      }
+    }
+
+    // Check Customer clicks
+    for (let i = 0; i < 4; i++) {
+      const pos = COUNTER_SLOTS[i];
+      if (state.customers[i] && Math.abs(pt.x - pos.x) <= 74 && Math.abs(pt.y - pos.y) <= 60) {
+        serveCustomer(i);
+        return;
+      }
+    }
+  });
+
+  function updateBuffPill() {
+    const pill = document.getElementById('hud-2x');
+    const rem = Math.max(state ? state.ad2xLeft : 0, state ? state.turboLeft : 0);
+    if (rem > 0) {
+      pill.classList.remove('hidden');
+      const m = Math.floor(rem / 60), s = Math.floor(rem % 60).toString().padStart(2, '0');
+      document.getElementById('hud-2x-t').textContent = `${m}:${s}`;
+    } else pill.classList.add('hidden');
+  }
+
+  function updateHUD() {
+    if (!state) return;
+    document.getElementById('hud-lvl').textContent = state.lvl;
+    document.getElementById('hud-gold').textContent = state.gold;
+    document.getElementById('hud-combo').textContent = state.combo;
+    document.getElementById('xp-text').textContent = `${state.xp} / ${state.nextXp}`;
+    document.getElementById('xp-fill').style.width = `${Math.min(100, (state.xp / state.nextXp) * 100)}%`;
+
+    const cUpg = getUpgCost(), cGob = getGoblinCost(), cUnl = getUnlockCost();
+    document.getElementById('cost-upg').textContent = cUpg;
+    document.getElementById('cost-gob').textContent = cGob;
+    document.getElementById('cost-unl').textContent = cUnl;
+    document.getElementById('btn-upg').disabled = state.gold < cUpg;
+    document.getElementById('btn-goblin').disabled = state.gold < cGob;
+    const unlBtn = document.getElementById('btn-unlock');
+    if (state.unlockedCount >= 3) {
+      unlBtn.innerHTML = '✨ MAX RECIPES';
+      unlBtn.disabled = true;
+    } else {
+      unlBtn.disabled = state.gold < cUnl;
+    }
+    updateBuffPill();
+  }
+
+  // Retention Module
+  const MILESTONES = [
+    { id: 'm1', sec: 60,  label: '1m Chest',  gold: 120 },
+    { id: 'm3', sec: 180, label: '3m Chest',  gold: 300 },
+    { id: 'm6', sec: 360, label: '6m Chest',  gold: 650 },
+    { id: 'm10', sec: 600, label: '10m Vault', gold: 1300 }
+  ];
+  const DAILY = [100, 160, 250, 380, 540, 750, 1200];
+  const todayStr = new Date().toISOString().slice(0, 10);
+
+  function updateRetentionUI() {
+    const dBtn = document.getElementById('ret-daily-btn');
+    const claimable = meta.lastClaim !== todayStr;
+    dBtn.classList.toggle('ready', claimable);
+    dBtn.textContent = claimable ? '📅 Daily Ready!' : '📅 Daily ✓';
+    const cBtn = document.getElementById('ret-chest-btn');
+    const nxt = MILESTONES.find((m) => !meta.claimedMilestones[m.id]);
+    if (!nxt) { cBtn.classList.remove('ready'); cBtn.textContent = '🏆 All Chests Claimed'; }
+    else if (meta.sessionSec >= nxt.sec) { cBtn.classList.add('ready'); cBtn.textContent = `🎁 Claim ${nxt.label}`; }
+    else { cBtn.classList.remove('ready'); cBtn.textContent = `🎁 ${nxt.label} (${nxt.sec - meta.sessionSec}s)`; }
+  }
+  setInterval(() => {
+    if (document.hidden) return;
+    meta.sessionSec = (meta.sessionSec || 0) + 1;
+    if (meta.sessionSec % 15 === 0) window.GameSDK.save(meta);
+    updateRetentionUI();
+  }, 1000);
+
+  function resizeCanvas() {
+    const rect = wrap.getBoundingClientRect();
+    const dpr = window.devicePixelRatio || 1;
+    canvas.width = Math.max(1, Math.floor(rect.width * dpr));
+    canvas.height = Math.max(1, Math.floor(rect.height * dpr));
+  }
+  new ResizeObserver(resizeCanvas).observe(wrap);
+  window.addEventListener('resize', resizeCanvas);
+  resizeCanvas();
+
+  // Bindings
+  document.getElementById('best-lvl').textContent = meta.bestLvl || 1;
+  document.getElementById('btn-play').addEventListener('click', () => {
+    window.SFX.ensure();
+    document.getElementById('modal-start').classList.add('hidden');
+    initShop();
+    window.GameSDK.gameplayStart();
+  });
+  document.getElementById('btn-upg').addEventListener('click', () => {
+    const c = getUpgCost();
+    if (!state || state.gold < c) return;
+    state.gold -= c; state.cauldronLvl++;
+    window.SFX.buy(); showToast(`🔥 Cauldrons Lv.${state.cauldronLvl}! (+28% Value)`);
+    updateHUD();
+  });
+  document.getElementById('btn-goblin').addEventListener('click', () => {
+    const c = getGoblinCost();
+    if (!state || state.gold < c) return;
+    state.gold -= c; state.goblins++;
+    window.SFX.buy(); showToast(`👺 Hired Goblin Helper #${state.goblins}!`);
+    updateHUD();
+  });
+  document.getElementById('btn-unlock').addEventListener('click', () => {
+    const c = getUnlockCost();
+    if (!state || state.unlockedCount >= 3 || state.gold < c) return;
+    state.gold -= c; state.unlockedCount++;
+    state.cauldrons[state.unlockedCount - 1].stock = 2;
+    window.SFX.levelUp(); showToast(`✨ Unlocked ${RECIPES[state.unlockedCount - 1].name}!`);
+    updateHUD();
+  });
+  document.getElementById('btn-mute').addEventListener('click', () => {
+    window.SFX.userMuted = !window.SFX.userMuted;
+    document.getElementById('btn-mute').textContent = window.SFX.userMuted ? '🔇' : '🔊';
+  });
+  document.getElementById('btn-pause').addEventListener('click', () => {
+    if (!state || state.phase !== 'playing') return;
+    state.phase = 'paused'; window.GameSDK.gameplayStop();
+    document.getElementById('modal-pause').classList.remove('hidden');
+  });
+  document.getElementById('btn-resume').addEventListener('click', () => {
+    document.getElementById('modal-pause').classList.add('hidden');
+    if (state) state.phase = 'playing'; window.GameSDK.gameplayStart();
+  });
+  document.getElementById('btn-reset').addEventListener('click', () => {
+    document.getElementById('modal-pause').classList.add('hidden');
+    initShop(); window.GameSDK.gameplayStart();
+  });
+  document.getElementById('perk-grid').addEventListener('click', (e) => {
+    const card = e.target.closest('[data-perk]');
+    if (card) applyPerk(card.dataset.perk);
+  });
+  document.getElementById('btn-ad-reroll').addEventListener('click', () => {
+    window.GameSDK.requestRewardedAd(() => { window.SFX.buy(); renderPerks(); });
+  });
+
+  // 3 Dock Rewarded Ads
+  document.getElementById('ad-btn-rush').addEventListener('click', () => {
+    window.GameSDK.requestRewardedAd(() => {
+      if (!state) return;
+      for (let i = 0; i < 4; i++) spawnCustomer(i, true);
+      for (let i = 0; i < state.unlockedCount; i++) state.cauldrons[i].stock = state.cauldrons[i].maxStock;
+      window.SFX.levelUp(); showToast('👑 VIP RUSH! 4 Royal Heroes + Full Potions!');
+      updateHUD();
+    });
+  });
+  document.getElementById('ad-btn-2x').addEventListener('click', () => {
+    window.GameSDK.requestRewardedAd(() => {
+      if (!state) return;
+      state.ad2xLeft += 180;
+      window.SFX.levelUp(); showToast('⚡ 2X GOLD & Brew Speed for 3 Minutes!');
+      updateHUD();
+    });
+  });
+  document.getElementById('ad-btn-turbo').addEventListener('click', () => {
+    window.GameSDK.requestRewardedAd(() => {
+      if (!state) return;
+      state.turboLeft += 120;
+      window.SFX.levelUp(); showToast('👺 SUPER-GOBLIN TURBO Active for 2 Minutes!');
+      updateHUD();
+    });
+  });
+
+  // Retention clicks
+  document.getElementById('ret-chest-btn').addEventListener('click', () => {
+    const nxt = MILESTONES.find((m) => !meta.claimedMilestones[m.id]);
+    if (!nxt || meta.sessionSec < nxt.sec) return;
+    meta.claimedMilestones[nxt.id] = true; window.GameSDK.save(meta);
+    if (state) { state.gold += nxt.gold; updateHUD(); }
+    window.SFX.levelUp(); window.GameSDK.happytime();
+    showToast(`🎁 ${nxt.label}: +🪙${nxt.gold}!`); updateRetentionUI();
+  });
+  function openDaily() {
+    const claimable = meta.lastClaim !== todayStr;
+    const idx = Math.min(6, meta.streakDay || 0);
+    document.getElementById('daily-grid').innerHTML = DAILY.map((a, i) => `
+      <div class="daily-cell ${i < idx ? 'done' : ''} ${i === idx ? 'today' : ''}">D${i + 1}<br/>🪙${a}</div>
+    `).join('');
+    document.getElementById('daily-sub').textContent = claimable ? `Day ${idx + 1} Bonus Ready: +🪙${DAILY[idx]} Gold!` : 'Already claimed today! Come back tomorrow.';
+    document.getElementById('btn-daily-2x').classList.toggle('hidden', !claimable);
+    document.getElementById('btn-daily-claim').classList.toggle('hidden', !claimable);
+    document.getElementById('btn-daily-close').classList.toggle('hidden', claimable);
+    document.getElementById('modal-daily').classList.remove('hidden');
+    if (state) window.GameSDK.gameplayStop();
+  }
+  function finishDaily(mult) {
+    const idx = Math.min(6, meta.streakDay || 0);
+    const amt = DAILY[idx] * mult;
+    meta.lastClaim = todayStr; meta.streakDay = (idx + 1) % 7; window.GameSDK.save(meta);
+    if (state) { state.gold += amt; updateHUD(); }
+    window.SFX.levelUp(); document.getElementById('modal-daily').classList.add('hidden');
+    showToast(`📅 Daily Gold: +🪙${amt}!`); updateRetentionUI();
+    if (state) window.GameSDK.gameplayStart();
+  }
+  document.getElementById('ret-daily-btn').addEventListener('click', openDaily);
+  document.getElementById('btn-daily-claim').addEventListener('click', () => finishDaily(1));
+  document.getElementById('btn-daily-2x').addEventListener('click', () => {
+    document.getElementById('modal-daily').classList.add('hidden');
+    window.GameSDK.requestRewardedAd(() => finishDaily(2), () => finishDaily(1));
+  });
+  document.getElementById('btn-daily-close').addEventListener('click', () => {
+    document.getElementById('modal-daily').classList.add('hidden');
+    if (state) window.GameSDK.gameplayStart();
+  });
+
+  let lastT = performance.now();
+  function loop(now) {
+    const dt = Math.min(0.05, (now - lastT) / 1000);
+    lastT = now;
+    update(dt);
+    render();
+    requestAnimationFrame(loop);
+  }
+  window.GameSDK.init();
+  updateRetentionUI();
+  requestAnimationFrame(loop);
+})();
+</script>
+</body>
+</html>

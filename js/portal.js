@@ -47,6 +47,12 @@
       genre: 'Fantasy Merge Auto-Battler · ★5 Synergies',
       src: 'games/dungeon-merge/index.html',
       playgama: 'https://playgama.ai/play/r5ugipk6xhjip4'
+    },
+    'potion-rush': {
+      title: 'Potion Rush: Alchemy Tycoon',
+      genre: 'Cozy Alchemy Shop Tycoon · Goblin Helpers',
+      src: 'games/potion-rush/index.html',
+      playgama: 'https://playgama.ai/play/xfyzrwkriwkkps'
     }
   };
 
