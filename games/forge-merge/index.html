@@ -25,7 +25,7 @@
       background: radial-gradient(circle at 50% 35%, #111c3d 0%, #070b18 75%);
       color: var(--text);
       font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
-      touch-action: none;
+      touch-action: manipulation;
     }
     #app {
       display: flex; flex-direction: column;
@@ -76,7 +76,7 @@
       width: 100%; overflow: hidden;
     }
     #game-canvas {
-      display: block; width: 100%; height: 100%;
+      display: block; width: 100%; height: 100%; touch-action: none;
     }
     /* Boss HP Banner */
     #boss-banner {
@@ -170,7 +170,7 @@
       display: flex; align-items: center; justify-content: center; padding: 10px;
     }
     .panel {
-      width: min(460px, 95vw); max-height: calc(100vh - 16px); overflow-y: auto;
+      width: min(460px, 95vw); max-height: calc(100vh - 16px); overflow-y: auto; touch-action: pan-y;
       background: var(--panel); border: 1px solid var(--border);
       border-radius: 16px; padding: 18px 20px; text-align: center;
       box-shadow: 0 18px 50px rgba(0,0,0,0.65);
@@ -205,11 +205,13 @@
     .modal-btn.secondary { background: rgba(255,255,255,0.09); color: var(--text); border: 1px solid rgba(255,255,255,0.18); }
     .tech-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-bottom: 10px; }
     .tech-card {
+      font: inherit; color: inherit; text-align: center; min-width: 0;
       background: rgba(18, 32, 66, 0.88); border: 1px solid rgba(0,245,255,0.3);
       border-radius: 12px; padding: 10px 8px; cursor: pointer;
       transition: transform 0.12s, border-color 0.15s;
     }
     .tech-card:hover { transform: translateY(-2px); border-color: var(--gold); }
+    button:focus-visible, .tech-card:focus-visible { outline: 2px solid var(--gold); outline-offset: 2px; }
     .tech-icon { font-size: 22px; margin-bottom: 4px; }
     .tech-name { font-size: 12px; font-weight: 800; color: var(--gold); margin-bottom: 3px; }
     .tech-desc { font-size: 11px; color: var(--muted); }
@@ -261,6 +263,9 @@
       .modal-btn { height: 32px; font-size: 11px; }
     }
     @media (max-width: 560px) and (orientation: portrait) {
+      #hud-top { height: auto; min-height: 32px; flex-wrap: wrap; padding: 4px 6px; gap: 4px; }
+      .hud-group { flex-wrap: wrap; gap: 4px; }
+      .hud-group:last-child { margin-left: auto; }
       #dock-bottom { height: auto; flex-wrap: wrap; justify-content: center; padding: 6px; }
       .dock-left, .dock-right { flex-wrap: wrap; justify-content: center; }
     }
@@ -272,7 +277,7 @@
     <header id="hud-top">
       <div class="hud-group">
         <div class="stat-pill wave">🌊 WAVE <span id="hud-wave">1</span></div>
-        <div class="stat-pill gold">🪙 <span id="hud-gold">120</span></div>
+        <div class="stat-pill gold">🪙 <span id="hud-gold">130</span></div>
         <div class="stat-pill hp">❤️ <span id="hud-hp">20</span>/<span id="hud-maxhp">20</span></div>
         <span id="hud-2x" class="buff-pill hidden">⚡ 2X GOLD <span id="hud-2x-t">0:00</span></span>
       </div>
@@ -310,7 +315,7 @@
     <!-- Bottom Action Dock -->
     <footer id="dock-bottom">
       <div class="dock-left">
-        <button id="btn-buy" class="act-btn btn-buy">➕ BUY T1 (🪙<span id="buy-cost">50</span>)</button>
+        <button id="btn-buy" class="act-btn btn-buy">➕ BUY T1 (🪙<span id="buy-cost">45</span>)</button>
         <button id="btn-merge-auto" class="act-btn btn-merge">⚡ MERGE</button>
         <button id="btn-wave-now" class="act-btn btn-wave">▶ <span class="lbl-extra">NEXT </span>WAVE</button>
       </div>
@@ -337,6 +342,7 @@
         </div>
         <div class="modal-actions">
           <button id="btn-play" class="modal-btn primary">▶ DEPLOY &amp; DEFEND</button>
+          <button id="btn-new-run" class="modal-btn secondary hidden">NEW RUN</button>
         </div>
       </div>
     </div>
@@ -347,6 +353,7 @@
         <h2>⚡ CYBER TECH UPGRADE</h2>
         <p>Choose 1 permanent defense module for this run:</p>
         <div id="tech-grid" class="tech-grid"></div>
+        <p class="ad-status hidden" aria-live="polite"></p>
         <div class="modal-actions">
           <button id="btn-ad-reroll" class="modal-btn btn-ad"><span class="ad-tag">▶ AD</span> REROLL 3 NEW MODULES</button>
         </div>
@@ -365,6 +372,18 @@
       </div>
     </div>
 
+    <!-- Explicit restart confirmation -->
+    <div id="modal-confirm" class="overlay hidden">
+      <div class="panel">
+        <h2>START A NEW RUN?</h2>
+        <p>Your current defenses and earned battle gold will be lost. Unspent daily and chest gold carries over.</p>
+        <div class="modal-actions">
+          <button id="btn-confirm-new" class="modal-btn secondary">START NEW RUN</button>
+          <button id="btn-cancel-new" class="modal-btn primary">KEEP CURRENT RUN</button>
+        </div>
+      </div>
+    </div>
+
     <!-- Game Over Modal -->
     <div id="modal-gameover" class="overlay hidden">
       <div class="panel">
@@ -375,6 +394,7 @@
           <div><span>Enemies Slain</span><strong id="go-kills">0</strong></div>
           <div><span>Max Turret Tier</span><strong id="go-tier">T1</strong></div>
         </div>
+        <p class="ad-status hidden" aria-live="polite"></p>
         <div class="modal-actions">
           <button id="btn-ad-revive" class="modal-btn btn-ad nuke"><span class="ad-tag">▶ AD</span> REVIVE CORE (+10 HP) + EMP NUKE!</button>
           <button id="btn-go-retry" class="modal-btn primary">▶ PLAY AGAIN</button>
@@ -391,7 +411,7 @@
         <div class="modal-actions">
           <button id="btn-daily-2x" class="modal-btn btn-ad"><span class="ad-tag">▶ AD</span> CLAIM 2X DAILY GOLD!</button>
           <button id="btn-daily-claim" class="modal-btn primary">CLAIM 1X GOLD</button>
-          <button id="btn-daily-close" class="modal-btn secondary hidden">CLOSE</button>
+          <button id="btn-daily-close" class="modal-btn secondary">CLOSE</button>
         </div>
       </div>
     </div>
@@ -419,58 +439,39 @@
       if (this.initialized) try { window.CrazyGames.SDK.game.happytime(); } catch (_) {}
     },
     requestMidgameAd(onDone) {
-      if (this.isAdPlaying) { if (onDone) onDone(); return; }
-      if (!this.initialized || !window.CrazyGames?.SDK?.ad) { if (onDone) onDone(); return; }
-      this.isAdPlaying = true;
-      const prev = window.SFX ? window.SFX.muted : false;
-      if (window.SFX) window.SFX.setTempMute(true);
-      const finish = () => {
-        this.isAdPlaying = false;
-        if (window.SFX) window.SFX.setTempMute(false, prev);
-        if (onDone) onDone();
-      };
-      try {
-        window.CrazyGames.SDK.ad.requestAd('midgame', {
-          adFinished: finish,
-          adError: finish
-        });
-      } catch (_) { finish(); }
+      this.requestAd('midgame', onDone, onDone);
     },
     requestRewardedAd(onReward, onCancel) {
-      if (this.isAdPlaying) return;
-      this.gameplayStop();
-      if (!this.initialized || !window.CrazyGames?.SDK?.ad) {
-        if (onReward) onReward();
-        this.gameplayStart();
+      this.requestAd('rewarded', onReward, onCancel);
+    },
+    requestAd(kind, onSuccess, onCancel) {
+      if (this.isAdPlaying || !this.initialized || !window.CrazyGames?.SDK?.ad) {
+        if (onCancel) onCancel();
         return;
       }
       this.isAdPlaying = true;
       const prev = window.SFX ? window.SFX.muted : false;
       if (window.SFX) window.SFX.setTempMute(true);
-      try {
-        window.CrazyGames.SDK.ad.requestAd('rewarded', {
-          adFinished: () => {
-            this.isAdPlaying = false;
-            if (window.SFX) window.SFX.setTempMute(false, prev);
-            if (onReward) onReward();
-            this.gameplayStart();
-          },
-          adError: () => {
-            this.isAdPlaying = false;
-            if (window.SFX) window.SFX.setTempMute(false, prev);
-            if (onCancel) onCancel();
-            this.gameplayStart();
-          }
-        });
-      } catch (_) {
+      let settled = false;
+      const finish = (success) => {
+        if (settled) return;
+        settled = true;
+        clearTimeout(timer);
         this.isAdPlaying = false;
         if (window.SFX) window.SFX.setTempMute(false, prev);
-        if (onReward) onReward();
-        this.gameplayStart();
-      }
+        const cb = success ? onSuccess : onCancel;
+        if (cb) cb();
+      };
+      const timer = setTimeout(() => finish(false), 120000);
+      try {
+        window.CrazyGames.SDK.ad.requestAd(kind, {
+          adFinished: () => finish(true),
+          adError: () => finish(false)
+        });
+      } catch (_) { finish(false); }
     },
     save(data) {
-      try { localStorage.setItem(STORAGE_KEY, JSON.stringify(data)); } catch (_) {}
+      try { localStorage.setItem(STORAGE_KEY, JSON.stringify(data)); return true; } catch (_) { return false; }
     },
     load() {
       try { return JSON.parse(localStorage.getItem(STORAGE_KEY) || '{}'); } catch (_) { return {}; }
@@ -581,12 +582,160 @@
 
   const BOSS_NAMES = ['OMEGA DREADNOUGHT', 'TITAN VORTEX', 'CYBER HYDRA', 'APEX COLOSSUS', 'NEON OVERLORD'];
 
-  let meta = Object.assign({ bestWave: 1, streakDay: 0, lastClaim: '', sessionSec: 0, claimedMilestones: {} }, window.GameSDK.load());
+  const int = (v, fallback, min = 0, max = Number.MAX_SAFE_INTEGER) =>
+    Number.isFinite(v) && v >= min && v <= max ? Math.floor(v) : fallback;
+  const num = (v, fallback, min = 0, max = Number.MAX_SAFE_INTEGER) =>
+    Number.isFinite(v) && v >= min && v <= max ? v : fallback;
+  const isObj = (v) => v !== null && typeof v === 'object' && !Array.isArray(v);
+  const goodDate = (v) => typeof v === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(v);
+  const dayKey = (date = new Date()) => date.toISOString().slice(0,10);
+  const yesterdayKey = () => dayKey(new Date(Date.now()-86400000));
+  const raw = window.GameSDK.load();
+  const old = isObj(raw) ? raw : {};
+  const priorMilestones = isObj(old.claimedMilestones) ? old.claimedMilestones : {};
+  let meta = {
+    version: 2, bestWave: int(old.bestWave, 1, 1), streakDay: int(old.streakDay, 0, 0, 6),
+    lastClaim: goodDate(old.lastClaim) ? old.lastClaim : '',
+    sessionSec: int(old.sessionSec, 0), claimedMilestones: {},
+    rewardBank: int(old.rewardBank, 0), muted: old.muted === true, run: null
+  };
+  for (const id of ['m1','m3','m6','m10']) if (priorMilestones[id] === true) meta.claimedMilestones[id] = true;
+  // Preserve the original UTC date convention and legacy claim records.
 
   let state = null;
-  let dragging = null; // { padIdx, x, y }
+  let dragging = null; // { padIdx, x, y, pointerId }
   let selectedPad = -1;
   let toastTimer = null;
+  let activeModal = 'modal-start', returnModal = null, priorFocus = null, dailyModalDay = '';
+  let adPending = false, sdkActive = false, saveWarning = false;
+  const effectivePlaying = () => !!state && state.phase === 'playing' && !activeModal &&
+      !adPending && !window.GameSDK.isAdPlaying && !document.hidden;
+  const canPlay = effectivePlaying;
+
+  function syncInput() {
+    for (const id of ['hud-top','arena-wrap','dock-bottom']) document.getElementById(id).inert = !canPlay();
+    for (const node of document.querySelectorAll('.overlay')) node.inert = node.id !== activeModal || adPending || document.hidden;
+  }
+  function syncGameplay() {
+    syncInput();
+    const next = effectivePlaying();
+    if (next === sdkActive) return;
+    sdkActive = next;
+    if (next) window.GameSDK.gameplayStart(); else window.GameSDK.gameplayStop();
+  }
+  function cancelDrag() {
+    if (dragging && canvas.hasPointerCapture(dragging.pointerId)) {
+      try { canvas.releasePointerCapture(dragging.pointerId); } catch (_) {}
+    }
+    dragging = null; selectedPad = -1;
+  }
+  function setModal(id) {
+    if (id && !activeModal) priorFocus = document.activeElement;
+    const wasOpen = !!activeModal;
+    activeModal = id;
+    cancelDrag();
+    for (const node of document.querySelectorAll('.overlay')) {
+      const shown = node.id === id;
+      node.classList.toggle('hidden', !shown);
+      node.setAttribute('aria-hidden', String(!shown));
+      node.setAttribute('role', 'dialog');
+      node.setAttribute('aria-modal', String(shown));
+      node.tabIndex = -1;
+    }
+    syncGameplay();
+    if (id && !adPending) {
+      const modal = document.getElementById(id);
+      const focus = modal.querySelector('.modal-btn.primary:not(.hidden):not([disabled])')
+        || modal.querySelector('.tech-card, button:not(.hidden):not([disabled])');
+      (focus || modal).focus({preventScroll:true});
+    } else if (!id && wasOpen) {
+      if (priorFocus?.isConnected && !priorFocus.closest('.hidden')) priorFocus.focus({preventScroll:true});
+      priorFocus = null;
+    }
+  }
+  document.addEventListener('keydown', (e) => {
+    if (!activeModal || e.key !== 'Tab' || adPending) return;
+    const dialog = document.getElementById(activeModal);
+    const controls = [...dialog.querySelectorAll('button:not([disabled]):not(.hidden)')].filter(n => n.getClientRects().length);
+    if (!controls.length) { e.preventDefault(); dialog.focus(); return; }
+    const first = controls[0], last = controls[controls.length - 1];
+    if (!dialog.contains(document.activeElement) || (!e.shiftKey && document.activeElement === last) ||
+        (e.shiftKey && document.activeElement === first)) {
+      e.preventDefault(); (e.shiftKey ? last : first).focus();
+    }
+  });
+
+  const finiteNumber = (v, min = 0, max = Number.MAX_SAFE_INTEGER) => Number.isFinite(v) && v >= min && v <= max;
+  function savedEnemy(v, live) {
+    if (!isObj(v) || !['drone','walker','strider','swarm','boss'].includes(v.type) ||
+        !finiteNumber(v.maxHp, 1) || !finiteNumber(v.hp, -Number.MAX_SAFE_INTEGER, v.maxHp) ||
+        !finiteNumber(v.spd, 1) || !finiteNumber(v.reward) || !finiteNumber(v.radius, 1, 30)) return null;
+    const x = {type:v.type, hp:v.hp, maxHp:v.maxHp, spd:v.spd, reward:v.reward, radius:v.radius,
+      boss:v.type === 'boss', delay:num(v.delay,.62,0,5), name:BOSS_NAMES.includes(v.name)?v.name:undefined};
+    if (!live) return x;
+    if (!finiteNumber(v.x,0,W) || !finiteNumber(v.y,0,H) || !Number.isInteger(v.wp) || v.wp < 1 || v.wp >= PATH.length) return null;
+    return {...x,x:v.x,y:v.y,wp:v.wp,dist:num(v.dist,0),slowTimer:num(v.slowTimer,0,0,30),
+      slowAmt:num(v.slowAmt,0,0,.95),hitFlash:0,dead:v.dead === true || v.hp <= 0};
+  }
+  function restoreRun(v) {
+    if (!isObj(v) || v.schema !== 1 || !Number.isInteger(v.wave) || v.wave < 1 || !finiteNumber(v.gold) ||
+        !Array.isArray(v.turrets) || v.turrets.length !== PADS.length || !Array.isArray(v.enemies) ||
+        !Array.isArray(v.spawnQueue) || !isObj(v.mods) || v.enemies.length > 100 || v.spawnQueue.length > 100 ||
+        !['playing','paused','tech','gameover'].includes(v.phase)) return null;
+    const maxHp=int(v.maxHp,20,20), hp=int(v.hp,maxHp,0,maxHp);
+    if (v.phase === 'gameover' ? hp !== 0 : hp === 0) return null;
+    const enemies=v.enemies.map(e=>savedEnemy(e,true)), queue=v.spawnQueue.map(e=>savedEnemy(e,false));
+    if (enemies.includes(null) || queue.includes(null)) return null;
+    const turrets=v.turrets.map(t => {
+      if (t===null) return null;
+      if (!isObj(t) || !Number.isInteger(t.tier) || t.tier<1 || t.tier>6) return undefined;
+      return {tier:t.tier,cd:num(t.cd,0,-100,100),angle:num(t.angle,0,-Math.PI,Math.PI),flash:0};
+    });
+    if (turrets.includes(undefined)) return null;
+    const gold=int(v.gold,130), rewardGold=Math.min(gold,int(v.rewardGold,meta.rewardBank));
+    const result = {
+      phase:v.phase==='paused'?'playing':v.phase, wave:v.wave, gold, rewardGold,
+      buyCount:int(v.buyCount,0), hp,maxHp,kills:int(v.kills,0),
+      maxTier:Math.max(int(v.maxTier,1,1,6),...turrets.map(t=>t?.tier||1)),
+      speed:v.speed===2?2:1,autoWave:v.autoWave!==false,revived:v.revived===true,
+      ad2xLeft:num(v.ad2xLeft,0),waveActive:v.waveActive===true,waveCooldown:num(v.waveCooldown,0,-10,10),
+      spawnQueue:queue,spawnTimer:num(v.spawnTimer,0,-10,10),
+      mods:{dmg:num(v.mods.dmg,1,1),rate:num(v.mods.rate,1,1),gold:num(v.mods.gold,1,1),
+        range:num(v.mods.range,1,1),crit:num(v.mods.crit,0,0,.65)},
+      turrets,enemies,bullets:[],beams:[],particles:[],floats:[],shake:0,pulseOffset:0,
+      techChoices:Array.isArray(v.techChoices)?[...new Set(v.techChoices.filter(id=>TECH_POOL.some(t=>t.id===id)))].slice(0,3):[]
+    };
+    if (Array.isArray(v.bullets)) for (const b of v.bullets.slice(0,500)) {
+      if (!isObj(b) || !Number.isInteger(b.targetIndex) || b.targetIndex<0 || b.targetIndex>=enemies.length ||
+          !finiteNumber(b.x,-W,W*2) || !finiteNumber(b.y,-H,H*2) || !finiteNumber(b.dmg,0)) continue;
+      result.bullets.push({x:b.x,y:b.y,target:enemies[b.targetIndex],dmg:b.dmg,spd:num(b.spd,520,1,1000),
+        color:TIERS.some(t=>t?.color===b.color)?b.color:TIERS[1].color,splash:num(b.splash,0,0,100),
+        slow:num(b.slow,0,0,.95),r:num(b.r,4,1,20)});
+    }
+    return result;
+  }
+
+  function snapshotRun() {
+    if (!state) return meta.run;
+    const {bullets,beams,particles,floats,...run}=state;
+    return {...run,schema:1, bullets:bullets.flatMap(b => {
+      const targetIndex=state.enemies.indexOf(b.target);
+      if (targetIndex<0 || b.target.dead) return [];
+      const {target,...data}=b; return [{...data,targetIndex}];
+    })};
+  }
+  function saveProgress(notifyFailure = true) {
+    if (state) meta.rewardBank=state.rewardGold;
+    meta.run=snapshotRun();
+    const ok=window.GameSDK.save(meta)!==false;
+    if (!ok && notifyFailure && !saveWarning) {
+      saveWarning=true; showToast('Save unavailable: continue without closing this page.');
+    }
+    return ok;
+  }
+  const restored=restoreRun(old.run);
+  if (restored) { state=restored; meta.rewardBank=state.rewardGold; meta.run=snapshotRun(); }
+  window.SFX.userMuted=meta.muted;
 
   function showToast(msg) {
     const el = document.getElementById('toast');
@@ -600,7 +749,8 @@
     state = {
       phase: 'playing',
       wave: 1,
-      gold: 130,
+      gold: 130 + meta.rewardBank,
+      rewardGold: meta.rewardBank,
       buyCount: 0,
       hp: 20,
       maxHp: 20,
@@ -622,7 +772,8 @@
       particles: [],
       floats: [],
       shake: 0,
-      pulseOffset: 0
+      pulseOffset: 0,
+      techChoices: []
     };
     // Give 2 starter T1 turrets so player can immediately test merging OR defending!
     state.turrets[2] = { tier: 1, cd: 0, angle: 0, flash: 0 };
@@ -631,6 +782,8 @@
     dragging = null;
     updateHUD();
     startWave();
+    syncSettings();
+    saveProgress();
   }
 
   function getBuyCost() {
@@ -653,16 +806,19 @@
   }
 
   function buyTurret() {
-    if (!state || state.phase !== 'playing') return;
+    if (!canPlay()) return;
     const cost = getBuyCost();
     if (state.gold < cost) { showToast(`Need 🪙${cost} Gold!`); return; }
     const pad = findEmptyPad();
     if (pad === -1) { showToast('All 12 pads full! Merge turrets first!'); return; }
+    const earnedGold = state.gold - state.rewardGold;
+    state.rewardGold = Math.max(0, state.rewardGold - Math.max(0, cost - earnedGold));
     state.gold -= cost;
     state.buyCount++;
     spawnTurretAt(pad, 1);
     window.SFX.buy();
     updateHUD();
+    saveProgress();
   }
 
   function mergePads(fromIdx, toIdx) {
@@ -681,11 +837,12 @@
     window.SFX.merge(nextTier);
     if (nextTier >= 4) window.GameSDK.happytime();
     updateHUD();
+    saveProgress();
     return true;
   }
 
   function autoMergeOne() {
-    if (!state || state.phase !== 'playing') return;
+    if (!canPlay()) return;
     for (let t = 1; t < 6; t++) {
       const idxs = [];
       for (let i = 0; i < state.turrets.length; i++) {
@@ -736,6 +893,7 @@
     state.spawnQueue = queue;
     state.spawnTimer = 0.25;
     updateHUD();
+    saveProgress();
   }
 
   function onWaveCleared() {
@@ -744,7 +902,6 @@
     state.gold += bonus;
     if (state.wave > (meta.bestWave || 1)) {
       meta.bestWave = state.wave;
-      window.GameSDK.save(meta);
     }
     window.SFX.victory();
     showToast(`✅ Wave ${state.wave} Cleared! +🪙${bonus}`);
@@ -759,52 +916,62 @@
       openTechModal();
     } else if (finishedWave % 5 === 0) {
       window.GameSDK.happytime();
-      window.GameSDK.gameplayStop();
-      setTimeout(() => { if (state && state.phase === 'playing') window.GameSDK.gameplayStart(); }, 400);
     }
+    saveProgress();
   }
 
   function openTechModal() {
     state.phase = 'tech';
-    window.GameSDK.gameplayStop();
-    renderTechChoices();
-    document.getElementById('modal-tech').classList.remove('hidden');
+    document.querySelector('#modal-tech .ad-status')?.classList.add('hidden');
+    renderTechChoices(true);
+    setModal('modal-tech');
+    saveProgress();
   }
 
-  function renderTechChoices() {
-    const shuffled = [...TECH_POOL].sort(() => Math.random() - 0.5).slice(0, 3);
-    document.getElementById('tech-grid').innerHTML = shuffled.map((t) => `
-      <div class="tech-card" data-tech="${t.id}">
+  function renderTechChoices(reroll = false) {
+    if (reroll || state.techChoices.length !== 3) {
+      state.techChoices = [...TECH_POOL].sort(() => Math.random() - 0.5).slice(0,3).map(t=>t.id);
+    }
+    const choices=state.techChoices.map(id=>TECH_POOL.find(t=>t.id===id));
+    document.getElementById('tech-grid').innerHTML = choices.map((t) => `
+      <button type="button" class="tech-card" data-tech="${t.id}">
         <div class="tech-icon">${t.icon}</div>
         <div class="tech-name">${t.name}</div>
         <div class="tech-desc">${t.desc}</div>
-      </div>
+      </button>
     `).join('');
   }
 
   function applyTech(id) {
+    if (!state || state.phase !== 'tech' || activeModal !== 'modal-tech' || adPending || !state.techChoices.includes(id)) return;
     if (id === 'dmg') state.mods.dmg *= 1.22;
     else if (id === 'rate') state.mods.rate *= 1.18;
     else if (id === 'gold') state.mods.gold *= 1.25;
     else if (id === 'range') state.mods.range *= 1.15;
     else if (id === 'crit') state.mods.crit = Math.min(0.65, state.mods.crit + 0.2);
     else if (id === 'core') { state.maxHp += 4; state.hp = Math.min(state.maxHp, state.hp + 6); }
-    document.getElementById('modal-tech').classList.add('hidden');
     state.phase = 'playing';
+    state.techChoices = [];
+    setModal(null);
     window.SFX.merge(3);
     updateHUD();
-    window.GameSDK.gameplayStart();
+    saveProgress();
   }
 
   function triggerGameOver() {
     state.phase = 'gameover';
     window.SFX.hurt();
-    window.GameSDK.gameplayStop();
+    showGameOver();
+    saveProgress();
+  }
+
+  function showGameOver() {
+    document.querySelector('#modal-gameover .ad-status')?.classList.add('hidden');
     document.getElementById('go-wave').textContent = state.wave;
     document.getElementById('go-kills').textContent = state.kills;
     document.getElementById('go-tier').textContent = `T${state.maxTier}`;
     document.getElementById('btn-ad-revive').classList.toggle('hidden', state.revived);
-    document.getElementById('modal-gameover').classList.remove('hidden');
+    setModal('modal-gameover');
   }
 
   function burstParticles(x, y, color, count = 10) {
@@ -838,7 +1005,7 @@
   }
 
   function update(dt) {
-    if (!state || state.phase !== 'playing' || window.GameSDK.isAdPlaying) return;
+    if (!canPlay()) return;
     const simDt = dt * state.speed;
     state.pulseOffset = (state.pulseOffset + simDt * 55) % 40;
     if (state.shake > 0) state.shake = Math.max(0, state.shake - dt * 28);
@@ -885,6 +1052,7 @@
           state.hp = Math.max(0, state.hp - (e.boss ? 5 : 1));
           state.shake = e.boss ? 16 : 8;
           window.SFX.hurt();
+          e.dead = true;
           state.enemies.splice(i, 1);
           updateHUD();
           if (state.hp <= 0) { triggerGameOver(); return; }
@@ -1246,7 +1414,7 @@
 
   // Pointer drag-and-drop + click-to-merge
   canvas.addEventListener('pointerdown', (e) => {
-    if (!state || state.phase !== 'playing') return;
+    if (!canPlay() || dragging || (e.pointerType==='mouse' && e.button!==0)) return;
     window.SFX.ensure();
     const pt = clientToLogical(e.clientX, e.clientY);
     const pad = findPadAt(pt.x, pt.y);
@@ -1258,6 +1426,7 @@
         state.turrets[pad] = state.turrets[selectedPad];
         state.turrets[selectedPad] = null;
         selectedPad = -1;
+        saveProgress();
         return;
       } else if (mergePads(selectedPad, pad)) {
         selectedPad = -1;
@@ -1267,7 +1436,7 @@
 
     if (state.turrets[pad]) {
       selectedPad = pad;
-      dragging = { padIdx: pad, x: pt.x, y: pt.y, startX: pt.x, startY: pt.y };
+      dragging = { padIdx: pad, x: pt.x, y: pt.y, startX: pt.x, startY: pt.y, pointerId:e.pointerId };
       canvas.setPointerCapture(e.pointerId);
     } else {
       selectedPad = -1;
@@ -1275,13 +1444,14 @@
   });
 
   canvas.addEventListener('pointermove', (e) => {
-    if (!dragging) return;
+    if (!canPlay() || !dragging || dragging.pointerId !== e.pointerId) return;
     const pt = clientToLogical(e.clientX, e.clientY);
     dragging.x = pt.x; dragging.y = pt.y;
   });
 
   function endDrag(e) {
-    if (!dragging) return;
+    if (!dragging || dragging.pointerId !== e.pointerId) return;
+    if (!canPlay()) { cancelDrag(); return; }
     const pt = clientToLogical(e.clientX, e.clientY);
     const dropPad = findPadAt(pt.x, pt.y);
     const fromPad = dragging.padIdx;
@@ -1302,9 +1472,12 @@
       state.turrets[fromPad] = tmp;
       selectedPad = -1;
     }
+    saveProgress();
   }
   canvas.addEventListener('pointerup', endDrag);
-  canvas.addEventListener('pointercancel', () => { dragging = null; });
+  canvas.addEventListener('pointercancel', (e) => { if (dragging?.pointerId===e.pointerId) cancelDrag(); });
+  canvas.addEventListener('lostpointercapture', (e) => { if (dragging?.pointerId===e.pointerId) cancelDrag(); });
+  window.addEventListener('blur', cancelDrag);
 
   function updateBuffPill() {
     const pill = document.getElementById('hud-2x');
@@ -1339,11 +1512,16 @@
     { id: 'm10', sec: 600, label: '10m Vault', gold: 1200 }
   ];
   const DAILY_REWARDS = [120, 180, 260, 360, 500, 700, 1000];
-  const todayStr = new Date().toISOString().slice(0, 10);
+  function currentDaily() {
+    const today = dayKey();
+    const claimable = meta.lastClaim !== today;
+    const idx = !claimable || meta.lastClaim === yesterdayKey() ? meta.streakDay : 0;
+    return {today,claimable,idx};
+  }
 
   function updateRetentionUI() {
     const dailyBtn = document.getElementById('ret-daily-btn');
-    const claimable = meta.lastClaim !== todayStr;
+    const {claimable} = currentDaily();
     dailyBtn.classList.toggle('ready', claimable);
     dailyBtn.textContent = claimable ? '📅 Daily Ready!' : '📅 Daily ✓';
 
@@ -1362,11 +1540,25 @@
   }
 
   setInterval(() => {
-    if (document.hidden) return;
-    meta.sessionSec = (meta.sessionSec || 0) + 1;
-    if (meta.sessionSec % 15 === 0) window.GameSDK.save(meta);
-    updateRetentionUI();
+    if (canPlay()) {
+      meta.sessionSec++;
+      saveProgress();
+    }
+    if (!document.hidden) {
+      updateRetentionUI();
+      if (activeModal==='modal-daily'&&!adPending&&dailyModalDay!==dayKey()) refreshDailyModal();
+    }
   }, 1000);
+  document.addEventListener('visibilitychange', () => {
+    cancelDrag();
+    saveProgress();
+    syncGameplay();
+    if (!document.hidden) {
+      updateRetentionUI();
+      if (activeModal==='modal-daily'&&!adPending) refreshDailyModal();
+    }
+  });
+  window.addEventListener('pagehide', () => { saveProgress(); });
 
   // ResizeObserver for rock-solid compact iframe rendering
   function resizeCanvas() {
@@ -1380,178 +1572,212 @@
   resizeCanvas();
 
   // Button bindings
-  document.getElementById('best-wave').textContent = meta.bestWave || 1;
+  const el = (id) => document.getElementById(id);
+  function syncSettings() {
+    el('btn-speed').textContent = `⏩ ${state?.speed || 1}x`;
+    el('btn-speed').classList.toggle('active', state?.speed === 2);
+    el('btn-auto').classList.toggle('active', state?.autoWave !== false);
+    el('btn-auto').setAttribute('aria-pressed', String(state?.autoWave !== false));
+    el('btn-mute').textContent = window.SFX.userMuted ? '🔇' : '🔊';
+    el('btn-mute').setAttribute('aria-pressed', String(window.SFX.userMuted));
+  }
+  el('best-wave').textContent = meta.bestWave;
+  if (state) {
+    el('btn-play').textContent = state.phase==='gameover'?'▶ VIEW LAST RUN':'▶ CONTINUE RUN';
+    el('btn-new-run').classList.remove('hidden');
+    updateHUD();
+  }
+  syncSettings();
+  setModal('modal-start');
 
-  document.getElementById('btn-play').addEventListener('click', () => {
-    window.SFX.ensure();
-    document.getElementById('modal-start').classList.add('hidden');
-    initRun();
-    window.GameSDK.gameplayStart();
+  function enterRun() {
+    if (!state) { initRun(); setModal(null); }
+    else if (state.phase==='tech') { renderTechChoices(); setModal('modal-tech'); }
+    else if (state.phase==='gameover') showGameOver();
+    else { state.phase='playing'; setModal(null); }
+    syncSettings();
+    saveProgress();
+  }
+  function requestNewRun() {
+    if (adPending || !state || !['modal-start','modal-pause','modal-gameover'].includes(activeModal)) return;
+    returnModal=activeModal; setModal('modal-confirm');
+  }
+  function newRun() {
+    initRun(); setModal(null); syncSettings(); saveProgress();
+  }
+  el('btn-play').addEventListener('click', () => {
+    if (activeModal!=='modal-start' || adPending) return;
+    window.SFX.ensure(); enterRun();
   });
-
-  document.getElementById('btn-buy').addEventListener('click', buyTurret);
-  document.getElementById('btn-merge-auto').addEventListener('click', autoMergeOne);
-  document.getElementById('btn-wave-now').addEventListener('click', startWave);
-
-  document.getElementById('btn-speed').addEventListener('click', () => {
-    if (!state) return;
-    state.speed = state.speed === 1 ? 2 : 1;
-    document.getElementById('btn-speed').textContent = `⏩ ${state.speed}x`;
-    document.getElementById('btn-speed').classList.toggle('active', state.speed === 2);
+  el('btn-new-run').addEventListener('click', requestNewRun);
+  el('btn-confirm-new').addEventListener('click', () => {
+    if (activeModal!=='modal-confirm' || adPending) return;
+    returnModal=null; newRun();
   });
-
-  document.getElementById('btn-auto').addEventListener('click', () => {
-    if (!state) return;
-    state.autoWave = !state.autoWave;
-    document.getElementById('btn-auto').classList.toggle('active', state.autoWave);
+  el('btn-cancel-new').addEventListener('click', () => {
+    if (activeModal!=='modal-confirm' || adPending) return;
+    const back=returnModal; returnModal=null; setModal(back);
   });
+  el('btn-buy').addEventListener('click', buyTurret);
+  el('btn-merge-auto').addEventListener('click', autoMergeOne);
+  el('btn-wave-now').addEventListener('click', () => { if (canPlay()) startWave(); });
 
-  document.getElementById('btn-mute').addEventListener('click', () => {
-    window.SFX.userMuted = !window.SFX.userMuted;
-    document.getElementById('btn-mute').textContent = window.SFX.userMuted ? '🔇' : '🔊';
+  el('btn-speed').addEventListener('click', () => {
+    if (!canPlay()) return;
+    state.speed = state.speed===1?2:1; syncSettings(); saveProgress();
   });
-
-  document.getElementById('btn-pause').addEventListener('click', () => {
-    if (!state || state.phase !== 'playing') return;
-    state.phase = 'paused';
-    window.GameSDK.gameplayStop();
-    document.getElementById('modal-pause').classList.remove('hidden');
+  el('btn-auto').addEventListener('click', () => {
+    if (!canPlay()) return;
+    state.autoWave=!state.autoWave; syncSettings(); saveProgress();
   });
-
-  document.getElementById('btn-resume').addEventListener('click', () => {
-    document.getElementById('modal-pause').classList.add('hidden');
-    if (state) state.phase = 'playing';
-    window.GameSDK.gameplayStart();
+  el('btn-mute').addEventListener('click', () => {
+    if (!canPlay()) return;
+    window.SFX.userMuted=!window.SFX.userMuted;
+    meta.muted=window.SFX.userMuted; syncSettings(); saveProgress();
   });
-
-  document.getElementById('btn-restart').addEventListener('click', () => {
-    document.getElementById('modal-pause').classList.add('hidden');
-    initRun();
-    window.GameSDK.gameplayStart();
+  el('btn-pause').addEventListener('click', () => {
+    if (!canPlay()) return;
+    state.phase='paused'; setModal('modal-pause'); saveProgress();
   });
+  el('btn-resume').addEventListener('click', () => {
+    if (activeModal!=='modal-pause' || !state || adPending) return;
+    state.phase='playing'; setModal(null); saveProgress();
+  });
+  el('btn-restart').addEventListener('click', requestNewRun);
 
-  document.getElementById('tech-grid').addEventListener('click', (e) => {
-    const card = e.target.closest('[data-tech]');
+  el('tech-grid').addEventListener('click', (e) => {
+    const card=e.target.closest('[data-tech]');
     if (card) applyTech(card.dataset.tech);
   });
-
-  document.getElementById('btn-ad-reroll').addEventListener('click', () => {
-    window.GameSDK.requestRewardedAd(() => { window.SFX.buy(); renderTechChoices(); });
+  // Independent once-per-request guard: SDKs may throw or send duplicate callbacks.
+  function adUnavailable() {
+    const status=activeModal&&el(activeModal).querySelector('.ad-status');
+    if (status) { status.textContent='Ad unavailable. No reward granted.'; status.classList.remove('hidden'); }
+    else showToast('Ad unavailable. No reward granted.');
+  }
+  function rewarded(allowed, grant, cancel = adUnavailable) {
+    if (adPending || window.GameSDK.isAdPlaying || !allowed()) return;
+    const run=state, modal=activeModal;
+    if (modal) el(modal).querySelector('.ad-status')?.classList.add('hidden');
+    adPending=true; cancelDrag(); saveProgress(); syncGameplay();
+    let settled=false;
+    const finish=(success) => {
+      if (settled) return;
+      settled=true; clearTimeout(timer); adPending=false;
+      try {
+        if (state===run && activeModal===modal) {
+          if (success) grant(); else cancel();
+          saveProgress();
+        }
+      } finally {
+        syncGameplay();
+        if (activeModal) setModal(activeModal);
+      }
+    };
+    const timer=setTimeout(()=>finish(false),125000);
+    try { window.GameSDK.requestRewardedAd(()=>finish(true),()=>finish(false)); }
+    catch (_) { finish(false); }
+  }
+  el('btn-ad-reroll').addEventListener('click', () => {
+    rewarded(()=>state?.phase==='tech'&&activeModal==='modal-tech', () => {
+      window.SFX.buy(); renderTechChoices(true);
+    });
   });
-
-  document.getElementById('btn-ad-revive').addEventListener('click', () => {
-    window.GameSDK.requestRewardedAd(() => {
-      state.revived = true;
-      state.hp = Math.min(state.maxHp, 10);
-      state.enemies = state.enemies.filter((e) => e.boss);
-      state.enemies.forEach((e) => damageEnemy(e, e.maxHp * 0.35, 0.4));
-      state.shake = 16;
-      window.SFX.boom();
-      document.getElementById('modal-gameover').classList.add('hidden');
-      state.phase = 'playing';
-      updateHUD();
+  el('btn-ad-revive').addEventListener('click', () => {
+    rewarded(()=>state?.phase==='gameover'&&activeModal==='modal-gameover'&&!state.revived, () => {
+      if (state.revived) return;
+      state.revived=true; state.hp=Math.min(state.maxHp,10);
+      state.enemies=state.enemies.filter(e=>e.boss&&!e.dead);
+      state.bullets=state.bullets.filter(b=>state.enemies.includes(b.target));
+      state.enemies.forEach(e=>damageEnemy(e,e.maxHp*.35,.4));
+      state.shake=16; window.SFX.boom();
+      state.phase='playing'; setModal(null); updateHUD();
       showToast('⚡ CORE REVIVED + EMP NUKE!');
     });
   });
-
-  document.getElementById('btn-go-retry').addEventListener('click', () => {
-    document.getElementById('modal-gameover').classList.add('hidden');
-    initRun();
-    window.GameSDK.gameplayStart();
+  el('btn-go-retry').addEventListener('click', () => {
+    if (activeModal==='modal-gameover'&&!adPending) newRun();
   });
-
-  // 3 Dock Rewarded Ad Buttons (always active, never silent no-op!)
-  document.getElementById('ad-btn-t3').addEventListener('click', () => {
-    window.GameSDK.requestRewardedAd(() => {
-      if (!state) return;
-      const pad = findEmptyPad();
-      if (pad !== -1) {
-        spawnTurretAt(pad, 3);
-        window.SFX.merge(3);
-        showToast('🎁 Free T3 Cryo Prism Deployed!');
+  el('ad-btn-t3').addEventListener('click', () => {
+    rewarded(canPlay, () => {
+      const pad=findEmptyPad();
+      if (pad!==-1) {
+        spawnTurretAt(pad,3); window.SFX.merge(3); showToast('🎁 Free T3 Cryo Prism Deployed!');
       } else {
-        state.gold += 350;
-        window.SFX.victory();
-        showToast('🎁 Pads Full! +🪙350 Bonus Gold!');
+        state.gold+=350; state.rewardGold+=350; window.SFX.victory(); showToast('🎁 Pads Full! +🪙350 Bonus Gold!');
       }
       updateHUD();
     });
   });
-
-  document.getElementById('ad-btn-2x').addEventListener('click', () => {
-    window.GameSDK.requestRewardedAd(() => {
-      if (!state) return;
-      state.ad2xLeft += 180;
-      window.SFX.victory();
-      showToast('⚡ 2X GOLD Activated for 3 Minutes!');
-      updateHUD();
+  el('ad-btn-2x').addEventListener('click', () => {
+    rewarded(canPlay, () => {
+      state.ad2xLeft+=180; window.SFX.victory(); showToast('⚡ 2X GOLD Activated for 3 Minutes!'); updateHUD();
+    });
+  });
+  el('ad-btn-nuke').addEventListener('click', () => {
+    rewarded(canPlay, () => {
+      state.enemies.forEach(e=>damageEnemy(e,e.maxHp*.48+120,.5));
+      state.hp=Math.min(state.maxHp,state.hp+5); state.shake=16;
+      window.SFX.boom(); showToast('💥 EMP NUKE! All Enemies Blasted & +5 Core HP!'); updateHUD();
     });
   });
 
-  document.getElementById('ad-btn-nuke').addEventListener('click', () => {
-    window.GameSDK.requestRewardedAd(() => {
-      if (!state) return;
-      state.enemies.forEach((e) => damageEnemy(e, e.maxHp * 0.48 + 120, 0.5));
-      state.hp = Math.min(state.maxHp, state.hp + 5);
-      state.shake = 16;
-      window.SFX.boom();
-      showToast('💥 EMP NUKE! All Enemies Blasted & +5 Core HP!');
-      updateHUD();
-    });
+  // Reward flags and unspent reward balance share one durable storage record.
+  // Ordinary earned gold is spent first; unspent external gold carries into new runs.
+  function commitReward(amount, change) {
+    const priorGold=state.gold, priorBank=state.rewardGold, priorFlags={...meta.claimedMilestones};
+    const priorDate=meta.lastClaim, priorStreak=meta.streakDay;
+    change(); state.gold+=amount; state.rewardGold+=amount;
+    if (!saveProgress(false)) {
+      state.gold=priorGold; state.rewardGold=priorBank; meta.rewardBank=priorBank;
+      meta.claimedMilestones=priorFlags; meta.lastClaim=priorDate; meta.streakDay=priorStreak;
+      meta.run=snapshotRun(); updateHUD(); updateRetentionUI();
+      showToast('Save unavailable. Reward not consumed; please try again.');
+      return false;
+    }
+    updateHUD(); updateRetentionUI(); return true;
+  }
+  el('ret-chest-btn').addEventListener('click', () => {
+    if (!canPlay()) return;
+    const nextM=MILESTONES.find(m=>!meta.claimedMilestones[m.id]);
+    if (!nextM || meta.sessionSec<nextM.sec) return;
+    if (commitReward(nextM.gold,()=>{meta.claimedMilestones[nextM.id]=true;})) {
+      window.SFX.victory(); window.GameSDK.happytime();
+      showToast(`🎁 ${nextM.label}: +🪙${nextM.gold} Gold!`);
+    }
   });
-
-  // Retention buttons
-  document.getElementById('ret-chest-btn').addEventListener('click', () => {
-    const nextM = MILESTONES.find((m) => !meta.claimedMilestones[m.id]);
-    if (!nextM || meta.sessionSec < nextM.sec) return;
-    meta.claimedMilestones[nextM.id] = true;
-    window.GameSDK.save(meta);
-    if (state) { state.gold += nextM.gold; updateHUD(); }
-    window.SFX.victory();
-    window.GameSDK.happytime();
-    showToast(`🎁 ${nextM.label}: +🪙${nextM.gold} Gold!`);
-    updateRetentionUI();
-  });
-
+  function refreshDailyModal(message) {
+    const {today,claimable,idx}=currentDaily();
+    dailyModalDay=today;
+    el('daily-grid').innerHTML=DAILY_REWARDS.map((amt,i)=>
+      `<div class="daily-cell ${i<idx?'done':''} ${i===idx?'today':''}">D${i+1}<br/>🪙${amt}</div>`).join('');
+    el('daily-sub').textContent=message||(claimable?`Day ${idx+1} Supply Cache Ready: +🪙${DAILY_REWARDS[idx]} Gold!`:
+      'Already claimed today! Come back tomorrow for the next cache.');
+    el('btn-daily-2x').classList.toggle('hidden',!claimable);
+    el('btn-daily-claim').classList.toggle('hidden',!claimable);
+  }
   function openDailyModal() {
-    const claimable = meta.lastClaim !== todayStr;
-    const idx = Math.min(6, meta.streakDay || 0);
-    document.getElementById('daily-grid').innerHTML = DAILY_REWARDS.map((amt, i) => `
-      <div class="daily-cell ${i < idx ? 'done' : ''} ${i === idx ? 'today' : ''}">D${i + 1}<br/>🪙${amt}</div>
-    `).join('');
-    document.getElementById('daily-sub').textContent = claimable
-      ? `Day ${idx + 1} Supply Cache Ready: +🪙${DAILY_REWARDS[idx]} Gold!`
-      : 'Already claimed today! Come back tomorrow for the next cache.';
-    document.getElementById('btn-daily-2x').classList.toggle('hidden', !claimable);
-    document.getElementById('btn-daily-claim').classList.toggle('hidden', !claimable);
-    document.getElementById('btn-daily-close').classList.toggle('hidden', claimable);
-    document.getElementById('modal-daily').classList.remove('hidden');
-    if (state && state.phase === 'playing') window.GameSDK.gameplayStop();
+    if (!canPlay()) return;
+    refreshDailyModal(); setModal('modal-daily'); saveProgress();
   }
-
-  function finishDaily(mult) {
-    const idx = Math.min(6, meta.streakDay || 0);
-    const amt = DAILY_REWARDS[idx] * mult;
-    meta.lastClaim = todayStr;
-    meta.streakDay = (idx + 1) % 7;
-    window.GameSDK.save(meta);
-    if (state) { state.gold += amt; updateHUD(); }
-    window.SFX.victory();
-    document.getElementById('modal-daily').classList.add('hidden');
-    showToast(`📅 Daily Cache: +🪙${amt} Gold!`);
-    updateRetentionUI();
-    if (state && state.phase === 'playing') window.GameSDK.gameplayStart();
+  function finishDaily(mult, expectedDay) {
+    if (!state || state.phase!=='playing' || activeModal!=='modal-daily' || adPending) return;
+    const {today,claimable,idx}=currentDaily();
+    if (!claimable || (expectedDay&&expectedDay!==today)) { refreshDailyModal(); return; }
+    const amt=DAILY_REWARDS[idx]*mult;
+    if (commitReward(amt,()=>{meta.lastClaim=today; meta.streakDay=(idx+1)%7;})) {
+      window.SFX.victory(); setModal(null); showToast(`📅 Daily Cache: +🪙${amt} Gold!`);
+    } else refreshDailyModal('Save unavailable. Your reward has not been consumed; please try again.');
   }
-
-  document.getElementById('ret-daily-btn').addEventListener('click', openDailyModal);
-  document.getElementById('btn-daily-claim').addEventListener('click', () => finishDaily(1));
-  document.getElementById('btn-daily-2x').addEventListener('click', () => {
-    document.getElementById('modal-daily').classList.add('hidden');
-    window.GameSDK.requestRewardedAd(() => finishDaily(2), () => finishDaily(1));
+  el('ret-daily-btn').addEventListener('click',openDailyModal);
+  el('btn-daily-claim').addEventListener('click',()=>finishDaily(1));
+  el('btn-daily-2x').addEventListener('click',()=>{
+    const {today}=currentDaily();
+    rewarded(()=>activeModal==='modal-daily'&&state?.phase==='playing'&&currentDaily().claimable,
+      ()=>finishDaily(2,today),()=>refreshDailyModal('Ad unavailable. You can still claim the 1X reward.'));
   });
-  document.getElementById('btn-daily-close').addEventListener('click', () => {
-    document.getElementById('modal-daily').classList.add('hidden');
-    if (state && state.phase === 'playing') window.GameSDK.gameplayStart();
+  el('btn-daily-close').addEventListener('click',()=>{
+    if (activeModal==='modal-daily'&&!adPending) setModal(null);
   });
 
   // Main 60fps loop
@@ -1559,12 +1785,13 @@
   function loop(now) {
     const dt = Math.min(0.05, (now - lastT) / 1000);
     lastT = now;
+    if (effectivePlaying()!==sdkActive) syncGameplay();
     update(dt);
     render();
     requestAnimationFrame(loop);
   }
 
-  window.GameSDK.init();
+  Promise.resolve(window.GameSDK.init()).catch(()=>{}).finally(()=>{sdkActive=false; syncGameplay();});
   updateRetentionUI();
   requestAnimationFrame(loop);
 })();

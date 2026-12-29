@@ -382,7 +382,7 @@ html, body, #game-root {
         <div class="go-stats">
           <div><span>Survived</span><strong id="go-time">00:00</strong></div>
           <div><span>Kills</span><strong id="go-kills">0</strong></div>
-          <div><span>Coins Earned</span><strong id="go-coins" class="gold-text">+0</strong></div>
+          <div><span>New Coins Earned</span><strong id="go-coins" class="gold-text">+0</strong></div>
         </div>
         <div class="go-actions">
           <button id="btn-endless" class="btn-primary hidden" style="background:linear-gradient(135deg,#ff006e,#ff8c00);">
@@ -392,7 +392,7 @@ html, body, #game-root {
             <span class="ad-tag">▶ AD</span> REVIVE FULL HP + NUKE ARENA!
           </button>
           <button id="btn-ad-2xcoins" class="btn-ad btn-gold-ad">
-            <span class="ad-tag">▶ AD</span> Claim 2x Run Coins!
+            <span class="ad-tag">▶ AD</span> Claim 2x This Payout!
           </button>
           <button id="btn-retry" class="btn-primary">▶ Play Again (+20% Streak Bonus!)</button>
           <button id="btn-to-menu" class="btn-secondary">Armory &amp; Heroes</button>
@@ -466,7 +466,10 @@ html, body, #game-root {
       const prevMuted = window.SFX ? window.SFX.muted : false;
       if (window.SFX) window.SFX.setTempMute(true);
 
+      let finished = false;
       const finish = (ok) => {
+        if (finished) return;
+        finished = true;
         this.isAdPlaying = false;
         if (window.SFX) window.SFX.setTempMute(false, prevMuted);
         if (ok && onReward) onReward();
@@ -476,7 +479,7 @@ html, body, #game-root {
       if (this.isCrazyGames && window.CrazyGames?.SDK) {
         try {
           window.CrazyGames.SDK.ad.requestAd('rewarded', {
-            adStarted: () => { if (window.SFX) window.SFX.setTempMute(true); },
+            adStarted: () => { if (!finished && window.SFX) window.SFX.setTempMute(true); },
             adFinished: () => finish(true),
             adError: () => finish(false)
           });
@@ -603,7 +606,10 @@ html, body, #game-root {
 
   window.initRetentionModule = function (cfg) {
     const key = 'retention_' + cfg.gameId;
-    const todayStr = new Date().toISOString().slice(0, 10);
+    const todayStr = () => new Date().toISOString().slice(0, 10);
+    const previousDay = (day) => new Date(Date.parse(day + 'T00:00:00Z') - 86400000).toISOString().slice(0, 10);
+    const gate = window.RetentionGate = { blocked: false };
+    let pending = null, wasRunning = false, priorFocus = null;
 
     let data = {
       lastClaimDate: '',
@@ -619,6 +625,9 @@ html, body, #game-root {
     function save() {
       try { localStorage.setItem(key, JSON.stringify(data)); } catch (_) {}
     }
+
+    data.streakDay = Math.max(0, Math.min(6, Math.floor(Number(data.streakDay) || 0)));
+    data.claimedMilestones = data.claimedMilestones || {};
 
     // Inject sleek floating CSS
     const style = document.createElement('style');
@@ -644,8 +653,8 @@ html, body, #game-root {
         animation: retPulse 0.8s infinite alternate;
       }
       @keyframes retPulse {
-        from { box-shadow: 0 0 8px rgba(255, 200, 61, 0.6); transform: scale(1); }
-        to   { box-shadow: 0 0 20px rgba(255, 220, 90, 0.98); transform: scale(1.05); }
+        from { box-shadow: 0 0 8px rgba(255, 200, 61, 0.6);  }
+        to   { box-shadow: 0 0 20px rgba(255, 220, 90, 0.98);  }
       }
       .ret-overlay {
         position: fixed; inset: 0; background: rgba(4, 3, 12, 0.82);
@@ -654,7 +663,7 @@ html, body, #game-root {
       }
       .ret-overlay.hidden { display: none; }
       .ret-modal {
-        width: 100%; max-width: 400px; background: #16132b;
+        width: 100%; max-width: 400px; max-height: 100%; overflow-y: auto; box-sizing: border-box; background: #16132b;
         border: 2px solid #ffc83d; border-radius: 16px; padding: 20px;
         text-align: center; color: #f7f4ff;
         font-family: 'Segoe UI', system-ui, sans-serif;
@@ -674,6 +683,8 @@ html, body, #game-root {
         font-size: 13px; font-weight: 900; cursor: pointer; margin-bottom: 7px;
       }
       .ret-btn-ad { background: linear-gradient(135deg, #c98600, #ffc83d); color: #1a1000; }
+      .ret-btn:disabled { opacity: .55; cursor: default; }
+      #screen-ad-sim { z-index: 300; }
       .ret-btn-ok { background: #2c2654; color: #fff; border: 1px solid rgba(255,255,255,0.2); }
       @media (max-width: 820px) { .ret-dock { bottom: auto; top: 52px; left: 8px; } }
     `;
@@ -692,6 +703,9 @@ html, body, #game-root {
     const modal = document.createElement('div');
     modal.id = 'ret-daily-modal';
     modal.className = 'ret-overlay hidden';
+    modal.setAttribute('role', 'dialog');
+    modal.setAttribute('aria-modal', 'true');
+    modal.setAttribute('aria-label', 'Daily login rewards');
     modal.innerHTML = `
       <div class="ret-modal">
         <h3>📅 7-Day Login Streak</h3>
@@ -709,7 +723,11 @@ html, body, #game-root {
     }
 
     function canClaimDaily() {
-      return data.lastClaimDate !== todayStr;
+      return !data.lastClaimDate || data.lastClaimDate < todayStr();
+    }
+
+    function nextStreakIndex(day = todayStr()) {
+      return data.lastClaimDate === previousDay(day) ? data.streakDay : 0;
     }
 
     function updateDock() {
@@ -735,52 +753,97 @@ html, body, #game-root {
       const dTxt = document.getElementById('ret-daily-txt');
       if (canClaimDaily()) {
         dBtn.classList.add('ready');
-        dTxt.textContent = `DAY ${data.streakDay + 1}!`;
+        dTxt.textContent = `DAY ${nextStreakIndex() + 1}!`;
       } else {
         dBtn.classList.remove('ready');
-        dTxt.textContent = `DAY ${data.streakDay}/7`;
+        dTxt.textContent = `DAY ${data.streakDay || 7}/7`;
       }
     }
 
-    function openDailyModal() {
+    const dailyClaim = document.getElementById('ret-daily-claim');
+    const dailyDouble = document.getElementById('ret-daily-2x');
+    const dailyClose = document.getElementById('ret-daily-close');
+    function renderDaily() {
       const claimable = canClaimDaily();
       const base = cfg.getBaseReward();
-      const curIdx = Math.min(6, data.streakDay);
+      const curIdx = claimable ? nextStreakIndex() : Math.max(0, (data.streakDay || 7) - 1);
       const todayAmt = Math.round(base * DAILY_REWARDS[curIdx]);
-
       document.getElementById('ret-days-grid').innerHTML = DAILY_REWARDS.map((mult, idx) => {
-        const done = idx < data.streakDay || (!claimable && idx === data.streakDay - 1);
+        const done = claimable ? idx < curIdx : idx <= curIdx;
         const isToday = claimable && idx === curIdx;
         const amt = Math.round(base * mult);
         return `<div class="ret-day ${done ? 'done' : ''} ${isToday ? 'today' : ''}">DAY ${idx + 1}<br/>${cfg.symbol}${amt}</div>`;
       }).join('');
-
       document.getElementById('ret-daily-sub').textContent = claimable
         ? `Day ${curIdx + 1} Reward Ready: +${cfg.symbol}${todayAmt} ${cfg.currencyName}!`
-        : `You already claimed today's reward! Come back tomorrow for Day ${Math.min(7, data.streakDay + 1)}.`;
-
-      document.getElementById('ret-daily-2x').style.display = claimable ? 'block' : 'none';
-      document.getElementById('ret-daily-claim').style.display = claimable ? 'block' : 'none';
-      document.getElementById('ret-daily-close').style.display = claimable ? 'none' : 'block';
+        : `Today's reward is already claimed. Come back tomorrow for Day ${data.streakDay + 1}.`;
+      dailyDouble.style.display = claimable ? 'block' : 'none';
+      dailyClaim.style.display = claimable ? 'block' : 'none';
+      dailyClose.style.display = 'block';
+      [dailyDouble, dailyClaim, dailyClose].forEach((btn) => { btn.disabled = !!pending; });
+    }
+    function openDailyModal() {
+      if (gate.blocked || window.GameSDK?.isAdPlaying || (cfg.canOpen && !cfg.canOpen())) return;
+      priorFocus = document.activeElement;
+      wasRunning = !!cfg.isRunning?.();
+      gate.blocked = true;
+      cfg.onPause?.();
+      if (wasRunning) window.GameSDK?.gameplayStop();
+      renderDaily();
       modal.classList.remove('hidden');
-      if (window.GameSDK) window.GameSDK.gameplayStop();
+      (canClaimDaily() ? dailyClaim : dailyClose).focus({ preventScroll: true });
     }
-
-    function finishDaily(mult) {
-      const curIdx = Math.min(6, data.streakDay);
-      const amt = Math.round(cfg.getBaseReward() * DAILY_REWARDS[curIdx] * mult);
-      data.lastClaimDate = todayStr;
-      data.streakDay = (data.streakDay + 1) % 7;
-      save();
-      cfg.grant(amt, `📅 Daily Streak Reward: +${cfg.symbol}${amt} ${cfg.currencyName}!`);
+    function closeDailyModal() {
+      if (!gate.blocked || pending) return;
       modal.classList.add('hidden');
-      updateDock();
-      if (window.GameSDK) window.GameSDK.gameplayStart();
+      gate.blocked = false;
+      if (wasRunning && cfg.isRunning?.()) {
+        cfg.onResume?.();
+        window.GameSDK?.gameplayStart();
+      } else if (priorFocus?.isConnected) priorFocus.focus({ preventScroll: true });
+      wasRunning = false;
+      priorFocus = null;
     }
+    function startDaily(mult) {
+      if (!gate.blocked || pending || !canClaimDaily() || window.GameSDK?.isAdPlaying) return;
+      const day = todayStr();
+      const token = pending = { day, idx: nextStreakIndex(day) };
+      renderDaily();
+      const finish = (rewardMult) => {
+        if (pending !== token) return;
+        pending = null;
+        if (!data.lastClaimDate || data.lastClaimDate < token.day) {
+          const amt = Math.round(cfg.getBaseReward() * DAILY_REWARDS[token.idx] * rewardMult);
+          data.lastClaimDate = token.day;
+          data.streakDay = (token.idx + 1) % 7;
+          save();
+          cfg.grant(amt, `📅 Daily Streak Reward: +${cfg.symbol}${amt} ${cfg.currencyName}!`);
+          window.GameSDK?.happytime();
+        }
+        closeDailyModal();
+        updateDock();
+      };
+      if (mult === 2 && window.GameSDK?.requestRewardedAd) {
+        try { window.GameSDK.requestRewardedAd(() => finish(2), () => finish(1)); }
+        catch (_) { finish(1); }
+      } else finish(1);
+    }
+    document.addEventListener('keydown', (event) => {
+      if (!gate.blocked) return;
+      if (event.key === 'Escape') { event.preventDefault(); event.stopImmediatePropagation(); closeDailyModal(); return; }
+      const buttons = [dailyDouble, dailyClaim, dailyClose].filter((btn) => !btn.disabled && btn.offsetParent !== null);
+      if (event.key === 'Tab') {
+        event.preventDefault(); event.stopImmediatePropagation();
+        if (buttons.length) {
+          const index = buttons.indexOf(document.activeElement);
+          buttons[(index + (event.shiftKey ? -1 : 1) + buttons.length) % buttons.length].focus({ preventScroll: true });
+        }
+      } else if (!modal.contains(event.target)) { event.preventDefault(); event.stopImmediatePropagation(); }
+    }, true);
 
     document.getElementById('ret-chest-btn').addEventListener('click', () => {
       const m = getNextMilestone();
-      if (!m || data.sessionSec < m.sec) return;
+      if (gate.blocked || window.GameSDK?.isAdPlaying || !m || data.sessionSec < m.sec) return;
       data.claimedMilestones[m.id] = true;
       save();
       const amt = Math.round(cfg.getBaseReward() * m.mult);
@@ -790,23 +853,14 @@ html, body, #game-root {
     });
 
     document.getElementById('ret-daily-btn').addEventListener('click', openDailyModal);
-    document.getElementById('ret-daily-close').addEventListener('click', () => {
-      modal.classList.add('hidden');
-      if (window.GameSDK) window.GameSDK.gameplayStart();
-    });
-    document.getElementById('ret-daily-claim').addEventListener('click', () => finishDaily(1));
-    document.getElementById('ret-daily-2x').addEventListener('click', () => {
-      modal.classList.add('hidden');
-      if (window.GameSDK && window.GameSDK.requestRewardedAd) {
-        window.GameSDK.requestRewardedAd(() => finishDaily(2), () => finishDaily(1));
-      } else {
-        finishDaily(2);
-      }
-    });
+    dailyClose.addEventListener('click', closeDailyModal);
+    dailyClaim.addEventListener('click', () => startDaily(1));
+    dailyDouble.addEventListener('click', () => startDaily(2));
 
     // Tick playtime counter every second
     setInterval(() => {
       if (document.hidden) return;
+      if (gate.blocked || window.GameSDK?.isAdPlaying) { updateDock(); return; }
       data.sessionSec += 1;
       if (data.sessionSec % 10 === 0) save();
       updateDock();
@@ -859,7 +913,7 @@ html, body, #game-root {
     { title: 'Slay a Boss',       metric: 'bosses',  target: 1,   reward: 90 }
   ];
 
-  let meta = { coins: 0, heroId: 'vanguard', armory: { hp: 0, dmg: 0, speed: 0, magnet: 0 }, bestKills: 0 };
+  let meta = { muted: false, coins: 0, heroId: 'vanguard', armory: { hp: 0, dmg: 0, speed: 0, magnet: 0 }, bestKills: 0 };
 
   const canvas = document.getElementById('arena');
   const ctx = canvas.getContext('2d');
@@ -893,7 +947,7 @@ html, body, #game-root {
     canvas.focus({ preventScroll: true });
   }
   window.addEventListener('keydown', (e) => {
-    if (run.phase !== 'playing' || e.defaultPrevented || document.hidden) return;
+    if (run.phase !== 'playing' || e.defaultPrevented || document.hidden || window.RetentionGate?.blocked || window.GameSDK.isAdPlaying) return;
     if (e.target !== canvas && e.target !== document.body) return;
     if (e.code === 'Escape') { pauseGame(); return; }
     if (!movementKeys.has(e.code) || e.ctrlKey || e.altKey || e.metaKey || e.shiftKey) return;
@@ -906,7 +960,7 @@ html, body, #game-root {
   canvas.addEventListener('blur', clearInput);
 
   canvas.addEventListener('pointerdown', (e) => {
-    if (run.phase !== 'playing' || pointerActive || !e.isPrimary || (e.pointerType === 'mouse' && e.button !== 0)) return;
+    if (run.phase !== 'playing' || window.RetentionGate?.blocked || window.GameSDK.isAdPlaying || pointerActive || !e.isPrimary || (e.pointerType === 'mouse' && e.button !== 0)) return;
     e.preventDefault();
     canvas.focus({ preventScroll: true });
     pointerActive = true;
@@ -922,7 +976,7 @@ html, body, #game-root {
 
   let run = {
     phase: 'menu', timeLeft: RUN_DURATION, elapsed: 0, kills: 0, coins: 0, endless: false,
-    revived: false, doubledCoins: false, shake: 0,
+    revived: false, doubledCoins: false, settledCoins: 0, awardDelta: 0, adPending: false, lastResult: null, shake: 0,
     miniBossSpawned: false, finalBossSpawned: false,
     hero: HEROES[0], player: null, skills: {},
     enemies: [], bullets: [], gems: [], pickups: [],
@@ -937,6 +991,7 @@ html, body, #game-root {
   function getFireRateMult() { return (1 + (run.skills.haste || 0) * 0.18) * run.hero.frMult * (sessionRuns >= 2 ? 1.2 : 1); }
 
   function startRun() {
+    if (window.RetentionGate?.blocked || window.GameSDK.isAdPlaying || run.adPending) return;
     clearInput();
     sessionRuns++;
     const hero = getHero();
@@ -951,7 +1006,7 @@ html, body, #game-root {
 
     run = {
       phase: 'playing', timeLeft: RUN_DURATION, elapsed: 0, kills: 0, coins: 0, endless: false,
-      revived: false, doubledCoins: false, shake: 0,
+      revived: false, doubledCoins: false, settledCoins: 0, awardDelta: 0, adPending: false, lastResult: null, shake: 0,
       miniBossSpawned: false, finalBossSpawned: false,
       hero,
       player: { x: 0, y: 0, angle: 0, r: 16, hp: maxHp, maxHp, speed, magnet, xp: 0, nextXp: 8, level: 1, invuln: 0 },
@@ -1092,7 +1147,13 @@ html, body, #game-root {
 
   function renderUpgradeChoices() {
     const avail = SKILLS.filter((s) => (run.skills[s.id] || 0) < s.max);
-    const pool = avail.length > 0 ? avail : SKILLS;
+    document.getElementById('btn-ad-reroll').classList.toggle('hidden', avail.length === 0);
+    document.getElementById('btn-ad-reroll').style.display = avail.length ? '' : 'none';
+    if (!avail.length) {
+      document.getElementById('upgrade-choices').innerHTML = '<div class="choice-card" data-skill="bonus"><div class="choice-icon">🪙</div><div><div class="choice-name">MAX BUILD BONUS</div><div class="choice-desc">All skills maxed. Collect 35 coins and continue!</div></div></div>';
+      return;
+    }
+    const pool = avail;
     const picks = [], copy = [...pool];
     while (picks.length < 3 && copy.length > 0) {
       picks.push(copy.splice(Math.floor(Math.random() * copy.length), 1)[0]);
@@ -1112,7 +1173,15 @@ html, body, #game-root {
   }
 
   function pickSkill(id) {
-    run.skills[id] = (run.skills[id] || 0) + 1;
+    if (run.phase !== 'levelup' || run.adPending || window.GameSDK.isAdPlaying || window.RetentionGate?.blocked) return;
+    const skill = SKILLS.find((s) => s.id === id);
+    if (id === 'bonus') {
+      if (SKILLS.some((s) => (run.skills[s.id] || 0) < s.max)) return;
+      run.coins += 35;
+    } else {
+      if (!skill || (run.skills[id] || 0) >= skill.max) return;
+      run.skills[id] = (run.skills[id] || 0) + 1;
+    }
     if (id === 'vitality') { run.player.maxHp += 30; run.player.hp = Math.min(run.player.maxHp, run.player.hp + 40); }
     else if (id === 'magnet') { run.player.magnet *= 1.35; run.player.speed *= 1.1; }
     document.getElementById('screen-levelup').classList.add('hidden');
@@ -1122,13 +1191,17 @@ html, body, #game-root {
   }
 
   function endRun(victory) {
+    if (run.phase !== 'playing') return;
     clearInput();
+    run.lastResult = victory ? 'victory' : 'defeat';
     run.phase = 'gameover';
     window.GameSDK.gameplayStop();
     if (victory) { run.coins += 140; window.SFX.victory(); window.GameSDK.happytime(); }
     else window.SFX.hurt();
 
-    meta.coins += run.coins;
+    run.awardDelta = Math.max(0, run.coins - run.settledCoins);
+    run.settledCoins += run.awardDelta;
+    meta.coins += run.awardDelta;
     meta.bestKills = Math.max(meta.bestKills || 0, run.kills);
     window.GameSDK.save(meta);
 
@@ -1137,15 +1210,15 @@ html, body, #game-root {
     const m = Math.floor(run.elapsed / 60), s = Math.floor(run.elapsed % 60).toString().padStart(2, '0');
     document.getElementById('go-time').textContent = `${m}:${s}`;
     document.getElementById('go-kills').textContent = run.kills;
-    document.getElementById('go-coins').textContent = `+${run.coins}`;
+    document.getElementById('go-coins').textContent = `+${run.awardDelta}`;
     document.getElementById('btn-endless').classList.toggle('hidden', !victory);
     document.getElementById('btn-ad-revive').classList.toggle('hidden', victory || run.revived);
-    document.getElementById('btn-ad-2xcoins').classList.toggle('hidden', run.coins <= 0 || run.doubledCoins);
+    document.getElementById('btn-ad-2xcoins').classList.toggle('hidden', run.awardDelta <= 0 || run.doubledCoins);
     document.getElementById('screen-gameover').classList.remove('hidden');
   }
 
   function pauseGame() {
-    if (run.phase !== 'playing') return;
+    if (run.phase !== 'playing' || window.RetentionGate?.blocked || window.GameSDK.isAdPlaying) return;
     clearInput();
     run.phase = 'paused';
     window.GameSDK.gameplayStop();
@@ -1153,6 +1226,7 @@ html, body, #game-root {
   }
 
   function showMenu() {
+    if (window.RetentionGate?.blocked || window.GameSDK.isAdPlaying || run.adPending) return;
     clearInput();
     run.phase = 'menu';
     window.GameSDK.gameplayStop();
@@ -1195,7 +1269,7 @@ html, body, #game-root {
 
   // --- Update ---
   function update(dt) {
-    if (run.phase !== 'playing' || window.GameSDK.isAdPlaying) return;
+    if (run.phase !== 'playing' || window.GameSDK.isAdPlaying || window.RetentionGate?.blocked) return;
     run.elapsed += dt;
     run.timeLeft = run.endless ? run.elapsed : Math.max(0, RUN_DURATION - run.elapsed);
     if (!run.endless && run.timeLeft <= 0) { endRun(true); return; }
@@ -1426,7 +1500,7 @@ html, body, #game-root {
         } else if (pk.type === 'crate') {
           run.coins += 35;
           window.SFX.victory();
-          showStreak('🎁 SUPPLY CRATE! +35 COINS + FREE LEVEL UP!');
+          showStreak('🎁 SUPPLY CRATE! +35 COINS + FREE SKILL UPGRADE!');
           openLevelUp();
           return;
         }
@@ -1736,6 +1810,8 @@ html, body, #game-root {
   function init() {
     const saved = window.GameSDK.load();
     if (saved) meta = Object.assign(meta, saved);
+    window.SFX.muted = !!meta.muted;
+    document.getElementById('btn-mute').textContent = meta.muted ? '🔇' : '🔊';
     window.GameSDK.init();
     renderHeroes();
     renderArmory();
@@ -1755,6 +1831,7 @@ html, body, #game-root {
     document.getElementById('btn-quit').addEventListener('click', showMenu);
     document.getElementById('btn-pause').addEventListener('click', pauseGame);
     document.getElementById('btn-resume').addEventListener('click', () => {
+      if (run.phase !== 'paused' || window.GameSDK.isAdPlaying || window.RetentionGate?.blocked) return;
       document.getElementById('screen-pause').classList.add('hidden');
       run.phase = 'playing';
       focusGame();
@@ -1762,7 +1839,7 @@ html, body, #game-root {
     });
 
     const muteBtn = document.getElementById('btn-mute');
-    muteBtn.addEventListener('click', (e) => { muteBtn.textContent = window.SFX.toggleMute() ? '🔇' : '🔊'; if (e.detail > 0 && run.phase === 'playing') focusGame(); });
+    muteBtn.addEventListener('click', (e) => { meta.muted = window.SFX.toggleMute(); muteBtn.textContent = meta.muted ? '🔇' : '🔊'; window.GameSDK.save(meta); if (e.detail > 0 && run.phase === 'playing') focusGame(); });
 
     document.getElementById('armory-grid').addEventListener('click', (e) => {
       const card = e.target.closest('[data-arm]');
@@ -1785,10 +1862,19 @@ html, body, #game-root {
     });
 
     document.getElementById('btn-ad-reroll').addEventListener('click', () => {
-      window.GameSDK.requestRewardedAd(() => { window.SFX.levelUp(); renderUpgradeChoices(); });
+      if (run.phase !== 'levelup' || run.adPending || window.GameSDK.isAdPlaying || window.RetentionGate?.blocked || !SKILLS.some((s) => (run.skills[s.id] || 0) < s.max)) return;
+      const pendingRun = run, ticket = {};
+      run.adPending = ticket;
+      const finish = (ok) => {
+        if (run !== pendingRun || run.adPending !== ticket || run.phase !== 'levelup') return;
+        run.adPending = false;
+        if (ok) { window.SFX.levelUp(); renderUpgradeChoices(); }
+      };
+      window.GameSDK.requestRewardedAd(() => finish(true), () => finish(false));
     });
 
     document.getElementById('btn-endless').addEventListener('click', () => {
+      if (run.phase !== 'gameover' || run.lastResult !== 'victory' || run.endless || run.adPending || window.GameSDK.isAdPlaying || window.RetentionGate?.blocked) return;
       run.endless = true;
       run.player.hp = run.player.maxHp;
       run.player.invuln = 2.5;
@@ -1803,7 +1889,12 @@ html, body, #game-root {
     });
 
     document.getElementById('btn-ad-revive').addEventListener('click', () => {
+      if (run.phase !== 'gameover' || run.lastResult !== 'defeat' || run.revived || run.adPending || window.GameSDK.isAdPlaying || window.RetentionGate?.blocked) return;
+      const pendingRun = run, ticket = {};
+      run.adPending = ticket;
       window.GameSDK.requestRewardedAd(() => {
+        if (run !== pendingRun || run.adPending !== ticket || run.phase !== 'gameover' || run.revived) return;
+        run.adPending = false;
         run.revived = true;
         run.player.hp = run.player.maxHp;
         run.player.invuln = 2.2;
@@ -1814,23 +1905,32 @@ html, body, #game-root {
         run.phase = 'playing';
         focusGame();
         window.GameSDK.gameplayStart();
-      });
+      }, () => { if (run === pendingRun && run.adPending === ticket) run.adPending = false; });
     });
 
     document.getElementById('btn-ad-2xcoins').addEventListener('click', () => {
+      if (run.phase !== 'gameover' || run.doubledCoins || run.awardDelta <= 0 || run.adPending || window.GameSDK.isAdPlaying || window.RetentionGate?.blocked) return;
+      const pendingRun = run, extra = run.awardDelta, ticket = {};
+      run.adPending = ticket;
       window.GameSDK.requestRewardedAd(() => {
+        if (run !== pendingRun || run.adPending !== ticket || run.phase !== 'gameover' || run.doubledCoins) return;
+        run.adPending = false;
         run.doubledCoins = true;
-        meta.coins += run.coins;
+        meta.coins += extra;
         window.GameSDK.save(meta);
-        document.getElementById('go-coins').textContent = `+${run.coins * 2} (2x!)`;
+        document.getElementById('go-coins').textContent = `+${extra * 2} (2x!)`;
         document.getElementById('btn-ad-2xcoins').classList.add('hidden');
         window.SFX.victory();
-      });
+      }, () => { if (run === pendingRun && run.adPending === ticket) run.adPending = false; });
     });
 
     if (window.initRetentionModule) {
       window.initRetentionModule({
         gameId: 'neon_slayer',
+        canOpen: () => run.phase === 'playing' && !run.adPending,
+        isRunning: () => run.phase === 'playing',
+        onPause: clearInput,
+        onResume: focusGame,
         currencyName: 'Coins',
         symbol: '🪙',
         getBaseReward: () => 50,

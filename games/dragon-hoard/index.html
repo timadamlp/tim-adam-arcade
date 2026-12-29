@@ -1150,18 +1150,21 @@ html, body {
       const prevMuted = window.AudioFX ? window.AudioFX.muted : false;
       if (window.AudioFX) window.AudioFX.setTempMute(true);
 
+      let finished = false;
       const finish = (granted) => {
+        if (finished) return;
+        finished = true;
         this.isAdPlaying = false;
         if (window.AudioFX) window.AudioFX.setTempMute(false, prevMuted);
         if (granted && typeof onReward === 'function') onReward();
         else if (!granted && typeof onCancel === 'function') onCancel();
-        this.gameplayStart();
+        if (!document.querySelector('.modal-overlay:not(.hidden), .ret-overlay:not(.hidden)')) this.gameplayStart();
       };
 
       if (this.isCrazyGames && window.CrazyGames && window.CrazyGames.SDK) {
         try {
           window.CrazyGames.SDK.ad.requestAd('rewarded', {
-            adStarted: () => { if (window.AudioFX) window.AudioFX.setTempMute(true); },
+            adStarted: () => { if (!finished && window.AudioFX) window.AudioFX.setTempMute(true); },
             adFinished: () => finish(true),
             adError: () => finish(false)
           });
@@ -2281,11 +2284,11 @@ window.GameData = {
 
   window.initRetentionModule = function (cfg) {
     const key = 'retention_' + cfg.gameId;
-    const todayStr = new Date().toISOString().slice(0, 10);
+    const todayUTC = () => new Date().toISOString().slice(0, 10);
 
     let data = {
       lastClaimDate: '',
-      streakDay: 0, // 0..6
+      streakDay: 0, // completed days in current cycle, 0..7
       sessionSec: 0,
       claimedMilestones: {}
     };
@@ -2294,7 +2297,20 @@ window.GameData = {
       if (raw) Object.assign(data, JSON.parse(raw));
     } catch (_) {}
 
+    // Legacy saves stored 0 after day 7; preserve the completed cycle.
+    if (data.lastClaimDate && data.streakDay === 0) data.streakDay = 7;
+    function syncDaily() {
+      try {
+        const stored = JSON.parse(localStorage.getItem(key) || '{}');
+        if (stored.lastClaimDate && stored.lastClaimDate >= data.lastClaimDate) {
+          data.lastClaimDate = stored.lastClaimDate;
+          data.streakDay = stored.streakDay || 7;
+        }
+      } catch (_) {}
+    }
+
     function save() {
+      syncDaily();
       try { localStorage.setItem(key, JSON.stringify(data)); } catch (_) {}
     }
 
@@ -2334,6 +2350,7 @@ window.GameData = {
       .ret-modal {
         width: 100%; max-width: 400px; background: #16132b;
         border: 2px solid #ffc83d; border-radius: 16px; padding: 20px;
+        max-height: calc(100dvh - 28px); overflow-y: auto;
         text-align: center; color: #f7f4ff;
         font-family: 'Segoe UI', system-ui, sans-serif;
         box-shadow: 0 20px 50px rgba(0,0,0,0.75);
@@ -2353,6 +2370,11 @@ window.GameData = {
       }
       .ret-btn-ad { background: linear-gradient(135deg, #c98600, #ffc83d); color: #1a1000; }
       .ret-btn-ok { background: #2c2654; color: #fff; border: 1px solid rgba(255,255,255,0.2); }
+      @media (max-height: 380px) {
+        .ret-modal { padding: 10px 14px; }
+        .ret-modal p, .ret-days { margin-bottom: 7px; }
+        .ret-btn { padding: 7px; margin-bottom: 4px; }
+      }
       @media (max-width: 820px) { .ret-dock { bottom: auto; top: 52px; left: 8px; } }
       @media (max-height: 520px) { .ret-dock { top: 152px; left: 14px; bottom: auto; transform: none; gap: 4px; } .ret-pill { padding: 2px 7px; font-size: 9px; } }
       @media (max-height: 380px) { .ret-dock { top: 148px; left: 12px; } }
@@ -2372,6 +2394,11 @@ window.GameData = {
     const modal = document.createElement('div');
     modal.id = 'ret-daily-modal';
     modal.className = 'ret-overlay hidden';
+    modal.setAttribute('role', 'dialog');
+    modal.setAttribute('aria-modal', 'true');
+    modal.setAttribute('aria-label', '7-Day Login Streak');
+    let dailyPending = false;
+    let previousFocus = null;
     modal.innerHTML = `
       <div class="ret-modal">
         <h3>📅 7-Day Login Streak</h3>
@@ -2379,7 +2406,7 @@ window.GameData = {
         <div id="ret-days-grid" class="ret-days"></div>
         <button id="ret-daily-2x" class="ret-btn ret-btn-ad">▶ AD · Claim 2x Today's Reward!</button>
         <button id="ret-daily-claim" class="ret-btn ret-btn-ok">Claim Normal Reward</button>
-        <button id="ret-daily-close" class="ret-btn ret-btn-ok" style="display:none;">Close</button>
+        <button id="ret-daily-close" class="ret-btn ret-btn-ok">Close</button>
       </div>
     `;
     document.body.appendChild(modal);
@@ -2388,8 +2415,21 @@ window.GameData = {
       return MILESTONES.find((m) => !data.claimedMilestones[m.id]) || null;
     }
 
-    function canClaimDaily() {
-      return data.lastClaimDate !== todayStr;
+    function canClaimDaily(day = todayUTC()) {
+      syncDaily();
+      return day <= todayUTC() && (!data.lastClaimDate || data.lastClaimDate < day);
+    }
+
+    function completedDays(day) {
+      syncDaily();
+      if (!data.lastClaimDate) return 0;
+      const yesterday = new Date(Date.parse(day + 'T00:00:00Z') - 86400000).toISOString().slice(0, 10);
+      return data.lastClaimDate >= yesterday ? Math.max(0, Math.min(7, data.streakDay)) : 0;
+    }
+
+    function nextDay(day) {
+      const completed = completedDays(day);
+      return completed >= 7 ? 1 : completed + 1;
     }
 
     function updateDock() {
@@ -2413,23 +2453,43 @@ window.GameData = {
 
       const dBtn = document.getElementById('ret-daily-btn');
       const dTxt = document.getElementById('ret-daily-txt');
-      if (canClaimDaily()) {
+      const day = todayUTC();
+      if (canClaimDaily(day)) {
         dBtn.classList.add('ready');
-        dTxt.textContent = `DAY ${data.streakDay + 1}!`;
+        dTxt.textContent = `DAY ${nextDay(day)}!`;
       } else {
         dBtn.classList.remove('ready');
-        dTxt.textContent = `DAY ${data.streakDay}/7`;
+        dTxt.textContent = `DAY ${completedDays(day)}/7`;
+      }
+    }
+
+    let offer = null;
+    const blocked = [];
+    function setBackgroundBlocked(value) {
+      if (value) {
+        blocked.length = 0;
+        for (const el of [document.getElementById('app'), dock, ...document.querySelectorAll('.modal-overlay:not(#modal-ad-sim)')]) {
+          if (el && !el.inert) { el.inert = true; blocked.push(el); }
+        }
+      } else {
+        for (const el of blocked) el.inert = false;
+        blocked.length = 0;
       }
     }
 
     function openDailyModal() {
-      const claimable = canClaimDaily();
+      if (dailyPending || !modal.classList.contains('hidden') || window.GameSDK?.isAdPlaying) return;
+      if (document.querySelector('.modal-overlay:not(.hidden)')) return;
+      const day = todayUTC();
+      const claimable = canClaimDaily(day);
       const base = cfg.getBaseReward();
-      const curIdx = Math.min(6, data.streakDay);
+      const completed = completedDays(day);
+      const curIdx = nextDay(day) - 1;
       const todayAmt = Math.round(base * DAILY_REWARDS[curIdx]);
+      offer = {day, dayNumber: curIdx + 1, amount: todayAmt};
 
       document.getElementById('ret-days-grid').innerHTML = DAILY_REWARDS.map((mult, idx) => {
-        const done = idx < data.streakDay || (!claimable && idx === data.streakDay - 1);
+        const done = idx < (claimable && completed === 7 ? 0 : completed);
         const isToday = claimable && idx === curIdx;
         const amt = Math.round(base * mult);
         return `<div class="ret-day ${done ? 'done' : ''} ${isToday ? 'today' : ''}">DAY ${idx + 1}<br/>${cfg.symbol}${amt}</div>`;
@@ -2437,30 +2497,45 @@ window.GameData = {
 
       document.getElementById('ret-daily-sub').textContent = claimable
         ? `Day ${curIdx + 1} Reward Ready: +${cfg.symbol}${todayAmt} ${cfg.currencyName}!`
-        : `You already claimed today's reward! Come back tomorrow for Day ${Math.min(7, data.streakDay + 1)}.`;
+        : `You already claimed today's reward! Come back tomorrow for Day ${nextDay(day)}.`;
 
       document.getElementById('ret-daily-2x').style.display = claimable ? 'block' : 'none';
       document.getElementById('ret-daily-claim').style.display = claimable ? 'block' : 'none';
-      document.getElementById('ret-daily-close').style.display = claimable ? 'none' : 'block';
+      previousFocus = document.activeElement;
       modal.classList.remove('hidden');
+      setBackgroundBlocked(true);
+      document.getElementById('ret-daily-close').focus({ preventScroll: true });
       if (window.GameSDK) window.GameSDK.gameplayStop();
     }
 
-    function finishDaily(mult) {
-      const curIdx = Math.min(6, data.streakDay);
-      const amt = Math.round(cfg.getBaseReward() * DAILY_REWARDS[curIdx] * mult);
-      data.lastClaimDate = todayStr;
-      data.streakDay = (data.streakDay + 1) % 7;
-      save();
-      cfg.grant(amt, `📅 Daily Streak Reward: +${cfg.symbol}${amt} ${cfg.currencyName}!`);
+    function closeDailyModal() {
+      const wasPending = dailyPending;
       modal.classList.add('hidden');
+      dailyPending = false;
+      offer = null;
+      setBackgroundBlocked(false);
+      if (previousFocus && previousFocus.isConnected) previousFocus.focus({ preventScroll: true });
+      previousFocus = null;
+      // SDK owns resuming after a rewarded request; normal dismiss resumes here.
+      if (window.GameSDK && !wasPending) window.GameSDK.gameplayStart();
+    }
+
+    function finishDaily(mult, request) {
+      if (!request || request !== offer) return;
+      if (!canClaimDaily(request.day)) { closeDailyModal(); updateDock(); return; }
+      const amt = request.amount * mult;
+      data.lastClaimDate = request.day;
+      data.streakDay = request.dayNumber;
+      save();
+      offer = null; // consume before granting; stale callbacks are no-ops
+      cfg.grant(amt, `📅 Daily Streak Reward: +${cfg.symbol}${amt} ${cfg.currencyName}!`);
       updateDock();
-      if (window.GameSDK) window.GameSDK.gameplayStart();
+      closeDailyModal();
     }
 
     document.getElementById('ret-chest-btn').addEventListener('click', () => {
       const m = getNextMilestone();
-      if (!m || data.sessionSec < m.sec) return;
+      if (dailyPending || !modal.classList.contains('hidden') || window.GameSDK?.isAdPlaying || !m || data.sessionSec < m.sec) return;
       data.claimedMilestones[m.id] = true;
       save();
       const amt = Math.round(cfg.getBaseReward() * m.mult);
@@ -2471,16 +2546,30 @@ window.GameData = {
 
     document.getElementById('ret-daily-btn').addEventListener('click', openDailyModal);
     document.getElementById('ret-daily-close').addEventListener('click', () => {
-      modal.classList.add('hidden');
-      if (window.GameSDK) window.GameSDK.gameplayStart();
+      if (!dailyPending && !modal.classList.contains('hidden')) closeDailyModal();
     });
-    document.getElementById('ret-daily-claim').addEventListener('click', () => finishDaily(1));
+    modal.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape' && !dailyPending) { e.preventDefault(); closeDailyModal(); }
+      if (e.key === 'Tab') {
+        const buttons = Array.from(modal.querySelectorAll('button')).filter(b => b.offsetParent !== null);
+        if (!buttons.length) return;
+        const first = buttons[0], last = buttons[buttons.length - 1];
+        if (e.shiftKey && document.activeElement === first) { e.preventDefault(); last.focus(); }
+        else if (!e.shiftKey && document.activeElement === last) { e.preventDefault(); first.focus(); }
+      }
+    });
+    document.getElementById('ret-daily-claim').addEventListener('click', () => {
+      if (!dailyPending && !modal.classList.contains('hidden')) finishDaily(1, offer);
+    });
     document.getElementById('ret-daily-2x').addEventListener('click', () => {
+      if (dailyPending || modal.classList.contains('hidden') || window.GameSDK?.isAdPlaying || !offer || !canClaimDaily(offer.day)) return;
+      const request = offer;
+      dailyPending = true;
       modal.classList.add('hidden');
       if (window.GameSDK && window.GameSDK.requestRewardedAd) {
-        window.GameSDK.requestRewardedAd(() => finishDaily(2), () => finishDaily(1));
+        window.GameSDK.requestRewardedAd(() => finishDaily(2, request), () => finishDaily(1, request));
       } else {
-        finishDaily(2);
+        finishDaily(2, request);
       }
     });
 
@@ -2796,6 +2885,8 @@ window.GameData = {
   }
 
   function handleCanvasTap(clientX, clientY) {
+    if (window.GameSDK.isAdPlaying || document.getElementById('app').inert ||
+        document.querySelector('.modal-overlay:not(.hidden), .ret-overlay:not(.hidden)')) return;
     const rect = renderer.canvas.getBoundingClientRect();
     const x = clientX - rect.left;
     const y = clientY - rect.top;
@@ -2941,6 +3032,7 @@ window.GameData = {
     state.lastSavedAt = Date.now();
     window.GameSDK.saveData({
       gold: state.gold,
+      muted: window.AudioFX.muted,
       lifetimeGold: state.lifetimeGold,
       runGold: state.runGold,
       totalClicks: state.totalClicks,
@@ -2966,6 +3058,7 @@ window.GameData = {
   function loadGame() {
     const saved = window.GameSDK.loadData();
     if (!saved) { setupStage(1); return; }
+    window.AudioFX.muted = saved.muted === true;
     Object.assign(state, {
       gold: saved.gold || 0,
       lifetimeGold: saved.lifetimeGold || 0,
@@ -3235,7 +3328,7 @@ window.GameData = {
     const dt = Math.min(0.1, (now - lastFrame) / 1000);
     lastFrame = now;
 
-    if (!window.GameSDK.isAdPlaying) {
+    if (!window.GameSDK.isAdPlaying && !document.getElementById('app').inert) {
       const gps = getTotalGps();
       if (gps > 0) {
         addGold(gps * dt);
@@ -3326,6 +3419,8 @@ window.GameData = {
     document.addEventListener('focusin', releaseSpace);
     window.addEventListener('keydown', (e) => {
       if (e.code === 'Space' && !e.defaultPrevented && !document.hidden &&
+          !window.GameSDK.isAdPlaying && !document.getElementById('app').inert &&
+          !document.querySelector('.modal-overlay:not(.hidden), .ret-overlay:not(.hidden)') &&
           (e.target === canvas || e.target === document.body) && !e.target.isContentEditable) {
         e.preventDefault();
         // Ignore repeats after focus returns until a fresh press.
@@ -3402,9 +3497,11 @@ window.GameData = {
     document.getElementById('btn-ascend').addEventListener('click', doAscend);
 
     const muteBtn = document.getElementById('btn-mute');
+    muteBtn.textContent = window.AudioFX.muted ? '🔇' : '🔊';
     muteBtn.addEventListener('click', () => {
       const muted = window.AudioFX.toggleMute();
       muteBtn.textContent = muted ? '🔇' : '🔊';
+      saveGame(false);
     });
     document.getElementById('btn-save').addEventListener('click', () => saveGame(true));
 
@@ -3433,14 +3530,17 @@ window.GameData = {
     });
 
     document.getElementById('btn-offline-claim').addEventListener('click', () => {
+      if (window.GameSDK.isAdPlaying || pendingOfflineGold <= 0 || document.getElementById('modal-offline').classList.contains('hidden')) return;
       addGold(pendingOfflineGold);
       pendingOfflineGold = 0;
       document.getElementById('modal-offline').classList.add('hidden');
       window.AudioFX.buy();
       window.GameSDK.gameplayStart();
       renderAllUI();
+      saveGame(false);
     });
     document.getElementById('btn-offline-2x').addEventListener('click', () => {
+      if (window.GameSDK.isAdPlaying || pendingOfflineGold <= 0 || document.getElementById('modal-offline').classList.contains('hidden')) return;
       const doubled = pendingOfflineGold * 2;
       document.getElementById('modal-offline').classList.add('hidden');
       window.GameSDK.requestRewardedAd(() => {
@@ -3449,10 +3549,12 @@ window.GameData = {
         window.AudioFX.evolve();
         showToast(`💰 Claimed 2x Offline Gold: +${formatNum(doubled)}!`);
         renderAllUI();
+        saveGame(false);
       }, () => {
         addGold(pendingOfflineGold);
         pendingOfflineGold = 0;
         renderAllUI();
+        saveGame(false);
       });
     });
 

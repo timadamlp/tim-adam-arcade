@@ -102,6 +102,7 @@ html, body, #app {
 #speech-text { font-size: 15px; line-height: 1.5; color: #fff; font-weight: 600; }
 .scan-hint { padding: 7px 10px; border-radius: 8px; background: rgba(56, 189, 248, 0.14); border: 1px solid var(--cyan); color: var(--cyan); font-size: 12px; font-weight: 800; }
 .scan-hint.hidden { display: none; }
+.ev-card.selected-clue { outline:2px solid var(--cyan); outline-offset:-2px; }
 
 .speech-actions { display: flex; gap: 8px; flex-wrap: wrap; }
 .callout-btn {
@@ -365,13 +366,14 @@ html, body, #app {
       <div class="tag-pill">V2.0 CASE ARCHIVE · 8 NOIR CASES</div>
       <h2>TRUTH PROTOCOL</h2>
       <p class="modal-sub">
-        Compare every suspect's answers against the <strong>Hard Evidence</strong> and watch their <strong>Live Polygraph ECG</strong> for spikes. Ask at least two questions and review at least one clue before deciding.<br/>
+        Compare every suspect's answers against the <strong>Hard Evidence</strong> and watch their <strong>Live Polygraph ECG</strong> for spikes. Ask at least two questions and review one clue before deciding. Select a matching clue to challenge a statement (two challenges per case attempt).<br/>
         Climb Detective Ranks from <strong>Rookie</strong> to <strong>Master Profiler</strong> across all 8 cases!<br/>First clear earns Rep and streak; replays are for practice.
       </p>
       <div class="stats-row">
         <span>Rank: <strong id="menu-rank">ROOKIE</strong></span>
         <span>Cases Solved: <strong id="menu-solved">0/8</strong></span>
         <span>Detective Rep: <strong id="menu-rep">⭐ 0</strong></span>
+        <button id="ret-menu-daily" type="button" class="ret-pill" title="7-Day Daily Rewards">📅 Daily</button>
       </div>
       <p id="progress-migration-note" class="modal-sub hidden">Some past completions could not be verified; the archive shows confirmed cases. Revisit missing cases to restore your rank.</p>
       <div id="case-selector" style="display:grid;grid-template-columns:repeat(4,1fr);gap:5px;margin-bottom:10px;"></div>
@@ -418,7 +420,7 @@ html, body, #app {
   const SAVE_KEY = 'truth_protocol_detective_v1';
 
   const SDK = {
-    isCrazyGames: false, initialized: false, isAdPlaying: false,
+    isCrazyGames: false, initialized: false, isAdPlaying: false, gameplayActive: false, _reportedPlaying: false,
 
     async init() {
       try {
@@ -426,6 +428,7 @@ html, body, #app {
           await window.CrazyGames.SDK.init();
           this.isCrazyGames = (window.CrazyGames.SDK.environment === 'crazygames');
           this.initialized = true;
+          this.syncGameplay();
           if (window.CrazyGames.SDK.game?.settings?.muteAudio && window.SFX) window.SFX.setPlatformMute(true);
           if (window.CrazyGames.SDK.game?.addSettingsChangeListener) {
             window.CrazyGames.SDK.game.addSettingsChangeListener((s) => {
@@ -436,28 +439,53 @@ html, body, #app {
       } catch (_) { this.isCrazyGames = false; }
     },
 
-    gameplayStart() { if (this.initialized) try { window.CrazyGames.SDK.game.gameplayStart(); } catch (_) {} },
-    gameplayStop()  { if (this.initialized) try { window.CrazyGames.SDK.game.gameplayStop(); } catch (_) {} },
+    syncGameplay() {
+      const active = this.gameplayActive && !this.isAdPlaying;
+      if (!this.initialized || active === this._reportedPlaying) return;
+      try {
+        if (active) window.CrazyGames.SDK.game.gameplayStart();
+        else window.CrazyGames.SDK.game.gameplayStop();
+        this._reportedPlaying = active;
+      } catch (_) {}
+    },
+    gameplayStart() { this.gameplayActive = true; this.syncGameplay(); },
+    gameplayStop() { this.gameplayActive = false; this.syncGameplay(); },
     happytime()     { if (this.initialized) try { window.CrazyGames.SDK.game.happytime(); } catch (_) {} },
 
     requestRewardedAd(onReward, onCancel) {
-      if (this.isAdPlaying) return;
+      if (this.isAdPlaying) return false;
       this.isAdPlaying = true;
-      this.gameplayStop();
-      const prevMuted = window.SFX ? window.SFX.muted : false;
+      this.syncGameplay();
+      const sim = document.getElementById('modal-ad-sim');
+      const frozen = Array.from(document.body.children)
+        .filter(el => el !== sim && el.tagName !== 'SCRIPT')
+        .map(el => [el, el.inert]);
+      const focusBefore = document.activeElement;
+      frozen.forEach(([el]) => { el.inert = true; });
       if (window.SFX) window.SFX.setTempMute(true);
-
+      let settled = false;
       const finish = (ok) => {
+        if (settled) return;
+        settled = true;
         this.isAdPlaying = false;
-        if (window.SFX) window.SFX.setTempMute(false, prevMuted);
-        if (ok && onReward) onReward();
-        else if (!ok && onCancel) onCancel();
+        frozen.forEach(([el, inert]) => { el.inert = inert; });
+        if (window.SFX) window.SFX.setTempMute(false);
+        try {
+          if (ok && onReward) onReward();
+          else if (!ok && onCancel) onCancel();
+        } finally {
+          this.syncGameplay();
+          if (document.activeElement === document.body && focusBefore?.isConnected &&
+              focusBefore.getClientRects().length && !focusBefore.closest('[inert]')) {
+            focusBefore.focus({ preventScroll: true });
+          }
+        }
       };
 
       if (this.isCrazyGames && window.CrazyGames?.SDK) {
         try {
           window.CrazyGames.SDK.ad.requestAd('rewarded', {
-            adStarted: () => { if (window.SFX) window.SFX.setTempMute(true); },
+            adStarted: () => { if (!settled && window.SFX) window.SFX.setTempMute(true); },
             adFinished: () => finish(true),
             adError: () => finish(false)
           });
@@ -563,7 +591,9 @@ html, body, #app {
 
   window.initRetentionModule = function (cfg) {
     const key = 'retention_' + cfg.gameId;
-    const todayStr = new Date().toISOString().slice(0, 10);
+    const utcDay = (d = new Date()) => d.toISOString().slice(0, 10);
+    const dayNumber = day => Date.parse(day + 'T00:00:00Z') / 86400000;
+    let dailyPending = false, dailyOpen = false, resumeGameplay = false, frozen = [], previousFocus = null;
 
     let data = {
       lastClaimDate: '',
@@ -604,8 +634,8 @@ html, body, #app {
         animation: retPulse 0.8s infinite alternate;
       }
       @keyframes retPulse {
-        from { box-shadow: 0 0 8px rgba(255, 200, 61, 0.6); transform: scale(1); }
-        to   { box-shadow: 0 0 20px rgba(255, 220, 90, 0.98); transform: scale(1.05); }
+        from { box-shadow: 0 0 8px rgba(255, 200, 61, 0.6); }
+        to   { box-shadow: 0 0 20px rgba(255, 220, 90, 0.98); }
       }
       .ret-overlay {
         position: fixed; inset: 0; background: rgba(4, 3, 12, 0.82);
@@ -613,6 +643,15 @@ html, body, #app {
         justify-content: center; z-index: 250; padding: 14px;
       }
       .ret-overlay.hidden { display: none; }
+      body:has(.modal-overlay:not(.hidden)) .ret-dock { display:none; }
+      #ret-menu-daily { flex-shrink:0; font-size:10px; padding:3px 7px; align-self:center; }
+      .ret-overlay .ret-modal { max-height:calc(100dvh - 24px); overflow:auto; }
+      @media (max-height:390px) {
+        .ret-overlay .ret-modal { padding:10px; }
+        .ret-overlay .ret-days { margin-bottom:6px; gap:4px; }
+        .ret-overlay .ret-day { padding:4px; }
+        .ret-overlay .ret-btn { padding:7px; margin-bottom:4px; }
+      }
       .ret-modal {
         width: 100%; max-width: 400px; background: #16132b;
         border: 2px solid #ffc83d; border-radius: 16px; padding: 20px;
@@ -652,6 +691,9 @@ html, body, #app {
     // Daily Modal
     const modal = document.createElement('div');
     modal.id = 'ret-daily-modal';
+    modal.setAttribute('role','dialog');
+    modal.setAttribute('aria-modal','true');
+    modal.setAttribute('aria-label','Daily rewards');
     modal.className = 'ret-overlay hidden';
     modal.innerHTML = `
       <div class="ret-modal">
@@ -669,11 +711,35 @@ html, body, #app {
       return MILESTONES.find((m) => !data.claimedMilestones[m.id]) || null;
     }
 
+    function refreshClaims() {
+      try {
+        const old = JSON.parse(localStorage.getItem(key) || '{}');
+        if (old.lastClaimDate && old.lastClaimDate >= data.lastClaimDate) {
+          data.lastClaimDate = old.lastClaimDate;
+          data.streakDay = Number.isInteger(old.streakDay) && old.streakDay >= 0 && old.streakDay <= 6 ? old.streakDay : 0;
+        }
+        data.claimedMilestones = { ...data.claimedMilestones, ...(old.claimedMilestones || {}) };
+        data.sessionSec = Math.max(data.sessionSec, Number(old.sessionSec) || 0);
+      } catch (_) {}
+    }
     function canClaimDaily() {
-      return data.lastClaimDate !== todayStr;
+      return !data.lastClaimDate || utcDay() > data.lastClaimDate;
+    }
+    function nextDailyIndex() {
+      return dayNumber(utcDay()) - dayNumber(data.lastClaimDate) === 1 ? data.streakDay : 0;
+    }
+    function closeDaily() {
+      if (!dailyOpen) return;
+      dailyOpen = false;
+      modal.classList.add('hidden');
+      frozen.forEach(([el, inert]) => { el.inert = inert; });
+      frozen = [];
+      if (resumeGameplay) window.GameSDK.gameplayStart();
+      if (previousFocus?.isConnected && previousFocus.getClientRects().length) previousFocus.focus({preventScroll:true});
     }
 
     function updateDock() {
+      refreshClaims();
       const m = getNextMilestone();
       const cBtn = document.getElementById('ret-chest-btn');
       const cTxt = document.getElementById('ret-chest-txt');
@@ -696,21 +762,36 @@ html, body, #app {
       const dTxt = document.getElementById('ret-daily-txt');
       if (canClaimDaily()) {
         dBtn.classList.add('ready');
-        dTxt.textContent = `DAY ${data.streakDay + 1}!`;
+        dTxt.textContent = `DAY ${nextDailyIndex() + 1}!`;
       } else {
         dBtn.classList.remove('ready');
-        dTxt.textContent = `DAY ${data.streakDay}/7`;
+        dTxt.textContent = `DAY ${data.streakDay || 7}/7`;
       }
+      const menuDaily = document.getElementById('ret-menu-daily');
+      menuDaily.textContent = '📅 ' + dTxt.textContent;
+      menuDaily.classList.toggle('ready', canClaimDaily());
     }
 
     function openDailyModal() {
+      if (dailyPending || window.GameSDK.isAdPlaying) return;
+      if (!dailyOpen) {
+        dailyOpen = true;
+        previousFocus = document.activeElement;
+        resumeGameplay = window.GameSDK.gameplayActive;
+        window.GameSDK.gameplayStop();
+        frozen = Array.from(document.body.children).filter(el => el !== modal && el.tagName !== 'SCRIPT')
+          .map(el => [el, el.inert]);
+        frozen.forEach(([el]) => { el.inert = true; });
+        dock.inert = true;
+      }
+      refreshClaims();
       const claimable = canClaimDaily();
       const base = cfg.getBaseReward();
-      const curIdx = Math.min(6, data.streakDay);
+      const curIdx = claimable ? nextDailyIndex() : (data.streakDay + 6) % 7;
       const todayAmt = Math.round(base * DAILY_REWARDS[curIdx]);
 
       document.getElementById('ret-days-grid').innerHTML = DAILY_REWARDS.map((mult, idx) => {
-        const done = idx < data.streakDay || (!claimable && idx === data.streakDay - 1);
+        const done = claimable ? idx < curIdx : idx <= curIdx;
         const isToday = claimable && idx === curIdx;
         const amt = Math.round(base * mult);
         return `<div class="ret-day ${done ? 'done' : ''} ${isToday ? 'today' : ''}">DAY ${idx + 1}<br/>${cfg.symbol}${amt}</div>`;
@@ -718,28 +799,32 @@ html, body, #app {
 
       document.getElementById('ret-daily-sub').textContent = claimable
         ? `Day ${curIdx + 1} Reward Ready: +${cfg.symbol}${todayAmt} ${cfg.currencyName}!`
-        : `You already claimed today's reward! Come back tomorrow for Day ${Math.min(7, data.streakDay + 1)}.`;
+        : `You already claimed today's reward! Come back tomorrow for Day ${data.streakDay + 1}.`;
 
       document.getElementById('ret-daily-2x').style.display = claimable ? 'block' : 'none';
       document.getElementById('ret-daily-claim').style.display = claimable ? 'block' : 'none';
-      document.getElementById('ret-daily-close').style.display = claimable ? 'none' : 'block';
+      document.getElementById('ret-daily-close').style.display = 'block';
       modal.classList.remove('hidden');
-      if (window.GameSDK) window.GameSDK.gameplayStop();
+      document.getElementById(claimable ? 'ret-daily-claim' : 'ret-daily-close').focus({preventScroll:true});
     }
 
     function finishDaily(mult) {
-      const curIdx = Math.min(6, data.streakDay);
+      if (!dailyOpen) return;
+      refreshClaims();
+      if (!canClaimDaily()) { closeDaily(); updateDock(); return; }
+      const curIdx = nextDailyIndex();
       const amt = Math.round(cfg.getBaseReward() * DAILY_REWARDS[curIdx] * mult);
-      data.lastClaimDate = todayStr;
-      data.streakDay = (data.streakDay + 1) % 7;
+      data.lastClaimDate = utcDay();
+      data.streakDay = (curIdx + 1) % 7;
       save();
       cfg.grant(amt, `📅 Daily Streak Reward: +${cfg.symbol}${amt} ${cfg.currencyName}!`);
-      modal.classList.add('hidden');
+      closeDaily();
       updateDock();
-      if (window.GameSDK) window.GameSDK.gameplayStart();
     }
 
     document.getElementById('ret-chest-btn').addEventListener('click', () => {
+      if (dailyOpen || window.GameSDK.isAdPlaying) return;
+      refreshClaims();
       const m = getNextMilestone();
       if (!m || data.sessionSec < m.sec) return;
       data.claimedMilestones[m.id] = true;
@@ -751,25 +836,36 @@ html, body, #app {
     });
 
     document.getElementById('ret-daily-btn').addEventListener('click', openDailyModal);
-    document.getElementById('ret-daily-close').addEventListener('click', () => {
-      modal.classList.add('hidden');
-      if (window.GameSDK) window.GameSDK.gameplayStart();
+    document.getElementById('ret-menu-daily').addEventListener('click', openDailyModal);
+    document.getElementById('ret-daily-close').addEventListener('click', () => { if (!dailyPending) closeDaily(); });
+    document.getElementById('ret-daily-claim').addEventListener('click', () => {
+      if (!dailyPending) finishDaily(1);
     });
-    document.getElementById('ret-daily-claim').addEventListener('click', () => finishDaily(1));
     document.getElementById('ret-daily-2x').addEventListener('click', () => {
+      refreshClaims();
+      if (!dailyOpen || dailyPending || !canClaimDaily() || window.GameSDK.isAdPlaying) return;
+      dailyPending = true;
       modal.classList.add('hidden');
-      if (window.GameSDK && window.GameSDK.requestRewardedAd) {
-        window.GameSDK.requestRewardedAd(() => finishDaily(2), () => finishDaily(1));
-      } else {
+      const sim = document.getElementById('modal-ad-sim');
+      if (sim) sim.inert = false;
+      window.GameSDK.requestRewardedAd(() => {
+        if (!dailyPending) return;
+        dailyPending = false;
         finishDaily(2);
-      }
+      }, () => {
+        if (!dailyPending) return;
+        dailyPending = false;
+        openDailyModal();
+        document.getElementById('ret-daily-sub').textContent = 'Ad unavailable. Try again or claim the normal reward.';
+      });
     });
 
     // Tick playtime counter every second
     setInterval(() => {
       if (document.hidden) return;
-      data.sessionSec += 1;
-      if (data.sessionSec % 10 === 0) save();
+      refreshClaims();
+      if (window.GameSDK.gameplayActive && !window.GameSDK.isAdPlaying && !dailyOpen) data.sessionSec += 1;
+      if (window.GameSDK.gameplayActive && !dailyOpen && data.sessionSec % 10 === 0) save();
       updateDock();
     }, 1000);
 
@@ -921,6 +1017,8 @@ html, body, #app {
     }
   ];
 
+  // Candidate evidence for each question, selected by factual topic rather than answer.
+  const QUESTION_CLUES = [[1,2,0],[0,1,2],[1,0,2],[1,0,2],[2,1,0],[1,2,0],[0,1,2],[1,0,2]];
   const UPGRADES = [
     { id: 'sens', name: 'Polygraph Amp',  desc: 'Louder lie heart-spikes', cost: 100, max: 2 },
     { id: 'rep',  name: 'Press Bonus',    desc: '+40% Rep per case',       cost: 120, max: 3 }
@@ -1034,6 +1132,10 @@ html, body, #app {
     state.targetBpm = 72;
     state.spiking = false;
     state.retried = false;
+    state.wrongStreak = 0;
+    state.challengeAttempts = 2;
+    state.selectedEvidence = -1;
+    state.challenged = {};
 
     const c = CASES[state.caseIdx];
     document.getElementById('hud-case').textContent = `CASE ${state.caseIdx + 1} / ${CASES.length}`;
@@ -1051,13 +1153,14 @@ html, body, #app {
     document.getElementById('speech-tag').textContent = 'SUSPECT STATEMENT';
     document.getElementById('speech-text').textContent = '"Ask whatever you want, Detective. I have nothing to hide."';
     document.getElementById('scan-hint').classList.add('hidden');
-    document.getElementById('btn-callout').disabled = true;
+    updateChallenge();
 
     updatePolyHud(false, 72);
     renderQuestions();
     updateHud();
     updateVerdictProgress();
     document.getElementById('app').inert = false;
+    updateChallenge();
 
     document.getElementById('modal-menu').classList.add('hidden');
     document.getElementById('modal-result').classList.add('hidden');
@@ -1097,7 +1200,7 @@ html, body, #app {
     document.getElementById('scan-hint').classList.add('hidden');
     document.getElementById('speech-tag').textContent = state.exposed[i] ? 'CONFESSION / CRACKED' : `ANSWER TO Q${i + 1}`;
     document.getElementById('speech-text').textContent = state.exposed[i] ? item.crack : item.ans;
-    document.getElementById('btn-callout').disabled = !!state.exposed[i];
+    updateChallenge();
 
     if (item.isLie && !state.exposed[i]) {
       const spikeBpm = 88 + Math.floor(Math.random() * 33) + (meta.upg.sens || 0) * 4;
@@ -1112,13 +1215,30 @@ html, body, #app {
     updateVerdictProgress();
   }
 
+  function investigating() {
+    return !state.verdictSubmitted && !document.getElementById('app').inert &&
+      !window.GameSDK.isAdPlaying && !document.querySelector('#ret-daily-modal:not(.hidden)');
+  }
+  function canChallenge() {
+    return investigating() && state.activeQ >= 0 && state.selectedEvidence >= 0 &&
+      Object.keys(state.asked).length >= 2 && state.challengeAttempts > 0 &&
+      !state.challenged[state.activeQ];
+  }
+  function updateChallenge() {
+    const btn = document.getElementById('btn-callout');
+    btn.disabled = !canChallenge();
+    btn.textContent = `🚨 CALL OUT (${state.challengeAttempts ?? 2} LEFT)`;
+    btn.title = 'Ask two questions, select related evidence, then challenge a statement. Two challenges per attempt.';
+  }
   function callOutLie() {
-    if (state.activeQ < 0) return;
+    if (!canChallenge()) return;
+    state.challengeAttempts--;
+    state.challenged[state.activeQ] = true;
     const c = CASES[state.caseIdx];
     const item = c.questions[state.activeQ];
     const sCard = document.getElementById('suspect-card');
 
-    if (item.isLie) {
+    if (item.isLie && state.selectedEvidence === QUESTION_CLUES[state.caseIdx][state.activeQ]) {
       state.exposed[state.activeQ] = true;
       window.SFX.expose();
       sCard.classList.add('rattled');
@@ -1126,13 +1246,13 @@ html, body, #app {
       document.getElementById('speech-tag').textContent = '🚨 LIE EXPOSED!';
       document.getElementById('speech-text').textContent = item.crack;
       document.getElementById('lies-count').textContent = Object.keys(state.exposed).length;
-      document.getElementById('btn-callout').disabled = true;
       renderQuestions();
     } else {
       window.SFX.wrong();
-      document.getElementById('speech-tag').textContent = '⚠️ NO CONTRADICTION FOUND';
-      document.getElementById('speech-text').textContent = '"Check the evidence again, Detective — I told you the truth!"';
+      document.getElementById('speech-tag').textContent = '⚠️ CHALLENGE NOT ESTABLISHED';
+      document.getElementById('speech-text').textContent = 'The selected clue did not establish this claim. This does not prove the statement true. Review the evidence before deciding.';
     }
+    updateChallenge();
   }
 
   function updateVerdictProgress() {
@@ -1147,7 +1267,7 @@ html, body, #app {
   }
 
   function submitVerdict(arrested) {
-    if (state.verdictSubmitted || document.getElementById('app').inert || !updateVerdictProgress()) return;
+    if (!investigating() || !updateVerdictProgress()) return;
     state.verdictSubmitted = true;
     updateVerdictProgress();
     document.getElementById('app').inert = true;
@@ -1171,7 +1291,7 @@ html, body, #app {
       }
       window.SFX.win();
     } else {
-      if (!replay) state.streak = 0;
+      if (!replay) { state.wrongStreak = state.streak; state.streak = 0; }
       window.SFX.wrong();
     }
 
@@ -1181,7 +1301,7 @@ html, body, #app {
     document.getElementById('res-verdict').textContent = correct ? 'CORRECT ✓' : 'WRONG ✕';
     document.getElementById('res-rep').textContent = replay ? '+0 ⭐ (Practice)' : `+${earned} ⭐`;
 
-    document.getElementById('btn-ad-retry').classList.toggle('hidden', correct || state.retried);
+    document.getElementById('btn-ad-retry').classList.toggle('hidden', correct || state.retried || replay || !state.wrongStreak);
     const nextBtn = document.getElementById('btn-next-case');
     const allSolved = countSolved() === CASES.length;
     const next = allSolved && replay ? (state.caseIdx + 1) % CASES.length : nextUnsolvedCase();
@@ -1255,48 +1375,53 @@ html, body, #app {
     document.getElementById('btn-next-case').addEventListener('click', (e) => loadCase(parseInt(e.target.dataset.next || '0', 10)));
     document.getElementById('btn-home').addEventListener('click', () => { window.GameSDK.gameplayStop(); document.getElementById('app').inert = true; renderMenu(); document.getElementById('modal-menu').classList.remove('hidden'); document.getElementById('btn-start').focus({ preventScroll: true }); });
     document.getElementById('btn-res-menu').addEventListener('click', () => { document.getElementById('modal-result').classList.add('hidden'); renderMenu(); document.getElementById('modal-menu').classList.remove('hidden'); document.getElementById('btn-start').focus({ preventScroll: true }); });
-    document.getElementById('btn-mute').addEventListener('click', (e) => { meta.muted = window.SFX.toggleMute(); e.target.textContent = meta.muted ? '🔇' : '🔊'; window.GameSDK.save(meta); });
+    document.getElementById('btn-mute').addEventListener('click', (e) => { if (window.GameSDK.isAdPlaying) return; meta.muted = window.SFX.toggleMute(); e.target.textContent = meta.muted ? '🔇' : '🔊'; window.GameSDK.save(meta); });
     document.getElementById('evidence-list').addEventListener('click', (e) => {
       const btn = e.target.closest('[data-evidence]');
-      if (!btn || state.verdictSubmitted) return;
+      if (!btn || !investigating()) return;
       state.reviewed[btn.dataset.evidence] = true;
-      btn.setAttribute('aria-pressed', 'true');
+      state.selectedEvidence = Number(btn.dataset.evidence);
+      document.querySelectorAll('[data-evidence]').forEach(el => {
+        el.classList.toggle('selected-clue', el === btn);
+        el.setAttribute('aria-pressed', String(el === btn));
+      });
       updateVerdictProgress();
+      updateChallenge();
     });
 
     document.getElementById('questions-list').addEventListener('click', (e) => {
       const btn = e.target.closest('[data-q]');
-      if (btn) askQuestion(parseInt(btn.dataset.q, 10));
+      if (btn && investigating()) askQuestion(parseInt(btn.dataset.q, 10));
     });
     document.getElementById('btn-callout').addEventListener('click', callOutLie);
     document.getElementById('btn-guilty').addEventListener('click', () => submitVerdict(true));
     document.getElementById('btn-innocent').addEventListener('click', () => submitVerdict(false));
 
     document.getElementById('btn-ad-scan').addEventListener('click', () => {
+      if (!investigating()) return;
+      const caseIdx = state.caseIdx;
       const targetIdx = state.activeQ >= 0 ? state.activeQ : 0;
-      const item = CASES[state.caseIdx]?.questions?.[targetIdx];
+      const clue = CASES[caseIdx].evidence[QUESTION_CLUES[caseIdx][targetIdx]];
       window.GameSDK.requestRewardedAd(() => {
+        if (state.caseIdx !== caseIdx || state.verdictSubmitted) return;
         const el = document.getElementById('scan-hint');
-        if (state.activeQ >= 0 && item) {
-          el.textContent = item.isLie
-            ? '🔍 POLYGRAPH DEEP SCAN: Recheck this statement against the hard evidence.'
-            : '🔍 POLYGRAPH DEEP SCAN: No major inconsistency suggested. Verify the facts before deciding.';
-        } else {
-          const hasLies = CASES[state.caseIdx].questions.some((q) => q.isLie);
-          el.textContent = hasLies
-            ? '🔍 POLYGRAPH DEEP SCAN: Elevated stress detected on key questions—press Q1–Q3 and cross-check evidence!'
-            : '🔍 POLYGRAPH DEEP SCAN: Baseline reads steady so far—verify every statement against the Case Evidence.';
-        }
+        el.textContent = `🔍 SCAN: Compare Q${targetIdx+1} with ${clue.tag}; check whether the facts support or contradict the statement.`;
         el.classList.remove('hidden');
         window.SFX.expose();
-        window.GameSDK.gameplayStart();
       });
     });
 
     document.getElementById('btn-ad-retry').addEventListener('click', () => {
+      if (!state.verdictSubmitted || state.retried || !state.wrongStreak ||
+          meta.solvedMap[state.caseIdx] || window.GameSDK.isAdPlaying) return;
+      const caseIdx = state.caseIdx, priorStreak = state.wrongStreak;
       window.GameSDK.requestRewardedAd(() => {
-        loadCase(state.caseIdx);
+        if (!state.verdictSubmitted || state.caseIdx !== caseIdx || state.wrongStreak !== priorStreak) return;
+        state.wrongStreak = 0;
+        loadCase(caseIdx);
+        state.streak = priorStreak;
         state.retried = true;
+        updateHud();
       });
     });
 
