@@ -621,7 +621,7 @@
     state.draftChoices = [...DRAFT_MODULES].sort(() => Math.random() - 0.5).slice(0, 3);
     renderTechDraft();
     document.getElementById('modal-tech').classList.remove('hidden');
-    GameSDK.gameplayStop();
+    window.GameSDK.gameplayStop();
   }
 
   function renderTechDraft() {
@@ -648,7 +648,7 @@
     }
     document.getElementById('modal-tech').classList.add('hidden');
     SFX.buy();
-    GameSDK.gameplayStart();
+    window.GameSDK.gameplayStart();
     renderAll();
     saveState();
   }
@@ -663,7 +663,7 @@
     shake = wasBoss ? 12 : 6;
     if (wasBoss) {
       state.bossesSlain++;
-      GameSDK.happytime();
+      window.GameSDK.happytime();
       showToast(`💥 STAR-CORE BOSS SHATTERED! +🪙${fmt(reward)}!`);
     } else {
       showToast(`✨ Sector ${state.sector} Cleared! +🪙${fmt(reward)}`);
@@ -702,14 +702,14 @@
   }
 
   function fireLaserAt(tx, ty) {
-    if (!state.started || isModalOpen() || GameSDK.isAdPlaying) return;
+    if (!state.started || isModalOpen() || window.GameSDK.isAdPlaying) return;
     document.getElementById('tap-hint').style.display = 'none';
     if (comet && Math.hypot(tx - comet.x, ty - comet.y) <= 34) {
       const reward = Math.max(300, Math.round(getCps() * 30 + getClickPower() * 28));
       addCredits(reward);
       state.cometsCaught++;
       SFX.comet();
-      GameSDK.happytime();
+      window.GameSDK.happytime();
       burst(comet.x, comet.y, '#ffc93c', 26);
       floats.push({ x: comet.x, y: comet.y - 10, text: `☄️ +${fmt(reward)}!`, col: '#ffc93c', life: 1.0 });
       showToast(`☄️ Golden Comet Caught! +🪙${fmt(reward)}!`);
@@ -930,7 +930,7 @@
     document.getElementById('btn-daily-2x').style.display = claimable ? 'flex' : 'none';
     document.getElementById('btn-daily-claim').style.display = claimable ? 'block' : 'none';
     document.getElementById('modal-daily').classList.remove('hidden');
-    GameSDK.gameplayStop();
+    window.GameSDK.gameplayStop();
   }
   function claimDaily(mult) {
     if (!canClaimDaily()) return;
@@ -941,17 +941,17 @@
     state.streakDay = (idx + 1) % 7;
     addCredits(amt);
     SFX.comet();
-    GameSDK.happytime();
+    window.GameSDK.happytime();
     showToast(`📅 Daily Supply Claimed: +🪙${fmt(amt)}!`);
     document.getElementById('modal-daily').classList.add('hidden');
-    GameSDK.gameplayStart();
+    window.GameSDK.gameplayStart();
     renderAll();
     saveState();
   }
 
   /* --- Save / Load --- */
   function saveState() {
-    GameSDK.save({
+    window.GameSDK.save({
       credits: state.credits, runCredits: state.runCredits, lifetimeCredits: state.lifetimeCredits,
       crystals: state.crystals, warps: state.warps, sector: state.sector,
       bossesSlain: state.bossesSlain, cometsCaught: state.cometsCaught,
@@ -960,7 +960,7 @@
     });
   }
   function loadState() {
-    const s = GameSDK.load();
+    const s = window.GameSDK.load();
     if (!s || typeof s !== 'object') { setupSector(1); return; }
     Object.assign(state, {
       credits: Number(s.credits) || 0, runCredits: Number(s.runCredits) || 0, lifetimeCredits: Number(s.lifetimeCredits) || 0,
@@ -979,7 +979,7 @@
   function loop(now) {
     const dt = Math.min(0.05, (now - lastT) / 1000);
     lastT = now;
-    if (state.started && !isModalOpen() && !GameSDK.isAdPlaying) {
+    if (state.started && !isModalOpen() && !window.GameSDK.isAdPlaying) {
       const cps = getCps();
       if (cps > 0) {
         addCredits(cps * dt);
@@ -1021,7 +1021,7 @@
   /* --- Init & Bindings --- */
   function init() {
     loadState();
-    GameSDK.init();
+    window.GameSDK.init();
     resizeCanvas();
     document.getElementById('btn-mute').textContent = SFX.muted ? '🔇' : '🔊';
     renderAll();
@@ -1030,7 +1030,7 @@
       state.started = true;
       document.getElementById('modal-start').classList.add('hidden');
       resizeCanvas();
-      GameSDK.gameplayStart();
+      window.GameSDK.gameplayStart();
       canvas.focus({ preventScroll: true });
     });
 
@@ -1041,7 +1041,7 @@
     });
 
     window.addEventListener('keydown', (e) => {
-      if (e.code === 'Space' && !e.repeat && state.started && !isModalOpen() && !GameSDK.isAdPlaying) {
+      if (e.code === 'Space' && !e.repeat && state.started && !isModalOpen() && !window.GameSDK.isAdPlaying) {
         e.preventDefault();
         fireLaserAt(canvasW / 2, canvasH / 2);
       }
@@ -1088,7 +1088,7 @@
       state.tech = {};
       setupSector(1);
       SFX.comet();
-      GameSDK.happytime();
+      window.GameSDK.happytime();
       showToast(`🌌 Warped! +${fmt(claim)} Dark Matter Crystals!`);
       renderAll();
       saveState();
@@ -1100,25 +1100,25 @@
     });
 
     document.getElementById('btn-ad-reroll').addEventListener('click', () => {
-      GameSDK.requestRewardedAd(() => {
+      window.GameSDK.requestRewardedAd(() => {
         state.draftChoices = [...DRAFT_MODULES].sort(() => Math.random() - 0.5).slice(0, 3);
         SFX.buy();
         renderTechDraft();
-      });
+      }, () => showToast('Ad unavailable. No reroll claimed.'));
     });
 
     document.getElementById('ad-btn-2x').addEventListener('click', () => {
-      GameSDK.requestRewardedAd(() => { state.ad2xLeft += 180; SFX.fever(); showToast('⚡ 2x Ore & DPS Activated for 3 Min!'); renderQuick(); });
+      window.GameSDK.requestRewardedAd(() => { state.ad2xLeft += 180; SFX.fever(); showToast('⚡ 2x Ore & DPS Activated for 3 Min!'); renderQuick(); }, () => showToast('Ad unavailable. No boost claimed.'));
     });
     document.getElementById('ad-btn-fever').addEventListener('click', () => {
-      GameSDK.requestRewardedAd(() => { triggerFever(18, 4); renderQuick(); });
+      window.GameSDK.requestRewardedAd(() => { triggerFever(18, 4); renderQuick(); }, () => showToast('Ad unavailable. No fever claimed.'));
     });
     document.getElementById('ad-btn-meteor').addEventListener('click', () => {
-      GameSDK.requestRewardedAd(() => {
+      window.GameSDK.requestRewardedAd(() => {
         const amt = Math.max(400, Math.round(getCps() * 35 + getClickPower() * 30));
         addCredits(amt); SFX.comet(); burst(canvasW / 2, canvasH / 2, '#ffc93c', 30);
         showToast(`☄️ Meteor Jackpot: +🪙${fmt(amt)} Credits!`); renderAll();
-      });
+      }, () => showToast('Ad unavailable. No jackpot claimed.'));
     });
 
     document.getElementById('btn-mute').addEventListener('click', (e) => {
@@ -1127,9 +1127,9 @@
       saveState();
     });
     document.getElementById('btn-daily').addEventListener('click', openDaily);
-    document.getElementById('btn-daily-close').addEventListener('click', () => { document.getElementById('modal-daily').classList.add('hidden'); if (state.started) GameSDK.gameplayStart(); });
+    document.getElementById('btn-daily-close').addEventListener('click', () => { document.getElementById('modal-daily').classList.add('hidden'); if (state.started) window.GameSDK.gameplayStart(); });
     document.getElementById('btn-daily-claim').addEventListener('click', () => claimDaily(1));
-    document.getElementById('btn-daily-2x').addEventListener('click', () => GameSDK.requestRewardedAd(() => claimDaily(2), () => claimDaily(1)));
+    document.getElementById('btn-daily-2x').addEventListener('click', () => window.GameSDK.requestRewardedAd(() => claimDaily(2), () => showToast('Ad unavailable. Watch full ad for 2x or claim normal reward.')));
 
     window.addEventListener('beforeunload', saveState);
     requestAnimationFrame(loop);

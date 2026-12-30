@@ -564,15 +564,15 @@
   function requestAd(onReward, onCancel = () => showToast('Ad unavailable. No reward claimed.')) {
     if (!gameStarted || !state || adPending || window.GameSDK.isAdPlaying) return;
     const run = state;
-    adPending = true; syncModal();
+    adPending = true;
+    syncControls();
     let done = false;
     const finish = success => {
       if (done) return;
       done = true; clearTimeout(timer); adPending = false;
       if (state === run) { if (success) onReward(); else onCancel(); checkpoint(); }
-      syncModal();
-      // Some platform wrappers resume gameplay after invoking our callback; preserve modal pause.
-      Promise.resolve().then(() => { if (!canPlay()) window.GameSDK.gameplayStop(); });
+      syncControls();
+      if (canPlay() && ['prep','battle'].includes(state?.phase)) window.GameSDK.gameplayStart();
     };
     const timer = setTimeout(() => finish(false), 180000);
     try { window.GameSDK.requestRewardedAd(() => finish(true), () => finish(false)); }

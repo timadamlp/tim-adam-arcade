@@ -453,7 +453,6 @@
     if (!state || state.phase !== expectedPhase || adPending || window.GameSDK.isAdPlaying || document.hidden) return;
     const run = state;
     adPending = true;
-    syncGameplay();
     let settled = false;
     let timeout;
     function finish(ok) {
@@ -467,8 +466,7 @@
         else showToast('Rewarded ad unavailable. Please try again.');
         persist();
       }
-      syncGameplay();
-      queueMicrotask(syncGameplay);
+      if (canPlay()) window.GameSDK.gameplayStart();
     }
     timeout = setTimeout(() => finish(false), 125000);
     try { window.GameSDK.requestRewardedAd(() => finish(true), () => finish(false)); }
