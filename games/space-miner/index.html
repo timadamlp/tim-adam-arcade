@@ -1,0 +1,1142 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Space Miner: Idle Factory</title>
+  <meta name="description" content="Mine glowing asteroids with twin plasma lasers, deploy autonomous mining drones, smash timed Star-Core Bosses, draft orbital tech modules, and warp to new galaxies!" />
+  <script src="https://sdk.crazygames.com/crazygames-sdk-v3.js"></script>
+  <style>
+    :root {
+      --bg: #050714;
+      --panel: rgba(12, 16, 38, 0.94);
+      --card: #161d45;
+      --cyan: #00f0ff;
+      --gold: #ffc93c;
+      --pink: #ff2e88;
+      --green: #2ee59d;
+      --purple: #a855f7;
+      --text: #f2f6ff;
+      --muted: #98a4cc;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; user-select: none; -webkit-user-select: none; -webkit-tap-highlight-color: transparent; }
+    html, body { width: 100%; height: 100%; overflow: hidden; background: var(--bg); color: var(--text); font-family: 'Segoe UI', system-ui, -apple-system, sans-serif; }
+
+    #app {
+      width: 100%; height: 100%;
+      display: grid;
+      grid-template-rows: auto 1fr;
+      overflow: hidden;
+    }
+
+    /* Top HUD */
+    .topbar {
+      display: flex; align-items: center; justify-content: space-between; gap: 8px;
+      padding: 6px 12px;
+      background: rgba(9, 12, 28, 0.96);
+      border-bottom: 1px solid rgba(0, 240, 255, 0.25);
+      flex-wrap: nowrap;
+      min-height: 44px;
+    }
+    .brand { display: flex; align-items: center; gap: 8px; min-width: 0; }
+    .brand-title { font-size: 14px; font-weight: 900; letter-spacing: 0.6px; color: var(--cyan); white-space: nowrap; }
+    .sector-pill {
+      padding: 2px 9px; border-radius: 99px;
+      background: rgba(0, 240, 255, 0.14); border: 1px solid rgba(0, 240, 255, 0.45);
+      color: #a8f8ff; font-size: 11px; font-weight: 800; white-space: nowrap;
+    }
+    .stats-row { display: flex; align-items: center; gap: 8px; flex-wrap: nowrap; }
+    .stat-chip {
+      display: flex; align-items: center; gap: 5px;
+      padding: 4px 10px; border-radius: 99px;
+      background: var(--card); border: 1px solid rgba(255, 201, 60, 0.35);
+      font-size: 12px; font-weight: 900; color: var(--gold); white-space: nowrap;
+    }
+    .stat-chip.cps { border-color: rgba(46, 229, 157, 0.35); color: var(--green); }
+    .stat-chip.dm { border-color: rgba(168, 85, 247, 0.45); color: #d8b4fe; }
+    .top-actions { display: flex; align-items: center; gap: 6px; }
+    .icon-btn {
+      width: 30px; height: 30px; border-radius: 8px;
+      border: 1px solid rgba(255,255,255,0.18); background: var(--card);
+      color: #fff; font-size: 14px; cursor: pointer;
+      display: inline-flex; align-items: center; justify-content: center;
+    }
+    .icon-btn:hover { border-color: var(--cyan); }
+
+    /* Main Split Layout */
+    .main-grid {
+      display: grid;
+      grid-template-columns: 1.2fr 1fr;
+      gap: 10px;
+      padding: 8px 10px;
+      min-height: 0;
+      overflow: hidden;
+    }
+
+    /* Left: Mining Arena */
+    .left-col {
+      display: flex; flex-direction: column; gap: 6px;
+      min-height: 0; min-width: 0;
+    }
+    .rock-bar {
+      background: var(--panel); border: 1px solid rgba(0, 240, 255, 0.28);
+      border-radius: 10px; padding: 6px 10px;
+    }
+    .rock-bar.boss { border-color: var(--pink); box-shadow: 0 0 14px rgba(255, 46, 136, 0.3); }
+    .rock-head { display: flex; justify-content: space-between; align-items: center; font-size: 11px; font-weight: 900; margin-bottom: 4px; gap: 6px; }
+    .rock-name { color: var(--gold); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .rock-bar.boss .rock-name { color: #ff7ba9; }
+    .boss-timer { padding: 1px 7px; border-radius: 99px; background: var(--pink); color: #fff; font-size: 10px; }
+    .boss-timer.hidden { display: none; }
+    .bar-bg { width: 100%; height: 8px; border-radius: 99px; background: rgba(255,255,255,0.1); overflow: hidden; }
+    .bar-fill { height: 100%; width: 100%; border-radius: 99px; background: linear-gradient(90deg, #00d2ff, #2ee59d); transition: width 0.08s linear; }
+    .rock-bar.boss .bar-fill { background: linear-gradient(90deg, #ff2e88, #ff9900); }
+
+    .stage-wrap {
+      position: relative; flex: 1; min-height: 120px;
+      border-radius: 12px; overflow: hidden;
+      border: 1px solid rgba(0, 240, 255, 0.25);
+      background: radial-gradient(circle at 50% 45%, #121a45 0%, #060918 80%);
+      cursor: crosshair;
+    }
+    #space-canvas { width: 100%; height: 100%; display: block; touch-action: none; }
+    .tap-hint {
+      position: absolute; bottom: 8px; left: 50%; transform: translateX(-50%);
+      padding: 3px 10px; border-radius: 99px;
+      background: rgba(5, 7, 20, 0.78); border: 1px solid rgba(0, 240, 255, 0.4);
+      font-size: 10px; font-weight: 800; color: #bfefff; pointer-events: none; white-space: nowrap;
+    }
+    .buff-strip {
+      position: absolute; top: 6px; left: 6px; display: flex; flex-wrap: wrap; gap: 4px; pointer-events: none;
+    }
+    .buff-chip {
+      padding: 2px 8px; border-radius: 99px;
+      background: rgba(0, 240, 255, 0.2); border: 1px solid var(--cyan);
+      color: #fff; font-size: 10px; font-weight: 900;
+    }
+    .buff-chip.fire { background: rgba(255, 46, 136, 0.28); border-color: var(--pink); }
+
+    /* Overdrive Fever Bar */
+    .fever-wrap {
+      background: var(--panel); border: 1px solid rgba(255, 201, 60, 0.3);
+      border-radius: 9px; padding: 5px 10px;
+    }
+    .fever-wrap.active { border-color: var(--pink); box-shadow: 0 0 12px rgba(255, 46, 136, 0.4); }
+    .fever-head { display: flex; justify-content: space-between; font-size: 10px; font-weight: 900; color: var(--gold); margin-bottom: 3px; }
+    .fever-fill { height: 100%; width: 0%; border-radius: 99px; background: linear-gradient(90deg, #ff9900, #ff2e88); transition: width 0.1s linear; }
+
+    /* Rewarded Ad Action Bar */
+    .ad-row { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
+    .btn-ad {
+      padding: 6px 4px; border-radius: 9px; border: 1px solid rgba(255,255,255,0.22);
+      color: #fff; cursor: pointer; display: flex; flex-direction: column; align-items: center; gap: 1px;
+      font-weight: 900; transition: transform 0.1s, filter 0.12s;
+    }
+    .btn-ad:hover { filter: brightness(1.12); transform: translateY(-1px); }
+    .btn-ad.gold { background: linear-gradient(135deg, #c98600, #ffc93c); color: #1b1100; }
+    .btn-ad.fire { background: linear-gradient(135deg, #b81d55, #ff6b35); }
+    .btn-ad.gem  { background: linear-gradient(135deg, #5b2cc9, #a855f7); }
+    .ad-t { font-size: 11px; line-height: 1.15; }
+    .ad-s { font-size: 9px; opacity: 0.9; font-weight: 700; }
+
+    /* Right: Factory Upgrades & Warp */
+    .right-col {
+      display: flex; flex-direction: column; gap: 6px;
+      background: var(--panel); border: 1px solid rgba(0, 240, 255, 0.25);
+      border-radius: 12px; padding: 8px;
+      min-height: 0; min-width: 0; overflow: hidden;
+    }
+    .tabs { display: grid; grid-template-columns: repeat(3, 1fr); gap: 5px; }
+    .tab-btn {
+      padding: 6px 4px; border-radius: 8px; border: 1px solid rgba(255,255,255,0.12);
+      background: var(--card); color: var(--muted); font-size: 11px; font-weight: 800; cursor: pointer;
+    }
+    .tab-btn.active { background: linear-gradient(135deg, #0077b6, #00b4d8); color: #fff; border-color: var(--cyan); }
+    .tab-pane { display: none; flex: 1; overflow-y: auto; min-height: 0; padding-right: 2px; }
+    .tab-pane.active { display: flex; flex-direction: column; gap: 6px; }
+
+    .shop-card {
+      display: flex; align-items: center; justify-content: space-between; gap: 8px;
+      padding: 7px 9px; border-radius: 10px;
+      background: var(--card); border: 1px solid rgba(255,255,255,0.1);
+      cursor: pointer; transition: border-color 0.12s, transform 0.1s;
+    }
+    .shop-card.can-buy { border-color: rgba(46, 229, 157, 0.55); }
+    .shop-card.can-buy:hover { border-color: var(--green); transform: translateY(-1px); }
+    .shop-card.locked { opacity: 0.52; cursor: not-allowed; }
+    .sc-left { display: flex; align-items: center; gap: 8px; min-width: 0; }
+    .sc-icon { font-size: 22px; flex-shrink: 0; }
+    .sc-name { font-size: 12px; font-weight: 900; color: #fff; }
+    .sc-lvl { font-size: 10px; color: var(--cyan); font-weight: 800; margin-left: 4px; }
+    .sc-desc { font-size: 10px; color: var(--muted); }
+    .sc-price { text-align: right; flex-shrink: 0; }
+    .sc-cost { font-size: 12px; font-weight: 900; color: var(--gold); white-space: nowrap; }
+    .sc-gain { font-size: 9px; color: var(--green); font-weight: 700; white-space: nowrap; }
+
+    .warp-box {
+      background: rgba(168, 85, 247, 0.12); border: 1px solid rgba(168, 85, 247, 0.45);
+      border-radius: 10px; padding: 10px; text-align: center;
+    }
+    .warp-box h3 { font-size: 14px; color: #e9d5ff; margin-bottom: 4px; }
+    .warp-box p { font-size: 11px; color: var(--muted); margin-bottom: 8px; }
+    .btn-primary {
+      width: 100%; padding: 9px 12px; border-radius: 10px; border: none;
+      background: linear-gradient(135deg, #7c3aed, #ec4899); color: #fff;
+      font-size: 13px; font-weight: 900; cursor: pointer;
+    }
+    .btn-primary:disabled { opacity: 0.45; cursor: not-allowed; }
+
+    /* Toast */
+    #toast-wrap {
+      position: fixed; top: 52px; left: 50%; transform: translateX(-50%);
+      display: flex; flex-direction: column; gap: 5px; z-index: 90; pointer-events: none;
+    }
+    .toast {
+      padding: 5px 14px; border-radius: 99px;
+      background: rgba(12, 16, 38, 0.95); border: 1px solid var(--gold);
+      color: #fff6d1; font-size: 11px; font-weight: 800; white-space: nowrap;
+      box-shadow: 0 6px 20px rgba(0,0,0,0.6);
+    }
+
+    /* Modals */
+    .overlay {
+      position: fixed; inset: 0; background: rgba(4, 6, 16, 0.84);
+      backdrop-filter: blur(4px); display: flex; align-items: center; justify-content: center;
+      padding: 12px; z-index: 120;
+    }
+    .overlay.hidden { display: none; }
+    .modal {
+      width: 100%; max-width: 440px; max-height: 92vh; overflow-y: auto;
+      background: #111634; border: 1.5px solid var(--cyan); border-radius: 16px;
+      padding: 18px; text-align: center; box-shadow: 0 20px 60px rgba(0,0,0,0.75);
+    }
+    .modal h2 { font-size: 20px; color: #fff; margin-bottom: 6px; }
+    .modal p { font-size: 12px; color: var(--muted); margin-bottom: 12px; }
+    .tech-grid { display: flex; flex-direction: column; gap: 8px; margin-bottom: 10px; }
+    .tech-card {
+      display: flex; align-items: center; gap: 10px; padding: 10px 12px;
+      border-radius: 11px; background: var(--card); border: 1px solid rgba(0, 240, 255, 0.35);
+      color: #fff; text-align: left; cursor: pointer;
+    }
+    .tech-card:hover { border-color: var(--gold); background: #212a5e; }
+    .tech-ico { font-size: 24px; }
+    .tech-name { font-size: 13px; font-weight: 900; }
+    .tech-desc { font-size: 11px; color: var(--muted); }
+    .daily-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; margin-bottom: 12px; }
+    .daily-cell { padding: 7px 4px; border-radius: 8px; background: var(--card); border: 1px solid rgba(255,255,255,0.12); font-size: 10px; font-weight: 800; }
+    .daily-cell.today { border: 2px solid var(--gold); color: var(--gold); }
+    .daily-cell.done { opacity: 0.45; border-color: var(--green); }
+
+    @media (max-width: 720px) {
+      .main-grid { grid-template-columns: 1fr; grid-template-rows: 1.05fr 1fr; gap: 6px; padding: 6px; }
+      .brand-title { font-size: 12px; }
+      .stat-chip { padding: 3px 7px; font-size: 11px; }
+      .ad-t { font-size: 10px; }
+    }
+    @media (max-height: 400px) {
+      .topbar { padding: 4px 8px; min-height: 34px; }
+      .main-grid { padding: 5px 8px; gap: 6px; }
+      .rock-bar, .fever-wrap { padding: 4px 8px; }
+      .btn-ad { padding: 4px 3px; }
+      .shop-card { padding: 5px 7px; }
+    }
+  </style>
+</head>
+<body>
+  <div id="app">
+    <header class="topbar">
+      <div class="brand">
+        <span class="brand-title">🚀 SPACE MINER</span>
+        <span id="hud-sector" class="sector-pill">SECTOR 1</span>
+      </div>
+      <div class="stats-row">
+        <div class="stat-chip">🪙 <span id="hud-credits">0</span></div>
+        <div class="stat-chip cps">⚡ <span id="hud-cps">0/s</span></div>
+        <div id="dm-chip" class="stat-chip dm" style="display:none;">🔮 <span id="hud-dm">0</span></div>
+      </div>
+      <div class="top-actions">
+        <button id="btn-daily" class="icon-btn" title="7-Day Daily Rewards">📅</button>
+        <button id="btn-mute" class="icon-btn" title="Mute / Unmute">🔊</button>
+      </div>
+    </header>
+
+    <main class="main-grid">
+      <section class="left-col">
+        <div id="rock-bar" class="rock-bar">
+          <div class="rock-head">
+            <span id="rock-name" class="rock-name">IRON ASTEROID · Sector 1</span>
+            <span id="boss-timer" class="boss-timer hidden">⏱️ 40.0s</span>
+            <span id="rock-hp-txt">40 / 40 HP</span>
+          </div>
+          <div class="bar-bg"><div id="rock-hp-fill" class="bar-fill"></div></div>
+        </div>
+
+        <div class="stage-wrap">
+          <canvas id="space-canvas" tabindex="0"></canvas>
+          <div id="buff-strip" class="buff-strip"></div>
+          <div id="tap-hint" class="tap-hint">TAP / CLICK / SPACE TO FIRE MINING LASERS</div>
+        </div>
+
+        <div id="fever-wrap" class="fever-wrap">
+          <div class="fever-head">
+            <span>🔥 LASER OVERDRIVE FEVER</span>
+            <span id="fever-txt">0%</span>
+          </div>
+          <div class="bar-bg"><div id="fever-fill" class="fever-fill"></div></div>
+        </div>
+
+        <div class="ad-row">
+          <button id="ad-btn-2x" class="btn-ad gold"><span class="ad-t">▶ AD · 2x ORE</span><span class="ad-s">3 Min Boost</span></button>
+          <button id="ad-btn-fever" class="btn-ad fire"><span class="ad-t">▶ AD · 4x FEVER</span><span class="ad-s">18s Laser Crit</span></button>
+          <button id="ad-btn-meteor" class="btn-ad gem"><span class="ad-t">▶ AD · METEOR</span><span class="ad-s">Instant Jackpot</span></button>
+        </div>
+      </section>
+
+      <aside class="right-col">
+        <div class="tabs">
+          <button class="tab-btn active" data-tab="factory">🏭 FACTORY</button>
+          <button class="tab-btn" data-tab="tech">⚡ TECH</button>
+          <button class="tab-btn" data-tab="warp">🌌 WARP</button>
+        </div>
+
+        <div id="pane-factory" class="tab-pane active"></div>
+        <div id="pane-tech" class="tab-pane"></div>
+        <div id="pane-warp" class="tab-pane">
+          <div class="warp-box">
+            <h3>🌌 GALAXY WARP PRESTIGE</h3>
+            <p>Reset Sectors &amp; Factory to harvest <strong>Dark Matter Crystals</strong>. Each Crystal permanently grants <strong>+25% ALL Ore &amp; Laser DPS</strong>!</p>
+            <p id="warp-status" style="color:#ffd15c;font-weight:800;">Reach 15,000 Run Credits for your first Crystal.</p>
+            <button id="btn-warp" class="btn-primary" disabled>🌌 WARP FOR +0 CRYSTALS</button>
+          </div>
+          <div id="warp-stats" style="font-size:11px;color:var(--muted);padding:6px;line-height:1.7;"></div>
+        </div>
+      </aside>
+    </main>
+  </div>
+
+  <div id="toast-wrap"></div>
+
+  <!-- Start Modal -->
+  <div id="modal-start" class="overlay">
+    <div class="modal">
+      <div style="display:inline-block;padding:3px 10px;border-radius:99px;background:rgba(0,240,255,0.16);border:1px solid var(--cyan);color:var(--cyan);font-size:10px;font-weight:900;margin-bottom:8px;">IDLE FACTORY · ASTEROID TYCOON</div>
+      <h2>🚀 SPACE MINER</h2>
+      <p>Fire twin plasma lasers at glowing asteroids, deploy an autonomous mining drone fleet, crush timed Star-Core Bosses, and draft orbital tech every 2 sectors!</p>
+      <button id="btn-play" class="btn-primary" style="background:linear-gradient(135deg,#00d2ff,#7b2cbf);font-size:15px;padding:12px;">▶ LAUNCH MINING RIG</button>
+    </div>
+  </div>
+
+  <!-- Orbital Tech Draft Modal -->
+  <div id="modal-tech" class="overlay hidden">
+    <div class="modal">
+      <div style="display:inline-block;padding:3px 10px;border-radius:99px;background:var(--gold);color:#1a1000;font-size:10px;font-weight:900;margin-bottom:6px;">ORBITAL TECH DROP!</div>
+      <h2>Choose a Permanent Module</h2>
+      <p>Your rig cleared 2 sectors! Draft 1 of 3 factory modules:</p>
+      <div id="tech-choices" class="tech-grid"></div>
+      <button id="btn-ad-reroll" class="btn-ad gem" style="width:100%;padding:9px;flex-direction:row;justify-content:center;gap:6px;"><span>▶ AD</span><span>Reroll 3 New Modules</span></button>
+    </div>
+  </div>
+
+  <!-- 7-Day Daily Streak Modal -->
+  <div id="modal-daily" class="overlay hidden">
+    <div class="modal">
+      <h2>📅 7-Day Orbital Supply Streak</h2>
+      <p id="daily-sub">Claim daily space credits to turbocharge your factory!</p>
+      <div id="daily-grid" class="daily-grid"></div>
+      <button id="btn-daily-2x" class="btn-ad gold" style="width:100%;padding:9px;margin-bottom:7px;flex-direction:row;justify-content:center;gap:6px;"><span>▶ AD</span><span>Claim 2x Daily Credits!</span></button>
+      <button id="btn-daily-claim" class="btn-primary" style="margin-bottom:7px;">Claim Normal Reward</button>
+      <button id="btn-daily-close" class="tab-btn" style="width:100%;padding:8px;">Close</button>
+    </div>
+  </div>
+
+  <!-- Local Rewarded Ad Sim -->
+  <div id="screen-ad-sim" class="overlay hidden" style="z-index:220;">
+    <div class="modal" style="max-width:320px;">
+      <div style="font-size:11px;font-weight:900;color:var(--gold);margin-bottom:6px;">REWARDED AD PREVIEW</div>
+      <h3>Sponsor Video Playing...</h3>
+      <p>On CrazyGames / Playgama / GamePix, a real rewarded video plays here.</p>
+      <div id="ad-sim-count" style="font-size:44px;font-weight:900;color:var(--gold);">2</div>
+    </div>
+  </div>
+
+<script>
+(function () {
+  const SAVE_KEY = 'space_miner_idle_factory_v1';
+
+  /* --- CrazyGames SDK v3 Wrapper (swapped cleanly by Playgama/GamePix packagers) --- */
+  const GameSDK = {
+    isCrazyGames: false,
+    initialized: false,
+    isAdPlaying: false,
+    async init() {
+      try {
+        if (window.CrazyGames && window.CrazyGames.SDK) {
+          await window.CrazyGames.SDK.init();
+          this.isCrazyGames = (window.CrazyGames.SDK.environment === 'crazygames');
+          this.initialized = true;
+          if (window.CrazyGames.SDK.game?.settings?.muteAudio) SFX.setPlatformMute(true);
+          window.CrazyGames.SDK.game?.addSettingsChangeListener?.((s) => {
+            if (typeof s.muteAudio === 'boolean') SFX.setPlatformMute(s.muteAudio);
+          });
+        }
+      } catch (_) { this.isCrazyGames = false; }
+    },
+    gameplayStart() { if (this.initialized) try { window.CrazyGames.SDK.game.gameplayStart(); } catch (_) {} },
+    gameplayStop()  { if (this.initialized) try { window.CrazyGames.SDK.game.gameplayStop(); } catch (_) {} },
+    happytime()     { if (this.initialized) try { window.CrazyGames.SDK.game.happytime(); } catch (_) {} },
+    requestRewardedAd(onReward, onCancel) {
+      if (this.isAdPlaying) return;
+      this.isAdPlaying = true;
+      this.gameplayStop();
+      const prev = SFX.muted;
+      SFX.setTempMute(true);
+      let done = false;
+      const finish = (ok) => {
+        if (done) return;
+        done = true;
+        this.isAdPlaying = false;
+        SFX.setTempMute(false, prev);
+        if (ok && onReward) onReward();
+        else if (!ok && onCancel) onCancel();
+        if (state.started && !isModalOpen()) this.gameplayStart();
+      };
+      if (this.isCrazyGames && window.CrazyGames?.SDK) {
+        try {
+          window.CrazyGames.SDK.ad.requestAd('rewarded', {
+            adStarted: () => { if (!done) SFX.setTempMute(true); },
+            adFinished: () => finish(true),
+            adError: () => finish(false)
+          });
+          return;
+        } catch (_) { finish(false); return; }
+      }
+      const m = document.getElementById('screen-ad-sim');
+      const c = document.getElementById('ad-sim-count');
+      m.classList.remove('hidden');
+      let n = 2; c.textContent = n;
+      const iv = setInterval(() => {
+        n--;
+        if (n <= 0) { clearInterval(iv); m.classList.add('hidden'); finish(true); }
+        else c.textContent = n;
+      }, 1000);
+    },
+    save(obj) {
+      const s = JSON.stringify(obj);
+      try { localStorage.setItem(SAVE_KEY, s); } catch (_) {}
+      if (this.initialized && window.CrazyGames?.SDK?.data) {
+        try { window.CrazyGames.SDK.data.setItem(SAVE_KEY, s); } catch (_) {}
+      }
+    },
+    load() {
+      let raw = null;
+      if (this.initialized && window.CrazyGames?.SDK?.data) {
+        try { raw = window.CrazyGames.SDK.data.getItem(SAVE_KEY); } catch (_) {}
+      }
+      if (!raw) try { raw = localStorage.getItem(SAVE_KEY); } catch (_) {}
+      try { return raw ? JSON.parse(raw) : null; } catch (_) { return null; }
+    }
+  };
+  window.GameSDK = GameSDK;
+
+  /* --- Web Audio Synth --- */
+  const SFX = {
+    ctx: null, muted: false, tempMuted: false, platformMuted: false,
+    getCtx() {
+      if (this.muted || this.tempMuted || this.platformMuted) return null;
+      if (!this.ctx) { const AC = window.AudioContext || window.webkitAudioContext; if (!AC) return null; this.ctx = new AC(); }
+      if (this.ctx.state === 'suspended') this.ctx.resume().catch(() => {});
+      return this.ctx;
+    },
+    toggleMute() { this.muted = !this.muted; return this.muted; },
+    setPlatformMute(v) { this.platformMuted = !!v; },
+    setTempMute(t, prev) { this.tempMuted = t; if (!t && typeof prev === 'boolean') this.muted = prev; },
+    tone(f1, f2, dur, type = 'triangle', vol = 0.08, delay = 0) {
+      const ctx = this.getCtx(); if (!ctx) return;
+      const t = ctx.currentTime + delay, o = ctx.createOscillator(), g = ctx.createGain();
+      o.type = type; o.frequency.setValueAtTime(f1, t);
+      if (f2 !== f1) o.frequency.exponentialRampToValueAtTime(Math.max(20, f2), t + dur);
+      g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(vol, t + 0.006);
+      g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+      o.connect(g); g.connect(ctx.destination); o.start(t); o.stop(t + dur + 0.02);
+    },
+    laser(crit) { this.tone(crit ? 980 : 620, crit ? 320 : 210, 0.06, 'sawtooth', crit ? 0.07 : 0.045); },
+    buy()       { this.tone(520, 880, 0.09, 'triangle', 0.09); },
+    shatter()   { this.tone(240, 55, 0.22, 'sawtooth', 0.11); this.tone(660, 990, 0.16, 'triangle', 0.09, 0.05); },
+    fever()     { [440, 554, 659, 880].forEach((n, i) => this.tone(n, n * 1.05, 0.14, 'triangle', 0.1, i * 0.05)); },
+    comet()     { [784, 1046, 1318, 1568].forEach((n, i) => this.tone(n, n, 0.15, 'sine', 0.1, i * 0.05)); }
+  };
+  window.SFX = SFX;
+
+  /* --- Game Data --- */
+  const UNITS = [
+    { id: 'drill',     icon: '🔫', name: 'Plasma Laser',     desc: '+2 Click Laser Power',  baseCost: 15,   mult: 1.42, click: 2,   cps: 0 },
+    { id: 'drone',     icon: '🛸', name: 'Mining Drone',     desc: 'Auto-orbits & mines',   baseCost: 30,   mult: 1.38, click: 0,   cps: 3 },
+    { id: 'smelter',   icon: '🔥', name: 'Ore Smelter',      desc: 'Refines high-grade ore',baseCost: 140,  mult: 1.40, click: 4,   cps: 14 },
+    { id: 'refinery',  icon: '🏭', name: 'Orbital Refinery', desc: 'Mass-produces alloys',  baseCost: 680,  mult: 1.42, click: 12,  cps: 58 },
+    { id: 'harvester', icon: '⚡', name: 'Quantum Harvester',desc: 'Extracts star cores',   baseCost: 3400, mult: 1.45, click: 45,  cps: 240 }
+  ];
+
+  const TECH_SHOP = [
+    { id: 't_lens',   icon: '💎', name: 'Focusing Lens',     desc: '2x Plasma Laser Click Power',   cost: 120 },
+    { id: 't_ai',     icon: '🤖', name: 'Drone Swarm AI',    desc: '2x Mining Drone Output',        cost: 350 },
+    { id: 't_crit',   icon: '💥', name: 'Thermal Crits',     desc: '+15% Laser Crit Chance (3x DMG)',cost: 800 },
+    { id: 't_belt',   icon: '⚙️', name: 'Hyper Conveyors',   desc: '+60% All Factory Ore/sec',      cost: 2200 },
+    { id: 't_core',   icon: '🌟', name: 'Star-Core Stabilizer',desc: '+50% Boss Clear Jackpots',    cost: 6000 }
+  ];
+
+  const DRAFT_MODULES = [
+    { id: 'm_dps',   icon: '⚡', name: 'Overcharged Coils',  desc: '+30% All Laser & Drone DPS' },
+    { id: 'm_val',   icon: '🪙', name: 'Pure Ore Refining',  desc: '+35% All Credits Earned' },
+    { id: 'm_crit',  icon: '🎯', name: 'Precision Optics',   desc: '+12% Crit Chance & +0.5x Crit DMG' },
+    { id: 'm_fever', icon: '🔥', name: 'Plasma Capacitor',   desc: 'Faster Overdrive Fever Charge' },
+    { id: 'm_vault', icon: '🎁', name: 'Orbital Supply Pod', desc: 'Instant +25x Current Ore/sec Credits!' }
+  ];
+
+  const ROCK_THEMES = [
+    { name: 'IRON ASTEROID',   col: '#7f8fa6', glow: '#00f0ff' },
+    { name: 'COBALT CLUSTER',  col: '#38bdf8', glow: '#00f0ff' },
+    { name: 'PLASMA GEODE',    col: '#a855f7', glow: '#e879f9' },
+    { name: 'SOLAR TITANITE',  col: '#f59e0b', glow: '#ffc93c' },
+    { name: 'STAR-CORE BOSS',  col: '#ff2e88', glow: '#ff6b35' }
+  ];
+
+  const DAILY_MULTS = [1, 1.5, 2, 3, 4, 6, 10];
+  const WARP_BASE = 15000;
+
+  let state = {
+    started: false,
+    credits: 0,
+    runCredits: 0,
+    lifetimeCredits: 0,
+    crystals: 0,
+    warps: 0,
+    sector: 1,
+    rockHp: 35,
+    rockMaxHp: 35,
+    isBoss: false,
+    bossTime: 40,
+    bossesSlain: 0,
+    cometsCaught: 0,
+    units: { drill: 0, drone: 0, smelter: 0, refinery: 0, harvester: 0 },
+    tech: {},
+    mods: { dps: 1, val: 1, crit: 0.12, critMult: 2.5, feverSpd: 1 },
+    feverCharge: 0,
+    feverActive: false,
+    feverLeft: 0,
+    feverMult: 3,
+    ad2xLeft: 0,
+    cometCd: 18,
+    lastDaily: '',
+    streakDay: 0,
+    muted: false,
+    draftChoices: []
+  };
+
+  function fmt(n) {
+    if (!Number.isFinite(n)) return '0';
+    if (n < 1000) return Math.floor(n).toString();
+    const u = ['K', 'M', 'B', 'T', 'Qa'];
+    let i = -1;
+    while (n >= 1000 && i < u.length - 1) { n /= 1000; i++; }
+    return (n >= 100 ? n.toFixed(0) : n.toFixed(1)) + u[i];
+  }
+
+  function isModalOpen() {
+    return !!document.querySelector('.overlay:not(.hidden)');
+  }
+
+  function getGlobalMult() {
+    const dm = 1 + state.crystals * 0.25;
+    const belt = state.tech.t_belt ? 1.6 : 1;
+    const ad2x = state.ad2xLeft > 0 ? 2 : 1;
+    const fev = state.feverActive ? state.feverMult : 1;
+    return dm * belt * state.mods.dps * state.mods.val * ad2x * fev;
+  }
+
+  function getClickPower() {
+    let base = 4;
+    UNITS.forEach((u) => { base += (state.units[u.id] || 0) * u.click; });
+    if (state.tech.t_lens) base *= 2;
+    return Math.max(4, base * getGlobalMult());
+  }
+
+  function getCps() {
+    let base = 0;
+    UNITS.forEach((u) => {
+      let amt = (state.units[u.id] || 0) * u.cps;
+      if (u.id === 'drone' && state.tech.t_ai) amt *= 2;
+      base += amt;
+    });
+    return base * getGlobalMult();
+  }
+
+  function getUnitCost(u) {
+    return Math.floor(u.baseCost * Math.pow(u.mult, state.units[u.id] || 0));
+  }
+
+  function getClaimableCrystals() {
+    if (state.runCredits < WARP_BASE) return 0;
+    return Math.floor(Math.sqrt(state.runCredits / WARP_BASE));
+  }
+
+  function addCredits(amt) {
+    if (amt <= 0) return;
+    state.credits += amt;
+    state.runCredits += amt;
+    state.lifetimeCredits += amt;
+  }
+
+  function setupSector(sec) {
+    state.sector = Math.max(1, sec);
+    state.isBoss = (state.sector % 5 === 0);
+    const baseHp = 35 * Math.pow(1.36, state.sector - 1);
+    state.rockMaxHp = Math.round(state.isBoss ? baseHp * 5.2 : baseHp);
+    state.rockHp = state.rockMaxHp;
+    state.bossTime = 40;
+    const rb = document.getElementById('rock-bar');
+    rb.classList.toggle('boss', state.isBoss);
+    document.getElementById('boss-timer').classList.toggle('hidden', !state.isBoss);
+  }
+
+  function showToast(msg) {
+    const w = document.getElementById('toast-wrap');
+    const d = document.createElement('div');
+    d.className = 'toast';
+    d.textContent = msg;
+    w.appendChild(d);
+    setTimeout(() => { d.style.opacity = '0'; d.style.transition = 'opacity .3s'; setTimeout(() => d.remove(), 300); }, 2300);
+  }
+
+  function triggerFever(sec = 16, mult = 3) {
+    state.feverActive = true;
+    state.feverLeft = Math.max(state.feverLeft, sec);
+    state.feverMult = Math.max(state.feverMult, mult);
+    state.feverCharge = 100;
+    SFX.fever();
+    burst(canvasW / 2, canvasH / 2, '#ff2e88', 22);
+    showToast(`🔥 LASER OVERDRIVE! ${state.feverMult}x ORE & 100% CRITS!`);
+  }
+
+  function openTechDraft() {
+    state.draftChoices = [...DRAFT_MODULES].sort(() => Math.random() - 0.5).slice(0, 3);
+    renderTechDraft();
+    document.getElementById('modal-tech').classList.remove('hidden');
+    GameSDK.gameplayStop();
+  }
+
+  function renderTechDraft() {
+    document.getElementById('tech-choices').innerHTML = state.draftChoices.map((m) => `
+      <button type="button" class="tech-card" data-mod="${m.id}">
+        <span class="tech-ico">${m.icon}</span>
+        <div>
+          <div class="tech-name">${m.name}</div>
+          <div class="tech-desc">${m.desc}</div>
+        </div>
+      </button>
+    `).join('');
+  }
+
+  function applyDraftModule(id) {
+    if (id === 'm_dps') state.mods.dps *= 1.3;
+    else if (id === 'm_val') state.mods.val *= 1.35;
+    else if (id === 'm_crit') { state.mods.crit = Math.min(0.85, state.mods.crit + 0.12); state.mods.critMult += 0.5; }
+    else if (id === 'm_fever') state.mods.feverSpd *= 1.35;
+    else if (id === 'm_vault') {
+      const bonus = Math.max(250, Math.round(getCps() * 25 + getClickPower() * 20));
+      addCredits(bonus);
+      showToast(`🎁 Orbital Pod: +🪙${fmt(bonus)} Credits!`);
+    }
+    document.getElementById('modal-tech').classList.add('hidden');
+    SFX.buy();
+    GameSDK.gameplayStart();
+    renderAll();
+    saveState();
+  }
+
+  function onRockShattered() {
+    const wasBoss = state.isBoss;
+    const bossMult = wasBoss ? (state.tech.t_core ? 2.4 : 1.6) : 0.75;
+    const reward = Math.max(25, Math.round(state.rockMaxHp * bossMult * state.mods.val));
+    addCredits(reward);
+    SFX.shatter();
+    burst(canvasW / 2, canvasH / 2, wasBoss ? '#ff2e88' : '#00f0ff', wasBoss ? 36 : 18);
+    shake = wasBoss ? 12 : 6;
+    if (wasBoss) {
+      state.bossesSlain++;
+      GameSDK.happytime();
+      showToast(`💥 STAR-CORE BOSS SHATTERED! +🪙${fmt(reward)}!`);
+    } else {
+      showToast(`✨ Sector ${state.sector} Cleared! +🪙${fmt(reward)}`);
+    }
+    const cleared = state.sector;
+    setupSector(state.sector + 1);
+    if (cleared % 2 === 0) openTechDraft();
+    renderAll();
+    saveState();
+  }
+
+  /* --- Canvas Renderer --- */
+  const canvas = document.getElementById('space-canvas');
+  const ctx = canvas.getContext('2d');
+  let canvasW = 400, canvasH = 260, rot = 0, shake = 0;
+  const stars = Array.from({ length: 55 }, () => ({ x: Math.random(), y: Math.random(), r: 0.7 + Math.random() * 1.6, a: 0.3 + Math.random() * 0.7 }));
+  const particles = [], floats = [], lasers = [];
+  let comet = null;
+
+  function resizeCanvas() {
+    const rect = canvas.parentElement.getBoundingClientRect();
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    canvasW = Math.max(180, Math.floor(rect.width));
+    canvasH = Math.max(120, Math.floor(rect.height));
+    canvas.width = Math.floor(canvasW * dpr);
+    canvas.height = Math.floor(canvasH * dpr);
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  }
+  window.addEventListener('resize', resizeCanvas);
+
+  function burst(x, y, col, n = 12) {
+    for (let i = 0; i < n; i++) {
+      const a = Math.random() * Math.PI * 2, sp = 45 + Math.random() * 130;
+      particles.push({ x, y, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp, r: 2 + Math.random() * 3, col, life: 0.45 });
+    }
+  }
+
+  function fireLaserAt(tx, ty) {
+    if (!state.started || isModalOpen() || GameSDK.isAdPlaying) return;
+    document.getElementById('tap-hint').style.display = 'none';
+    if (comet && Math.hypot(tx - comet.x, ty - comet.y) <= 34) {
+      const reward = Math.max(300, Math.round(getCps() * 30 + getClickPower() * 28));
+      addCredits(reward);
+      state.cometsCaught++;
+      SFX.comet();
+      GameSDK.happytime();
+      burst(comet.x, comet.y, '#ffc93c', 26);
+      floats.push({ x: comet.x, y: comet.y - 10, text: `☄️ +${fmt(reward)}!`, col: '#ffc93c', life: 1.0 });
+      showToast(`☄️ Golden Comet Caught! +🪙${fmt(reward)}!`);
+      comet = null;
+      renderQuick();
+      return;
+    }
+
+    const critChance = state.feverActive ? 1.0 : (state.mods.crit + (state.tech.t_crit ? 0.15 : 0));
+    const isCrit = Math.random() < critChance;
+    let dmg = getClickPower() * (isCrit ? state.mods.critMult : 1);
+    addCredits(dmg);
+    state.rockHp -= dmg;
+    if (!state.feverActive) {
+      state.feverCharge = Math.min(100, state.feverCharge + 7.5 * state.mods.feverSpd);
+      if (state.feverCharge >= 100) triggerFever(16, 3);
+    }
+    const cx = canvasW / 2, cy = canvasH / 2;
+    lasers.push({ x1: 24, y1: canvasH - 18, x2: cx + (Math.random() - 0.5) * 26, y2: cy + (Math.random() - 0.5) * 26, col: isCrit ? '#ffc93c' : '#00f0ff', life: 0.12 });
+    lasers.push({ x1: canvasW - 24, y1: canvasH - 18, x2: cx + (Math.random() - 0.5) * 26, y2: cy + (Math.random() - 0.5) * 26, col: isCrit ? '#ff2e88' : '#00f0ff', life: 0.12 });
+    burst(cx, cy, isCrit ? '#ffc93c' : '#00f0ff', isCrit ? 9 : 4);
+    if (floats.length < 28) {
+      floats.push({ x: cx + (Math.random() - 0.5) * 44, y: cy - 26, text: (isCrit ? 'CRIT ' : '+') + fmt(dmg), col: isCrit ? '#ffc93c' : '#fff', life: 0.65 });
+    }
+    SFX.laser(isCrit);
+    shake = Math.max(shake, isCrit ? 5 : 2.2);
+    if (state.rockHp <= 0) onRockShattered();
+    renderQuick();
+  }
+
+  function drawScene(dt) {
+    rot += dt * 0.45;
+    if (shake > 0) shake = Math.max(0, shake - dt * 24);
+    ctx.fillStyle = '#060918';
+    ctx.fillRect(0, 0, canvasW, canvasH);
+
+    // Stars
+    for (const s of stars) {
+      ctx.fillStyle = `rgba(210, 235, 255, ${s.a})`;
+      ctx.beginPath(); ctx.arc(s.x * canvasW, s.y * canvasH, s.r, 0, Math.PI * 2); ctx.fill();
+    }
+
+    const sx = shake > 0 ? (Math.random() - 0.5) * shake : 0;
+    const sy = shake > 0 ? (Math.random() - 0.5) * shake : 0;
+    const cx = canvasW / 2 + sx, cy = canvasH / 2 + sy;
+    const rockR = Math.min(canvasW, canvasH) * (state.isBoss ? 0.28 : 0.22);
+    const theme = state.isBoss ? ROCK_THEMES[4] : ROCK_THEMES[(state.sector - 1) % 4];
+
+    // Asteroid Glow + Polygon
+    ctx.save();
+    ctx.translate(cx, cy);
+    ctx.rotate(rot);
+    ctx.shadowColor = theme.glow;
+    ctx.shadowBlur = state.isBoss ? 28 : 18;
+    ctx.fillStyle = theme.col;
+    ctx.strokeStyle = theme.glow;
+    ctx.lineWidth = state.isBoss ? 3.5 : 2.2;
+    ctx.beginPath();
+    const pts = state.isBoss ? 10 : 8;
+    for (let i = 0; i < pts; i++) {
+      const a = (i / pts) * Math.PI * 2;
+      const rad = rockR * (0.86 + ((i * 37) % 10) * 0.025);
+      const px = Math.cos(a) * rad, py = Math.sin(a) * rad;
+      i === 0 ? ctx.moveTo(px, py) : ctx.lineTo(px, py);
+    }
+    ctx.closePath(); ctx.fill(); ctx.stroke();
+    // Glowing mineral core
+    ctx.fillStyle = '#ffffffcc';
+    ctx.beginPath(); ctx.arc(0, 0, rockR * 0.25, 0, Math.PI * 2); ctx.fill();
+    ctx.restore();
+
+    // Autonomous Orbiting Mining Drones
+    const droneCount = Math.min(8, (state.units.drone || 0) + (state.units.harvester || 0));
+    for (let i = 0; i < droneCount; i++) {
+      const a = rot * 1.8 + (i / Math.max(1, droneCount)) * Math.PI * 2;
+      const dx = cx + Math.cos(a) * (rockR + 32);
+      const dy = cy + Math.sin(a) * (rockR + 32);
+      ctx.strokeStyle = 'rgba(46, 229, 157, 0.45)'; ctx.lineWidth = 1.6;
+      ctx.beginPath(); ctx.moveTo(dx, dy); ctx.lineTo(cx, cy); ctx.stroke();
+      ctx.fillStyle = '#2ee59d';
+      ctx.beginPath(); ctx.arc(dx, dy, 5, 0, Math.PI * 2); ctx.fill();
+    }
+
+    // Lasers
+    for (let i = lasers.length - 1; i >= 0; i--) {
+      const l = lasers[i]; l.life -= dt;
+      if (l.life <= 0) { lasers.splice(i, 1); continue; }
+      ctx.save(); ctx.strokeStyle = l.col; ctx.lineWidth = 3; ctx.shadowColor = l.col; ctx.shadowBlur = 12;
+      ctx.beginPath(); ctx.moveTo(l.x1, l.y1); ctx.lineTo(l.x2, l.y2); ctx.stroke(); ctx.restore();
+    }
+
+    // Golden Comet
+    if (comet) {
+      comet.x += comet.vx * dt; comet.y += comet.vy * dt;
+      ctx.save();
+      ctx.fillStyle = '#ffc93c'; ctx.shadowColor = '#ffc93c'; ctx.shadowBlur = 18;
+      ctx.beginPath(); ctx.arc(comet.x, comet.y, 13, 0, Math.PI * 2); ctx.fill();
+      ctx.font = '15px "Segoe UI Emoji", sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+      ctx.fillText('☄️', comet.x, comet.y + 1);
+      ctx.restore();
+      if (comet.x > canvasW + 40 || comet.x < -40) comet = null;
+    }
+
+    // Particles & Floats
+    for (let i = particles.length - 1; i >= 0; i--) {
+      const p = particles[i]; p.life -= dt; p.x += p.vx * dt; p.y += p.vy * dt;
+      if (p.life <= 0) { particles.splice(i, 1); continue; }
+      ctx.globalAlpha = Math.max(0, p.life / 0.45);
+      ctx.fillStyle = p.col; ctx.beginPath(); ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2); ctx.fill();
+    }
+    ctx.globalAlpha = 1;
+    ctx.font = '900 13px "Segoe UI", sans-serif'; ctx.textAlign = 'center';
+    for (let i = floats.length - 1; i >= 0; i--) {
+      const f = floats[i]; f.life -= dt; f.y -= 34 * dt;
+      if (f.life <= 0) { floats.splice(i, 1); continue; }
+      ctx.globalAlpha = Math.max(0, f.life / 0.65);
+      ctx.fillStyle = f.col; ctx.fillText(f.text, f.x, f.y);
+    }
+    ctx.globalAlpha = 1;
+  }
+
+  /* --- UI Rendering --- */
+  function renderQuick() {
+    document.getElementById('hud-sector').textContent = `SECTOR ${state.sector}`;
+    document.getElementById('hud-credits').textContent = fmt(state.credits);
+    document.getElementById('hud-cps').textContent = `${fmt(getCps())}/s`;
+    if (state.crystals > 0 || state.warps > 0) {
+      document.getElementById('dm-chip').style.display = 'flex';
+      document.getElementById('hud-dm').textContent = fmt(state.crystals);
+    }
+    const theme = state.isBoss ? ROCK_THEMES[4] : ROCK_THEMES[(state.sector - 1) % 4];
+    document.getElementById('rock-name').textContent = `${theme.name} · Sector ${state.sector}`;
+    document.getElementById('rock-hp-txt').textContent = `${fmt(Math.ceil(Math.max(0, state.rockHp)))} / ${fmt(state.rockMaxHp)} HP`;
+    document.getElementById('rock-hp-fill').style.width = `${Math.max(0, Math.min(100, (state.rockHp / state.rockMaxHp) * 100))}%`;
+    if (state.isBoss) document.getElementById('boss-timer').textContent = `⏱️ ${Math.max(0, state.bossTime).toFixed(1)}s`;
+
+    const fw = document.getElementById('fever-wrap');
+    fw.classList.toggle('active', state.feverActive);
+    document.getElementById('fever-fill').style.width = `${state.feverActive ? 100 : state.feverCharge}%`;
+    document.getElementById('fever-txt').textContent = state.feverActive ? `${state.feverMult}x ACTIVE (${Math.ceil(state.feverLeft)}s)` : `${Math.floor(state.feverCharge)}%`;
+
+    let chips = '';
+    if (state.ad2xLeft > 0) chips += `<span class="buff-chip">⚡ 2x Ore ${Math.ceil(state.ad2xLeft)}s</span>`;
+    if (state.feverActive) chips += `<span class="buff-chip fire">🔥 ${state.feverMult}x Fever ${Math.ceil(state.feverLeft)}s</span>`;
+    document.getElementById('buff-strip').innerHTML = chips;
+  }
+
+  function renderFactory() {
+    document.getElementById('pane-factory').innerHTML = UNITS.map((u) => {
+      const lvl = state.units[u.id] || 0;
+      const cost = getUnitCost(u);
+      const can = state.credits >= cost;
+      return `
+        <div class="shop-card ${can ? 'can-buy' : 'locked'}" data-unit="${u.id}">
+          <div class="sc-left">
+            <span class="sc-icon">${u.icon}</span>
+            <div>
+              <div class="sc-name">${u.name} <span class="sc-lvl">Lv ${lvl}</span></div>
+              <div class="sc-desc">${u.desc}</div>
+            </div>
+          </div>
+          <div class="sc-price">
+            <div class="sc-cost">🪙 ${fmt(cost)}</div>
+            <div class="sc-gain">${u.cps > 0 ? `+${fmt(u.cps * getGlobalMult())}/s` : `+${fmt(u.click * getGlobalMult())} tap`}</div>
+          </div>
+        </div>`;
+    }).join('');
+  }
+
+  function renderTechShop() {
+    document.getElementById('pane-tech').innerHTML = TECH_SHOP.map((t) => {
+      const owned = !!state.tech[t.id];
+      const can = !owned && state.credits >= t.cost;
+      return `
+        <div class="shop-card ${owned ? 'locked' : (can ? 'can-buy' : 'locked')}" data-tech="${t.id}">
+          <div class="sc-left">
+            <span class="sc-icon">${t.icon}</span>
+            <div>
+              <div class="sc-name">${t.name}</div>
+              <div class="sc-desc">${t.desc}</div>
+            </div>
+          </div>
+          <div class="sc-price">
+            <div class="sc-cost">${owned ? '✓ OWNED' : `🪙 ${fmt(t.cost)}`}</div>
+          </div>
+        </div>`;
+    }).join('');
+  }
+
+  function renderWarp() {
+    const claim = getClaimableCrystals();
+    const btn = document.getElementById('btn-warp');
+    btn.disabled = claim <= 0;
+    btn.textContent = `🌌 WARP FOR +${fmt(claim)} CRYSTALS`;
+    document.getElementById('warp-status').textContent = claim > 0
+      ? `Ready to harvest +${fmt(claim)} Dark Matter Crystals (+${claim * 25}% permanent boost)!`
+      : `Run Credits: ${fmt(state.runCredits)} / ${fmt(WARP_BASE)} for your first Crystal.`;
+    document.getElementById('warp-stats').innerHTML =
+      `Crystals Owned: <strong>${fmt(state.crystals)}</strong> (+${state.crystals * 25}% All)<br/>` +
+      `Galaxy Warps: <strong>${state.warps}</strong> · Bosses Shattered: <strong>${state.bossesSlain}</strong> · Comets Caught: <strong>${state.cometsCaught}</strong>`;
+  }
+
+  function renderAll() { renderQuick(); renderFactory(); renderTechShop(); renderWarp(); }
+
+  /* --- 7-Day Daily Streak --- */
+  const todayStr = () => new Date().toISOString().slice(0, 10);
+  function canClaimDaily() { return !state.lastDaily || state.lastDaily < todayStr(); }
+  function openDaily() {
+    const claimable = canClaimDaily();
+    const base = Math.max(250, Math.round(getCps() * 25 + state.rockMaxHp * 2));
+    const idx = state.streakDay % 7;
+    document.getElementById('daily-grid').innerHTML = DAILY_MULTS.map((m, i) =>
+      `<div class="daily-cell ${i < idx ? 'done' : ''} ${claimable && i === idx ? 'today' : ''}">DAY ${i + 1}<br/>🪙${fmt(base * m)}</div>`
+    ).join('');
+    document.getElementById('daily-sub').textContent = claimable
+      ? `Day ${idx + 1} Orbital Supply Ready: +🪙${fmt(base * DAILY_MULTS[idx])}!`
+      : `Today's supply is claimed! Come back tomorrow for Day ${(idx + 1) % 7 + 1}.`;
+    document.getElementById('btn-daily-2x').style.display = claimable ? 'flex' : 'none';
+    document.getElementById('btn-daily-claim').style.display = claimable ? 'block' : 'none';
+    document.getElementById('modal-daily').classList.remove('hidden');
+    GameSDK.gameplayStop();
+  }
+  function claimDaily(mult) {
+    if (!canClaimDaily()) return;
+    const base = Math.max(250, Math.round(getCps() * 25 + state.rockMaxHp * 2));
+    const idx = state.streakDay % 7;
+    const amt = Math.round(base * DAILY_MULTS[idx] * mult);
+    state.lastDaily = todayStr();
+    state.streakDay = (idx + 1) % 7;
+    addCredits(amt);
+    SFX.comet();
+    GameSDK.happytime();
+    showToast(`📅 Daily Supply Claimed: +🪙${fmt(amt)}!`);
+    document.getElementById('modal-daily').classList.add('hidden');
+    GameSDK.gameplayStart();
+    renderAll();
+    saveState();
+  }
+
+  /* --- Save / Load --- */
+  function saveState() {
+    GameSDK.save({
+      credits: state.credits, runCredits: state.runCredits, lifetimeCredits: state.lifetimeCredits,
+      crystals: state.crystals, warps: state.warps, sector: state.sector,
+      bossesSlain: state.bossesSlain, cometsCaught: state.cometsCaught,
+      units: state.units, tech: state.tech, mods: state.mods,
+      lastDaily: state.lastDaily, streakDay: state.streakDay, muted: SFX.muted
+    });
+  }
+  function loadState() {
+    const s = GameSDK.load();
+    if (!s || typeof s !== 'object') { setupSector(1); return; }
+    Object.assign(state, {
+      credits: Number(s.credits) || 0, runCredits: Number(s.runCredits) || 0, lifetimeCredits: Number(s.lifetimeCredits) || 0,
+      crystals: Number(s.crystals) || 0, warps: Number(s.warps) || 0,
+      bossesSlain: Number(s.bossesSlain) || 0, cometsCaught: Number(s.cometsCaught) || 0,
+      units: Object.assign(state.units, s.units || {}), tech: s.tech || {},
+      mods: Object.assign(state.mods, s.mods || {}),
+      lastDaily: s.lastDaily || '', streakDay: Number(s.streakDay) || 0
+    });
+    SFX.muted = !!s.muted;
+    setupSector(Number(s.sector) || 1);
+  }
+
+  /* --- Main Loop --- */
+  let lastT = performance.now(), uiAcc = 0, saveAcc = 0;
+  function loop(now) {
+    const dt = Math.min(0.05, (now - lastT) / 1000);
+    lastT = now;
+    if (state.started && !isModalOpen() && !GameSDK.isAdPlaying) {
+      const cps = getCps();
+      if (cps > 0) {
+        addCredits(cps * dt);
+        state.rockHp -= cps * dt;
+        if (state.rockHp <= 0) onRockShattered();
+      }
+      if (state.isBoss) {
+        state.bossTime -= dt;
+        if (state.bossTime <= 0) {
+          showToast('⏱️ Star-Core Escaped! Upgrade Drones & retry!');
+          setupSector(state.sector);
+        }
+      }
+      if (state.feverActive) {
+        state.feverLeft -= dt;
+        if (state.feverLeft <= 0) { state.feverActive = false; state.feverLeft = 0; state.feverCharge = 0; state.feverMult = 3; }
+      } else if (state.feverCharge > 0) {
+        state.feverCharge = Math.max(0, state.feverCharge - dt * 4.5);
+      }
+      if (state.ad2xLeft > 0) state.ad2xLeft = Math.max(0, state.ad2xLeft - dt);
+
+      state.cometCd -= dt;
+      if (state.cometCd <= 0 && !comet) {
+        const fromLeft = Math.random() < 0.5;
+        comet = { x: fromLeft ? -18 : canvasW + 18, y: 26 + Math.random() * (canvasH * 0.45), vx: fromLeft ? 78 : -78, vy: (Math.random() - 0.5) * 18 };
+        state.cometCd = 18 + Math.random() * 8;
+        showToast('☄️ GOLDEN COMET! Tap it for 8x Credits!');
+      }
+
+      uiAcc += dt;
+      if (uiAcc >= 0.2) { uiAcc = 0; renderAll(); }
+      saveAcc += dt;
+      if (saveAcc >= 10) { saveAcc = 0; saveState(); }
+    }
+    drawScene(dt);
+    requestAnimationFrame(loop);
+  }
+
+  /* --- Init & Bindings --- */
+  function init() {
+    loadState();
+    GameSDK.init();
+    resizeCanvas();
+    document.getElementById('btn-mute').textContent = SFX.muted ? '🔇' : '🔊';
+    renderAll();
+
+    document.getElementById('btn-play').addEventListener('click', () => {
+      state.started = true;
+      document.getElementById('modal-start').classList.add('hidden');
+      resizeCanvas();
+      GameSDK.gameplayStart();
+      canvas.focus({ preventScroll: true });
+    });
+
+    canvas.addEventListener('pointerdown', (e) => {
+      e.preventDefault();
+      const r = canvas.getBoundingClientRect();
+      fireLaserAt(e.clientX - r.left, e.clientY - r.top);
+    });
+
+    window.addEventListener('keydown', (e) => {
+      if (e.code === 'Space' && !e.repeat && state.started && !isModalOpen() && !GameSDK.isAdPlaying) {
+        e.preventDefault();
+        fireLaserAt(canvasW / 2, canvasH / 2);
+      }
+    });
+
+    document.querySelectorAll('.tab-btn[data-tab]').forEach((b) => {
+      b.addEventListener('click', () => {
+        document.querySelectorAll('.tab-btn[data-tab]').forEach((x) => x.classList.remove('active'));
+        document.querySelectorAll('.tab-pane').forEach((p) => p.classList.remove('active'));
+        b.classList.add('active');
+        document.getElementById('pane-' + b.dataset.tab).classList.add('active');
+      });
+    });
+
+    document.getElementById('pane-factory').addEventListener('click', (e) => {
+      const c = e.target.closest('[data-unit]'); if (!c) return;
+      const u = UNITS.find((x) => x.id === c.dataset.unit);
+      const cost = getUnitCost(u);
+      if (state.credits < cost) return;
+      state.credits -= cost;
+      state.units[u.id] = (state.units[u.id] || 0) + 1;
+      SFX.buy();
+      renderAll();
+      saveState();
+    });
+
+    document.getElementById('pane-tech').addEventListener('click', (e) => {
+      const c = e.target.closest('[data-tech]'); if (!c) return;
+      const t = TECH_SHOP.find((x) => x.id === c.dataset.tech);
+      if (state.tech[t.id] || state.credits < t.cost) return;
+      state.credits -= t.cost;
+      state.tech[t.id] = true;
+      SFX.fever();
+      showToast(`⚡ Unlocked ${t.name}!`);
+      renderAll();
+      saveState();
+    });
+
+    document.getElementById('btn-warp').addEventListener('click', () => {
+      const claim = getClaimableCrystals(); if (claim <= 0) return;
+      state.crystals += claim; state.warps++;
+      state.credits = 0; state.runCredits = 0;
+      state.units = { drill: 0, drone: 0, smelter: 0, refinery: 0, harvester: 0 };
+      state.tech = {};
+      setupSector(1);
+      SFX.comet();
+      GameSDK.happytime();
+      showToast(`🌌 Warped! +${fmt(claim)} Dark Matter Crystals!`);
+      renderAll();
+      saveState();
+    });
+
+    document.getElementById('tech-choices').addEventListener('click', (e) => {
+      const b = e.target.closest('[data-mod]');
+      if (b) applyDraftModule(b.dataset.mod);
+    });
+
+    document.getElementById('btn-ad-reroll').addEventListener('click', () => {
+      GameSDK.requestRewardedAd(() => {
+        state.draftChoices = [...DRAFT_MODULES].sort(() => Math.random() - 0.5).slice(0, 3);
+        SFX.buy();
+        renderTechDraft();
+      });
+    });
+
+    document.getElementById('ad-btn-2x').addEventListener('click', () => {
+      GameSDK.requestRewardedAd(() => { state.ad2xLeft += 180; SFX.fever(); showToast('⚡ 2x Ore & DPS Activated for 3 Min!'); renderQuick(); });
+    });
+    document.getElementById('ad-btn-fever').addEventListener('click', () => {
+      GameSDK.requestRewardedAd(() => { triggerFever(18, 4); renderQuick(); });
+    });
+    document.getElementById('ad-btn-meteor').addEventListener('click', () => {
+      GameSDK.requestRewardedAd(() => {
+        const amt = Math.max(400, Math.round(getCps() * 35 + getClickPower() * 30));
+        addCredits(amt); SFX.comet(); burst(canvasW / 2, canvasH / 2, '#ffc93c', 30);
+        showToast(`☄️ Meteor Jackpot: +🪙${fmt(amt)} Credits!`); renderAll();
+      });
+    });
+
+    document.getElementById('btn-mute').addEventListener('click', (e) => {
+      const m = SFX.toggleMute();
+      e.currentTarget.textContent = m ? '🔇' : '🔊';
+      saveState();
+    });
+    document.getElementById('btn-daily').addEventListener('click', openDaily);
+    document.getElementById('btn-daily-close').addEventListener('click', () => { document.getElementById('modal-daily').classList.add('hidden'); if (state.started) GameSDK.gameplayStart(); });
+    document.getElementById('btn-daily-claim').addEventListener('click', () => claimDaily(1));
+    document.getElementById('btn-daily-2x').addEventListener('click', () => GameSDK.requestRewardedAd(() => claimDaily(2), () => claimDaily(1)));
+
+    window.addEventListener('beforeunload', saveState);
+    requestAnimationFrame(loop);
+  }
+
+  window.addEventListener('DOMContentLoaded', init);
+})();
+</script>
+</body>
+</html>
