@@ -74,6 +74,27 @@ html, body, #game-root {
 .streak-banner.hidden { display: none; }
 @keyframes popStreak { from { transform: translateX(-50%) scale(0.7); opacity: 0; } to { transform: translateX(-50%) scale(1); opacity: 1; } }
 
+.control-hint-pill {
+  position: fixed;
+  bottom: 62px;
+  left: 50%;
+  transform: translateX(-50%);
+  padding: 6px 14px;
+  border-radius: 99px;
+  background: rgba(10, 9, 28, 0.9);
+  border: 1.5px solid var(--cyan);
+  color: #dffcff;
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.4px;
+  z-index: 26;
+  pointer-events: none;
+  white-space: nowrap;
+  box-shadow: 0 0 18px rgba(0, 245, 255, 0.35);
+  transition: opacity 0.4s;
+}
+.control-hint-pill.hidden { display: none; }
+
 /* HUD */
 .hud {
   position: fixed;
@@ -312,6 +333,7 @@ html, body, #game-root {
     <!-- Kill Streak & Mission Banner -->
     <div id="mission-pill" class="mission-pill hidden">🎯 MISSION: Kill 35 Drones (0/35)</div>
     <div id="streak-banner" class="streak-banner hidden">🔥 25x UNSTOPPABLE!</div>
+    <div id="control-hint-pill" class="control-hint-pill hidden">⚡ DRAG or WASD to grab XP Gems · Weapons AUTO-FIRE!</div>
 
     <!-- In-Game Top HUD -->
     <header id="hud" class="hud hidden">
@@ -1007,6 +1029,7 @@ html, body, #game-root {
 
   function startRun() {
     if (window.RetentionGate?.blocked || window.GameSDK.isAdPlaying || run.adPending) return;
+    cancelAutoEndless();
     clearInput();
     sessionRuns++;
     const hero = getHero();
@@ -1021,11 +1044,11 @@ html, body, #game-root {
 
     run = {
       phase: 'playing', timeLeft: RUN_DURATION, elapsed: 0, kills: 0, coins: 0, endless: false,
-      revived: false, empUsed: false, firstPickupDone: false, nextOverdriveBoss: 255,
+      revived: false, empUsed: false, firstPickupDone: false, nextOverdriveBoss: 255, movedSec: 0,
       doubledCoins: false, settledCoins: 0, awardDelta: 0, adPending: false, lastResult: null, shake: 0,
       miniBossSpawned: false, finalBossSpawned: false,
       hero,
-      player: { x: 0, y: 0, angle: 0, r: 16, hp: maxHp, maxHp, speed, magnet, xp: 0, nextXp: 6, level: 1, invuln: 0 },
+      player: { x: 0, y: 0, angle: 0, r: 16, hp: maxHp, maxHp, speed, magnet, xp: 0, nextXp: 4, level: 1, invuln: 0 },
       skills: startSkills,
       missionIdx: 0, pickupsGrabbed: 0, bossesSlain: 0,
       enemies: [], bullets: [], gems: [], pickups: [],
@@ -1038,6 +1061,8 @@ html, body, #game-root {
     document.getElementById('hud').classList.remove('hidden');
     document.getElementById('boss-bar-wrap').classList.add('hidden');
     document.getElementById('streak-banner').classList.add('hidden');
+    const hintPill = document.getElementById('control-hint-pill');
+    if (hintPill) hintPill.classList.toggle('hidden', sessionRuns >= 2);
     updateMissionUI();
     focusGame();
     window.GameSDK.gameplayStart();
@@ -1239,9 +1264,35 @@ html, body, #game-root {
     window.GameSDK.gameplayStart();
   }
 
+  let autoEndlessIv = null;
+  function cancelAutoEndless() {
+    if (autoEndlessIv) { clearInterval(autoEndlessIv); autoEndlessIv = null; }
+    const eb = document.getElementById('btn-endless');
+    if (eb) eb.textContent = '🔥 ENDLESS OVERDRIVE (2x KILL COINS!)';
+  }
+
+  function enterEndlessOverdrive() {
+    cancelAutoEndless();
+    if (run.phase !== 'gameover' || run.lastResult !== 'victory' || run.endless || run.adPending || window.GameSDK.isAdPlaying || window.RetentionGate?.blocked) return;
+    run.endless = true;
+    run.player.hp = run.player.maxHp;
+    run.player.invuln = 2.5;
+    run.enemies = run.enemies.filter((e) => !!e.bossName);
+    run.novas.push({ x: run.player.x, y: run.player.y, r: 20, maxR: 520, life: 0.45 });
+    window.SFX.nova();
+    document.getElementById('screen-gameover').classList.add('hidden');
+    run.phase = 'playing';
+    focusGame();
+    window.GameSDK.gameplayStart();
+    showStreak('🔥 ENDLESS OVERDRIVE · 2X KILL COINS!');
+  }
+
   function endRun(victory) {
     if (run.phase !== 'playing') return;
+    cancelAutoEndless();
     clearInput();
+    const hintPill = document.getElementById('control-hint-pill');
+    if (hintPill) hintPill.classList.add('hidden');
     run.lastResult = victory ? 'victory' : 'defeat';
     run.phase = 'gameover';
     window.GameSDK.gameplayStop();
@@ -1266,6 +1317,21 @@ html, body, #game-root {
     const gameoverScreen = document.getElementById('screen-gameover');
     gameoverScreen.classList.remove('hidden');
     gameoverScreen.scrollTop = 0;
+
+    if (victory && !run.endless) {
+      let left = 6;
+      const eb = document.getElementById('btn-endless');
+      eb.textContent = `🔥 ENTERING ENDLESS OVERDRIVE (2x COINS) IN ${left}s...`;
+      autoEndlessIv = setInterval(() => {
+        if (run.phase !== 'gameover' || run.adPending || window.GameSDK.isAdPlaying || window.RetentionGate?.blocked) return;
+        left -= 1;
+        if (left <= 0) {
+          enterEndlessOverdrive();
+        } else {
+          eb.textContent = `🔥 ENTERING ENDLESS OVERDRIVE (2x COINS) IN ${left}s...`;
+        }
+      }, 1000);
+    }
   }
 
   function pauseGame() {
@@ -1278,7 +1344,10 @@ html, body, #game-root {
 
   function showMenu() {
     if (window.RetentionGate?.blocked || window.GameSDK.isAdPlaying || run.adPending) return;
+    cancelAutoEndless();
     clearInput();
+    const hintPill = document.getElementById('control-hint-pill');
+    if (hintPill) hintPill.classList.add('hidden');
     run.phase = 'menu';
     window.GameSDK.gameplayStop();
     hideAllScreens();
@@ -1353,6 +1422,11 @@ html, body, #game-root {
       p.x += (vx / vlen) * p.speed * dt;
       p.y += (vy / vlen) * p.speed * dt;
       p.angle = Math.atan2(vy, vx);
+      run.movedSec = (run.movedSec || 0) + dt;
+      if (run.movedSec >= 2.2 || p.level >= 2) {
+        const hp = document.getElementById('control-hint-pill');
+        if (hp && !hp.classList.contains('hidden')) hp.classList.add('hidden');
+      }
       // Thruster exhaust particles
       if (Math.random() < 0.55) {
         run.particles.push({
@@ -1954,20 +2028,7 @@ html, body, #game-root {
       window.GameSDK.requestRewardedAd(() => finish(true), () => finish(false));
     });
 
-    document.getElementById('btn-endless').addEventListener('click', () => {
-      if (run.phase !== 'gameover' || run.lastResult !== 'victory' || run.endless || run.adPending || window.GameSDK.isAdPlaying || window.RetentionGate?.blocked) return;
-      run.endless = true;
-      run.player.hp = run.player.maxHp;
-      run.player.invuln = 2.5;
-      run.enemies = run.enemies.filter((e) => !!e.bossName);
-      run.novas.push({ x: run.player.x, y: run.player.y, r: 20, maxR: 520, life: 0.45 });
-      window.SFX.nova();
-      document.getElementById('screen-gameover').classList.add('hidden');
-      run.phase = 'playing';
-      focusGame();
-      window.GameSDK.gameplayStart();
-      showStreak('🔥 ENDLESS OVERDRIVE · 2X KILL COINS!');
-    });
+    document.getElementById('btn-endless').addEventListener('click', enterEndlessOverdrive);
 
     document.getElementById('btn-ad-revive').addEventListener('click', () => {
       if (run.phase !== 'gameover' || run.lastResult !== 'defeat' || run.revived || run.adPending || window.GameSDK.isAdPlaying || window.RetentionGate?.blocked) return;
@@ -1991,6 +2052,7 @@ html, body, #game-root {
 
     document.getElementById('btn-ad-2xcoins').addEventListener('click', () => {
       if (run.phase !== 'gameover' || run.doubledCoins || run.awardDelta <= 0 || run.adPending || window.GameSDK.isAdPlaying || window.RetentionGate?.blocked) return;
+      cancelAutoEndless();
       const pendingRun = run, extra = run.awardDelta, ticket = {};
       run.adPending = ticket;
       window.GameSDK.requestRewardedAd(() => {

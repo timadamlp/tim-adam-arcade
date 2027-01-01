@@ -232,6 +232,22 @@ html, body, #app {
   color: var(--amber);
 }
 .scan-result.hidden { display: none; }
+.training-hint {
+  padding: 6px 8px;
+  border-radius: 5px;
+  font-size: 11px;
+  font-weight: 800;
+  line-height: 1.3;
+  border: 1px solid rgba(51, 255, 153, 0.65);
+  background: rgba(51, 255, 153, 0.12);
+  color: #a8ffd6;
+}
+.training-hint.warn {
+  border-color: var(--amber);
+  background: rgba(255, 184, 51, 0.14);
+  color: #ffe099;
+}
+.training-hint.hidden { display: none; }
 
 /* Timer */
 .timer-bar-wrap { flex-shrink: 0; }
@@ -524,6 +540,7 @@ html, body, #app {
             <div class="dossier-row"><span>FLOOR:</span><strong id="doc-floor">---</strong></div>
             <div class="dossier-row"><span>EXPIRES:</span><strong id="doc-exp">---</strong></div>
             <div class="dossier-row"><span>NOTE:</span><strong id="doc-note">---</strong></div>
+            <div id="training-hint" class="training-hint hidden"></div>
             <div id="scan-result" class="scan-result hidden"></div>
           </div>
         </div>
@@ -1588,6 +1605,19 @@ html, body, #app {
     document.getElementById('doc-note').textContent = note;
     document.getElementById('scan-result').classList.add('hidden');
 
+    const thEl = document.getElementById('training-hint');
+    if (thEl) {
+      if (!state.isEndless && state.night === 1 && state.caseIndex < 2) {
+        thEl.classList.remove('hidden');
+        thEl.classList.toggle('warn', isAnomaly);
+        thEl.textContent = isAnomaly
+          ? `💡 TRAINING (${state.caseIndex + 1}/2): ANOMALY SPOTTED — ${reason} Press [D] QUARANTINE!`
+          : `💡 TRAINING (${state.caseIndex + 1}/2): ID starts with "SEC-", Exp >= 1999 & CCTV normal. Press [A] APPROVE!`;
+      } else {
+        thEl.classList.add('hidden');
+      }
+    }
+
     const clockEl = document.getElementById('hud-clock');
     clockEl.textContent = state.clockStr;
     clockEl.classList.toggle('cursed', state.isCursedTime);
@@ -1688,8 +1718,14 @@ html, body, #app {
     }
   }
 
+  let autoNextIv = null;
+  function cancelAutoNext() {
+    if (autoNextIv) { clearInterval(autoNextIv); autoNextIv = null; }
+  }
+
   function startShift(nightNum, endless = false) {
     if (window.GameSDK.isAdPlaying) return;
+    cancelAutoNext();
     lastDecisionAt = -Infinity;
     state.isEndless = !!endless;
     state.night = endless ? 6 : Math.min(5, Math.max(1, nightNum));
@@ -1784,6 +1820,26 @@ html, body, #app {
     }
 
     document.getElementById('modal-end').classList.remove('hidden');
+
+    cancelAutoNext();
+    if (survived && !state.isEndless && state.night < 5) {
+      let left = 5;
+      const targetNight = state.night + 1;
+      nextBtn.textContent = `▶ AUTO-STARTING NIGHT ${targetNight} IN ${left}s...`;
+      autoNextIv = setInterval(() => {
+        if (state.active || window.GameSDK.isAdPlaying || document.getElementById('modal-end').classList.contains('hidden')) {
+          cancelAutoNext();
+          return;
+        }
+        left -= 1;
+        if (left <= 0) {
+          cancelAutoNext();
+          startShift(targetNight, false);
+        } else {
+          nextBtn.textContent = `▶ AUTO-STARTING NIGHT ${targetNight} IN ${left}s...`;
+        }
+      }, 1000);
+    }
   }
 
   function updateHud() {
@@ -1884,6 +1940,7 @@ html, body, #app {
     });
     document.getElementById('btn-back-menu').addEventListener('click', () => {
       if (window.GameSDK.isAdPlaying) return;
+      cancelAutoNext();
       document.getElementById('modal-end').classList.add('hidden');
       renderMenu();
       document.getElementById('modal-menu').classList.remove('hidden');
