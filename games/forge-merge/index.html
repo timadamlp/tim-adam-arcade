@@ -1496,7 +1496,25 @@
     document.getElementById('hud-maxhp').textContent = state.maxHp;
     const cost = getBuyCost();
     document.getElementById('buy-cost').textContent = cost;
-    document.getElementById('btn-buy').disabled = state.gold < cost || findEmptyPad() === -1;
+    const buyBtn = document.getElementById('btn-buy');
+    const canBuy = state.gold >= cost && findEmptyPad() !== -1;
+    buyBtn.disabled = !canBuy;
+    const mergeBtn = document.getElementById('btn-merge-auto');
+    let canMerge = false;
+    const seenTiers = {};
+    for (const t of state.turrets) {
+      if (t && t.tier < 6) {
+        if (seenTiers[t.tier]) { canMerge = true; break; }
+        seenTiers[t.tier] = true;
+      }
+    }
+    if (state.wave <= 2) {
+      buyBtn.style.boxShadow = canBuy ? '0 0 16px rgba(46, 229, 157, 0.85)' : '';
+      mergeBtn.style.boxShadow = canMerge ? '0 0 16px rgba(255, 200, 61, 0.9)' : '';
+    } else {
+      buyBtn.style.boxShadow = '';
+      mergeBtn.style.boxShadow = '';
+    }
     document.getElementById('btn-wave-now').disabled = state.waveActive;
     updateBuffPill();
   }
@@ -1601,6 +1619,7 @@
   }
   function newRun() {
     initRun(); setModal(null); syncSettings(); saveProgress();
+    showToast('⚡ TIP: Buy Turrets & Drag matching tiers (or tap AUTO-MERGE) to evolve!');
   }
   el('btn-play').addEventListener('click', () => {
     if (activeModal!=='modal-start' || adPending) return;

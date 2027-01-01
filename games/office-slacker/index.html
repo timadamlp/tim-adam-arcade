@@ -939,6 +939,26 @@ html, body, #app {
     nextBtn.dataset.ot = (run.isOvertime || (survived && run.dayIdx === 4)) ? '1' : '0';
 
     document.getElementById('modal-end').classList.remove('hidden');
+
+    if (window._osAutoNextIv) { clearInterval(window._osAutoNextIv); window._osAutoNextIv = null; }
+    if (survived && !run.isOvertime && run.dayIdx < 4) {
+      let left = 5;
+      const nextDay = run.dayIdx + 1;
+      nextBtn.textContent = `▶ AUTO-CLOCKING IN (${DAYS[nextDay]}) IN ${left}s...`;
+      window._osAutoNextIv = setInterval(() => {
+        if (run.active || run.adPending || window.GameSDK.isAdPlaying || document.getElementById('modal-end').classList.contains('hidden')) {
+          clearInterval(window._osAutoNextIv); window._osAutoNextIv = null;
+          return;
+        }
+        left -= 1;
+        if (left <= 0) {
+          clearInterval(window._osAutoNextIv); window._osAutoNextIv = null;
+          startShift(nextDay, false);
+        } else {
+          nextBtn.textContent = `▶ AUTO-CLOCKING IN (${DAYS[nextDay]}) IN ${left}s...`;
+        }
+      }, 1000);
+    }
   }
 
   function updateHud() {
@@ -1107,9 +1127,9 @@ html, body, #app {
       }
     });
 
-    document.getElementById('btn-start').addEventListener('click', () => { resetInput(); startShift(Math.min(4, meta.bestDay), false); holdBtn.focus({ preventScroll: true }); });
-    document.getElementById('btn-overtime').addEventListener('click', () => { if (!overtimeUnlocked()) return; resetInput(); startShift(4, true); holdBtn.focus({ preventScroll: true }); });
-    document.getElementById('btn-next').addEventListener('click', (e) => { resetInput(); startShift(parseInt(e.currentTarget.dataset.day || '0', 10), e.currentTarget.dataset.ot === '1'); holdBtn.focus({ preventScroll: true }); });
+    document.getElementById('btn-start').addEventListener('click', () => { if (window._osAutoNextIv) { clearInterval(window._osAutoNextIv); window._osAutoNextIv = null; } resetInput(); startShift(Math.min(4, meta.bestDay), false); holdBtn.focus({ preventScroll: true }); if (meta.bestDay === 0) showToast('💡 HOLD [SPACE] or SLACK button to earn $$ · RELEASE when Boss warns ⚠️!'); });
+    document.getElementById('btn-overtime').addEventListener('click', () => { if (!overtimeUnlocked()) return; if (window._osAutoNextIv) { clearInterval(window._osAutoNextIv); window._osAutoNextIv = null; } resetInput(); startShift(4, true); holdBtn.focus({ preventScroll: true }); });
+    document.getElementById('btn-next').addEventListener('click', (e) => { if (window._osAutoNextIv) { clearInterval(window._osAutoNextIv); window._osAutoNextIv = null; } resetInput(); startShift(parseInt(e.currentTarget.dataset.day || '0', 10), e.currentTarget.dataset.ot === '1'); holdBtn.focus({ preventScroll: true }); });
     const homeModal = document.getElementById('modal-home');
     const cancelHome = () => {
       if (!homeConfirm) return;
@@ -1146,7 +1166,7 @@ html, body, #app {
         document.getElementById(btn).focus({ preventScroll: true });
       } else if (!homeModal.contains(e.target)) { e.preventDefault(); e.stopImmediatePropagation(); }
     }, true);
-    document.getElementById('btn-end-menu').addEventListener('click', () => { document.getElementById('modal-end').classList.add('hidden'); renderMenu(); document.getElementById('modal-menu').classList.remove('hidden'); });
+    document.getElementById('btn-end-menu').addEventListener('click', () => { if (window._osAutoNextIv) { clearInterval(window._osAutoNextIv); window._osAutoNextIv = null; } document.getElementById('modal-end').classList.add('hidden'); renderMenu(); document.getElementById('modal-menu').classList.remove('hidden'); });
     document.getElementById('btn-mute').addEventListener('click', (e) => { meta.muted = window.SFX.toggleMute(); e.currentTarget.textContent = meta.muted ? '🔇' : '🔊'; window.GameSDK.save(meta); });
 
     document.getElementById('btn-ad-bribe').addEventListener('click', () => {
@@ -1171,6 +1191,7 @@ html, body, #app {
 
     document.getElementById('btn-ad-2x').addEventListener('click', () => {
       if (run.active || run.doubled || run.adPending || window.GameSDK.isAdPlaying || run.awardDelta <= 0) return;
+      if (window._osAutoNextIv) { clearInterval(window._osAutoNextIv); window._osAutoNextIv = null; }
       const endedRun = run, ticket = {};
       run.adPending = ticket;
       window.GameSDK.requestRewardedAd(() => {

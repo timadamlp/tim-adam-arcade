@@ -991,9 +991,21 @@
     document.getElementById('cost-pwr').textContent = cp;
     document.getElementById('cost-spd').textContent = cs;
     document.getElementById('cost-wall').textContent = cw;
-    document.getElementById('btn-pwr').disabled = state.gold < cp;
-    document.getElementById('btn-spd').disabled = state.gold < cs;
-    document.getElementById('btn-wall').disabled = state.gold < cw;
+    const bPwr = document.getElementById('btn-pwr');
+    const bSpd = document.getElementById('btn-spd');
+    const bWall = document.getElementById('btn-wall');
+    bPwr.disabled = state.gold < cp;
+    bSpd.disabled = state.gold < cs;
+    bWall.disabled = state.gold < cw;
+    if (state.wave <= 2) {
+      bPwr.style.boxShadow = state.gold >= cp ? '0 0 16px rgba(255, 200, 61, 0.9)' : '';
+      bSpd.style.boxShadow = state.gold >= cs ? '0 0 16px rgba(46, 229, 157, 0.9)' : '';
+      bWall.style.boxShadow = (state.hp < state.maxHp * 0.7 && state.gold >= cw) ? '0 0 16px rgba(255, 75, 110, 0.9)' : '';
+    } else {
+      bPwr.style.boxShadow = '';
+      bSpd.style.boxShadow = '';
+      bWall.style.boxShadow = '';
+    }
     updateBuffPill();
   }
 
@@ -1040,8 +1052,10 @@
   document.getElementById('btn-play').addEventListener('click', () => {
     window.SFX.ensure();
     document.getElementById('modal-start').classList.add('hidden');
-    if (!restoreRun()) initRun();
+    const isFresh = !restoreRun();
+    if (isFresh) initRun();
     persist(); syncGameplay();
+    if (isFresh || state.wave <= 1) showToast('🏹 TIP: Hold/Drag to aim (or auto-fire) & upgrade Power/Speed below!');
   });
   document.getElementById('btn-pwr').addEventListener('click', () => {
     if (!canPlay()) return;

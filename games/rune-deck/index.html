@@ -242,6 +242,10 @@ html, body, #app {
   .card-name { font-size: 10.5px; }
   .card-desc { font-size: 9.5px; line-height: 1.15; }
 }
+.guide-pulse { box-shadow: 0 0 18px rgba(255, 200, 61, 0.9) !important; border-color: #ffe680 !important; animation: rdPulse 0.75s infinite alternate; }
+@keyframes rdPulse { from { transform: scale(1); } to { transform: scale(1.04); } }
+.f1-tip { text-align: center; font-size: 11px; font-weight: 800; color: #ffe680; background: rgba(255, 200, 61, 0.14); border: 1px solid rgba(255, 200, 61, 0.5); border-radius: 99px; padding: 3px 12px; margin: 0 auto 4px; max-width: 95%; }
+.f1-tip.hidden { display: none; }
 
 </style>
 </head>
@@ -1277,6 +1281,27 @@ html, body, #app {
     document.getElementById('enemy-intent').textContent = run.enemyIntent.label;
 
     document.getElementById('deck-info').textContent = `Draw: ${run.drawPile.length} · Discard: ${run.discardPile.length} · Deck: ${run.deck.length}`;
+
+    const endBtn = document.getElementById('btn-end-turn');
+    const hasPlayable = run.hand.some((cid) => CARDS[cid] && run.energy >= CARDS[cid].cost);
+    if (endBtn) endBtn.classList.toggle('guide-pulse', run.active && !hasPlayable);
+
+    let tipEl = document.getElementById('f1-tip');
+    if (!tipEl) {
+      tipEl = document.createElement('div');
+      tipEl.id = 'f1-tip';
+      tipEl.className = 'f1-tip hidden';
+      const hc = document.getElementById('hand-cards');
+      if (hc && hc.parentElement) hc.parentElement.insertBefore(tipEl, hc);
+    }
+    if (run.active && run.floor === 1) {
+      tipEl.classList.remove('hidden');
+      tipEl.textContent = hasPlayable
+        ? '💡 FLOOR 1 TIP: Click Cards to attack/block · Play 3 cards in 1 turn for +6 ARCANE COMBO!'
+        : '💡 ENERGY SPENT! Click [END TURN ⏭️] to resolve the enemy move!';
+    } else {
+      tipEl.classList.add('hidden');
+    }
 
     document.getElementById('hand-cards').innerHTML = run.hand.map((cid, idx) => {
       const c = CARDS[cid];

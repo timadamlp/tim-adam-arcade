@@ -858,12 +858,14 @@
   }
 
   function renderFactory() {
-    document.getElementById('pane-factory').innerHTML = UNITS.map((u) => {
+    const totalOwned = Object.values(state.units).reduce((a, b) => a + b, 0);
+    document.getElementById('pane-factory').innerHTML = UNITS.map((u, idx) => {
       const lvl = state.units[u.id] || 0;
       const cost = getUnitCost(u);
       const can = state.credits >= cost;
+      const guideStyle = (totalOwned === 0 && idx === 0 && can) ? ' style="box-shadow:0 0 18px rgba(255,200,61,0.9);border-color:#ffe680;"' : '';
       return `
-        <div class="shop-card ${can ? 'can-buy' : 'locked'}" data-unit="${u.id}">
+        <div class="shop-card ${can ? 'can-buy' : 'locked'}" data-unit="${u.id}"${guideStyle}>
           <div class="sc-left">
             <span class="sc-icon">${u.icon}</span>
             <div>
@@ -975,11 +977,26 @@
   }
 
   /* --- Main Loop --- */
-  let lastT = performance.now(), uiAcc = 0, saveAcc = 0;
+  let lastT = performance.now(), uiAcc = 0, saveAcc = 0, smPlaySec = 0, autoLaserOn = false, autoLaserAcc = 0;
   function loop(now) {
     const dt = Math.min(0.05, (now - lastT) / 1000);
     lastT = now;
     if (state.started && !isModalOpen() && !window.GameSDK.isAdPlaying) {
+      smPlaySec += dt;
+      if (!autoLaserOn && (smPlaySec >= 60 || state.sector >= 3)) {
+        autoLaserOn = true;
+        showToast('🛰️ ORBITAL AUTO-LASER DEPLOYED! (+2 Auto-Hits/sec)');
+      }
+      if (autoLaserOn) {
+        autoLaserAcc += dt;
+        if (autoLaserAcc >= 0.5) {
+          autoLaserAcc -= 0.5;
+          const pwr = getClickPower();
+          addCredits(pwr);
+          state.rockHp -= pwr;
+          if (state.rockHp <= 0) onRockShattered();
+        }
+      }
       const cps = getCps();
       if (cps > 0) {
         addCredits(cps * dt);
@@ -1032,6 +1049,7 @@
       resizeCanvas();
       window.GameSDK.gameplayStart();
       canvas.focus({ preventScroll: true });
+      if (state.sector <= 1) showToast('⛏️ TIP: Tap Asteroid (or Spacebar) & buy your first Drone on the right →');
     });
 
     canvas.addEventListener('pointerdown', (e) => {

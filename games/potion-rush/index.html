@@ -879,8 +879,17 @@
     document.getElementById('cost-upg').textContent = cUpg;
     document.getElementById('cost-gob').textContent = cGob;
     document.getElementById('cost-unl').textContent = cUnl;
-    document.getElementById('btn-upg').disabled = state.gold < cUpg;
-    document.getElementById('btn-goblin').disabled = state.gold < cGob;
+    const upgBtn = document.getElementById('btn-upg');
+    const gobBtn = document.getElementById('btn-goblin');
+    upgBtn.disabled = state.gold < cUpg;
+    gobBtn.disabled = state.gold < cGob;
+    if (state.lvl <= 2) {
+      upgBtn.style.boxShadow = state.gold >= cUpg ? '0 0 16px rgba(255, 200, 61, 0.9)' : '';
+      gobBtn.style.boxShadow = state.gold >= cGob ? '0 0 16px rgba(46, 229, 157, 0.9)' : '';
+    } else {
+      upgBtn.style.boxShadow = '';
+      gobBtn.style.boxShadow = '';
+    }
     const unlBtn = document.getElementById('btn-unlock');
     if (state.unlockedCount >= 3) {
       unlBtn.firstChild.textContent = '✨ MAX RECIPES';
@@ -939,8 +948,10 @@
   document.getElementById('btn-play').addEventListener('click', () => {
     window.SFX.ensure();
     document.getElementById('modal-start').classList.add('hidden');
-    if (!restoreRun()) initShop();
+    const isFresh = !restoreRun();
+    if (isFresh) initShop();
     persist(); syncGameplay();
+    if (isFresh || state.lvl <= 1) showToast('🧪 TIP: Tap Cauldrons to fast-brew, then tap Customers to serve & build COMBO!');
   });
   document.getElementById('btn-upg').addEventListener('click', () => {
     if (!canPlay()) return;

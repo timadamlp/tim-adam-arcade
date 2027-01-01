@@ -1132,9 +1132,28 @@
     const cost = getBuyCost();
     document.getElementById('buy-cost').textContent = cost;
     const ready = canPlay() && state.phase === 'prep';
-    byId('btn-buy').disabled = !ready || state.gold < cost || state.roster.every(h => !!h);
+    const canBuy = ready && state.gold >= cost && !state.roster.every(h => !!h);
+    byId('btn-buy').disabled = !canBuy;
     byId('btn-merge-auto').disabled = !ready;
     byId('btn-fight').disabled = !ready;
+    let canMerge = false;
+    const seen = {};
+    for (const h of state.roster) {
+      if (h && h.star < 5) {
+        const k = h.cls + '_' + h.star;
+        if (seen[k]) { canMerge = true; break; }
+        seen[k] = true;
+      }
+    }
+    if (state.floor <= 2 && ready) {
+      byId('btn-buy').style.boxShadow = canBuy ? '0 0 16px rgba(46, 229, 157, 0.85)' : '';
+      byId('btn-merge-auto').style.boxShadow = canMerge ? '0 0 16px rgba(255, 200, 61, 0.9)' : '';
+      byId('btn-fight').style.boxShadow = (!canBuy && !canMerge) ? '0 0 16px rgba(255, 94, 58, 0.9)' : '';
+    } else {
+      byId('btn-buy').style.boxShadow = '';
+      byId('btn-merge-auto').style.boxShadow = '';
+      byId('btn-fight').style.boxShadow = '';
+    }
     byId('ad-btn-star3').disabled = !ready;
     byId('ad-btn-2x').disabled = !canPlay() || !['prep','battle'].includes(state.phase);
     byId('ad-btn-meteor').disabled = !canPlay() || state.phase !== 'battle';
@@ -1205,7 +1224,7 @@
       if (state.phase === 'relic') { renderRelics(); setOverlay('relic'); }
       else if (state.phase === 'gameover') triggerGameOver();
       else setOverlay(null);
-    } else { initRun(); setOverlay(null); }
+    } else { initRun(); setOverlay(null); showToast('⚔️ TIP: Recruit Heroes, Merge pairs to ★2+, then hit [⚔️ FIGHT]!'); }
     checkpoint(); updateRetentionUI();
   }
   function askNew() {
