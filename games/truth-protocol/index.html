@@ -1222,7 +1222,14 @@ html, body, #app {
     const bpm = Math.round(state.ecgReadings[i] / resolution) * resolution;
     const stressed = bpm >= 100;
     updatePolyHud(stressed, bpm);
-    if (stressed) window.SFX.spike(); else window.SFX.ask();
+    if (stressed) {
+      window.SFX.spike();
+      const sh = document.getElementById('scan-hint');
+      if (sh && sh.classList.contains('hidden') && !state.exposed[i]) {
+        sh.textContent = '🚨 POLYGRAPH SPIKE! Compare this claim with Evidence on the left & click [🚨 CALL OUT]!';
+        sh.classList.remove('hidden');
+      }
+    } else window.SFX.ask();
     renderQuestions();
     updateVerdictProgress();
   }
@@ -1318,9 +1325,11 @@ html, body, #app {
       window.SFX.wrong();
     }
 
-    document.getElementById('res-tag').textContent = correct ? (replay ? 'PRACTICE COMPLETE' : 'CASE CLOSED') : 'WRONG VERDICT';
-    document.getElementById('res-title').textContent = correct ? 'JUSTICE SERVED! ⚖️' : 'SUSPECT MISJUDGED!';
-    document.getElementById('res-desc').textContent = correct ? c.verdictNote : 'Your verdict did not match the case evidence. Review the timeline, check contradictions and compare the answers before trying again.';
+    document.getElementById('res-tag').textContent = correct ? (replay ? 'PRACTICE COMPLETE' : `CASE CLOSED · ${countSolved()}/${CASES.length} SOLVED`) : 'WRONG VERDICT';
+    document.getElementById('res-title').textContent = correct ? (state.streak >= 2 ? `JUSTICE SERVED! 🔥 ${state.streak}x STREAK!` : 'JUSTICE SERVED! ⚖️') : 'SUSPECT MISJUDGED!';
+    document.getElementById('res-desc').textContent = correct
+      ? `${c.verdictNote} (${CASES.length - countSolved()} cases remaining to Chief Detective Rank!)`
+      : 'Your verdict did not match the case evidence. Review the timeline, check contradictions and compare the answers before trying again.';
     document.getElementById('res-verdict').textContent = correct ? 'CORRECT ✓' : 'WRONG ✕';
     document.getElementById('res-rep').textContent = replay ? '+0 ⭐ (Practice)' : `+${earned} ⭐`;
 

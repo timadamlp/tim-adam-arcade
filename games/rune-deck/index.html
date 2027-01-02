@@ -1208,9 +1208,20 @@ html, body, #app {
     meta.shards += drop;
     meta.bestFloor = Math.max(meta.bestFloor, run.floor);
     // Post-floor recovery keeps players advancing deeper toward Floor 10 (9-min target)
-    rewardRecovery = Math.min(12, run.maxHp - run.hp);
+    let healAmt = 12;
+    if (run.floor === 4 || run.floor === 9) {
+      healAmt = 24;
+      run.str += 1;
+      run.shardsEarned += 25;
+      meta.shards += 25;
+      showFx(`🔮 ARCANE SHRINE! +24 HP, +1 STR & +25💎 BEFORE BOSS FLOOR ${run.floor + 1}!`);
+    } else if (run.floor === 5) {
+      window.GameSDK.happytime();
+      showFx(`🏆 MINI-BOSS SLAIN! +${drop}💎 SHARDS!`);
+    }
+    rewardRecovery = Math.min(healAmt, run.maxHp - run.hp);
     run.hp += rewardRecovery;
-    if (rewardRecovery > 0) showFx(`❤️ +${rewardRecovery} HP FLOOR RECOVERY`);
+    if (rewardRecovery > 0 && run.floor !== 4 && run.floor !== 9) showFx(`❤️ +${rewardRecovery} HP FLOOR RECOVERY`);
     window.SFX.victory();
 
     if (run.floor >= ENEMIES.length) {

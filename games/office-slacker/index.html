@@ -1008,12 +1008,30 @@ html, body, #app {
       if (!run.isOvertime && run.timeLeft <= 0) { endShift(true); updateHud(); }
       else {
         if (run.stareGrace > 0) run.stareGrace -= dt;
+        // Mid-shift 🍕 Free Pizza Party 2x Safe Window (triggers once at 20s left on Tue-Fri, or every 25s in Overtime)
+        if (!run.pizzaLeft) run.pizzaLeft = 0;
+        if (run.pizzaLeft > 0) {
+          run.pizzaLeft = Math.max(0, run.pizzaLeft - dt);
+          if (run.bossState !== 'safe') { run.bossState = 'safe'; run.bossTimer = 1.8; updateBossUI(); }
+        } else if ((!run.isOvertime && run.dayIdx >= 1 && !run.pizzaDone && run.timeLeft <= 20 && run.timeLeft > 14) ||
+                   (run.isOvertime && Math.floor((run.shiftCash || 0) / 400) > (run.otPizzaCount || 0))) {
+          run.pizzaDone = true;
+          run.otPizzaCount = (run.otPizzaCount || 0) + 1;
+          run.pizzaLeft = 5.0;
+          run.bossState = 'safe';
+          run.bossTimer = 5.5;
+          updateBossUI();
+          window.SFX.win();
+          showToast('🍕 BOSS AT PIZZA PARTY! 5s OF 2X SAFE SLACKING!');
+        }
+
         // Slacking earnings
         if (run.holding) {
           if (run.bossState === 'stare' && run.stareGrace <= 0) {
             endShift(false);
           } else {
-            const rate = (22 + run.dayIdx * 6) * (1 + (meta.upg.rate || 0) * 0.35) * run.combo;
+            const pizzaMult = run.pizzaLeft > 0 ? 2 : 1;
+            const rate = (22 + run.dayIdx * 6) * (1 + (meta.upg.rate || 0) * 0.35) * run.combo * pizzaMult;
             run.shiftCash += rate * dt;
             run.tickSoundAcc += dt;
             if (run.tickSoundAcc >= 0.22) { run.tickSoundAcc = 0; window.SFX.tick(); }
