@@ -764,8 +764,26 @@
     updateHUD();
 
     // Boss celebrations and relic drafts can coincide on the same floor.
-    if (cleared % 5 === 0) window.GameSDK.happytime();
+    if (cleared % 5 === 4) {
+      const chest = 110 + cleared * 15;
+      state.gold += chest;
+      showToast(`🎁 PRE-BOSS WAR CHEST! +🪙${chest} Gold before Floor ${cleared + 1} Boss!`);
+    }
+    if (cleared % 5 === 0) {
+      const empty = state.roster.findIndex((h) => !h);
+      if (empty !== -1) {
+        const cls = CLASS_KEYS[Math.floor(Math.random() * CLASS_KEYS.length)];
+        state.roster[empty] = { cls, star: 2 };
+        state.maxStar = Math.max(state.maxStar, 2);
+        showToast(`🏆 BOSS LOOT: FREE ★2 ${CLASSES[cls].name} JOINED!`);
+      } else {
+        state.gold += 240;
+        showToast('🏆 BOSS LOOT: +🪙240 BONUS GOLD!');
+      }
+      window.GameSDK.happytime();
+    }
     if (cleared % 2 === 0) openRelicModal();
+    updateHUD();
     checkpoint();
   }
 

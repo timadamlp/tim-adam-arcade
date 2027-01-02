@@ -978,6 +978,7 @@
 
   /* --- Main Loop --- */
   let lastT = performance.now(), uiAcc = 0, saveAcc = 0, smPlaySec = 0, autoLaserOn = false, autoLaserAcc = 0;
+  let flareCd = 65, flareLeft = 0, flarePulseAcc = 0;
   function loop(now) {
     const dt = Math.min(0.05, (now - lastT) / 1000);
     lastT = now;
@@ -995,6 +996,31 @@
           addCredits(pwr);
           state.rockHp -= pwr;
           if (state.rockHp <= 0) onRockShattered();
+        }
+      }
+      // Timed Solar Flare Surge every 65s (18s of high-yield plasma bursts!)
+      if (flareLeft > 0) {
+        flareLeft -= dt;
+        flarePulseAcc += dt;
+        if (flarePulseAcc >= 0.7) {
+          flarePulseAcc = 0;
+          const bonus = Math.max(50, Math.round(getCps() * 1.5 + getClickPower() * 4));
+          addCredits(bonus);
+          state.rockHp -= bonus * 0.5;
+          burst(canvasW * (0.3 + Math.random() * 0.4), canvasH * (0.3 + Math.random() * 0.4), '#ffc93c', 10);
+          if (state.rockHp <= 0) onRockShattered();
+        }
+        if (flareLeft <= 0) {
+          flareLeft = 0; flareCd = 65;
+          showToast('☀️ Solar Flare Complete! Next surge in 65s!');
+          window.GameSDK.happytime();
+        }
+      } else {
+        flareCd -= dt;
+        if (flareCd <= 0) {
+          flareLeft = 18; flarePulseAcc = 0;
+          SFX.fever();
+          showToast('☀️ SOLAR FLARE SURGE! 18s OF BONUS PLASMA CREDITS!');
         }
       }
       const cps = getCps();

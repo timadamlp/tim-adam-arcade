@@ -912,8 +912,20 @@
     updateHUD();
 
     // Boss celebrations and tech drafts are independent milestones.
-    if (finishedWave % 5 === 0) window.GameSDK.happytime();
+    if (finishedWave % 5 === 4) {
+      const supply = 120 + finishedWave * 15;
+      state.gold += supply;
+      state.hp = Math.min(state.maxHp, state.hp + 3);
+      showToast(`🎁 PRE-BOSS SUPPLY! +🪙${supply} & +3 Core HP before Wave ${finishedWave + 1} Boss!`);
+    }
+    if (finishedWave % 5 === 0) {
+      const pad = findEmptyPad();
+      if (pad !== -1) { spawnTurretAt(pad, 2); showToast('🏆 BOSS LOOT: FREE T2 TURRET DEPLOYED!'); }
+      else { state.gold += 250; showToast('🏆 BOSS LOOT: +🪙250 BONUS GOLD!'); }
+      window.GameSDK.happytime();
+    }
     if (finishedWave % 2 === 0) openTechModal();
+    updateHUD();
     saveProgress();
   }
 

@@ -637,10 +637,23 @@
     syncGameplay();
   }
 
+  let royalEventCd = 65;
   function update(dt) {
     if (!canPlay()) return;
     if (state.ad2xLeft > 0) { state.ad2xLeft = Math.max(0, state.ad2xLeft - dt); updateBuffPill(); }
     if (state.turboLeft > 0) { state.turboLeft = Math.max(0, state.turboLeft - dt); updateBuffPill(); }
+
+    // Timed Royal Happy Hour every 65s (refills cauldrons + spawns VIP Royal Hero!)
+    royalEventCd -= dt;
+    if (royalEventCd <= 0) {
+      royalEventCd = 65;
+      for (let i = 0; i < state.unlockedCount; i++) state.cauldrons[i].stock = state.cauldrons[i].maxStock;
+      const slot = state.customers.findIndex((c) => !c);
+      if (slot !== -1) spawnCustomer(slot, true);
+      window.SFX.levelUp();
+      showToast('👑 ROYAL HAPPY HOUR! Cauldrons Refilled + VIP Hero Arrived!');
+      updateHUD();
+    }
 
     const brewMult = state.mods.spd * (1 + (state.cauldronLvl - 1) * 0.14) * (state.ad2xLeft > 0 ? 1.5 : 1) * (state.turboLeft > 0 ? 2.4 : 1);
 

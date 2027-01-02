@@ -639,6 +639,21 @@
     state.wavePause = 1.6;
     updateHUD();
 
+    if (cleared % 5 === 4) {
+      const heal = Math.round(state.maxHp * 0.3);
+      const supply = 90 + cleared * 12;
+      state.hp = Math.min(state.maxHp, state.hp + heal);
+      state.gold += supply;
+      showToast(`⛪ SANCTUARY BLESSING! +${heal} HP & +🪙${supply} before Boss Wave ${cleared + 1}!`);
+      updateHUD();
+    }
+    if (cleared % 5 === 0) {
+      const jackpot = 220 + cleared * 18;
+      state.gold += jackpot;
+      state.hp = Math.min(state.maxHp, state.hp + Math.round(state.maxHp * 0.15));
+      showToast(`🏆 BOSS SLAIN JACKPOT! +🪙${jackpot} & Bastion Repaired!`);
+      updateHUD();
+    }
     if (cleared % 2 === 0) {
       openEvoModal();
     } else if (cleared % 5 === 0) {
