@@ -418,16 +418,16 @@ html, body, #app {
   .metric-chip { padding: 2px 5px; font-size: 9.5px; white-space: nowrap; }
   .os-btn { padding: 2px 5px; font-size: 10px; }
   .terminal-grid { flex-direction: column; flex: 1; min-height: 0; overflow: hidden; }
-  .rules-panel { width: 100%; max-height: 76px; padding: 4px 6px; gap: 3px; border-right: none; border-bottom: 1px solid var(--green-dim); flex-shrink: 0; overflow-y: auto; }
-  .panel-header { font-size: 9.5px; padding-bottom: 2px; margin-bottom: 2px; }
-  .rules-list { gap: 3px; }
-  .rule-item { padding: 3px 6px; font-size: 9.5px; line-height: 1.25; }
+  .rules-panel { width: 100%; max-height: 188px; flex: 0 0 auto; padding: 6px 8px; gap: 4px; border-right: none; border-bottom: 1px solid var(--green-dim); overflow-y: auto; }
+  .panel-header { font-size: 9.5px; padding-bottom: 2px; margin-bottom: 3px; }
+  .rules-list { gap: 4px; overflow-y: auto; }
+  .rule-item { padding: 4px 7px; font-size: 10.5px; line-height: 1.3; }
   .log-box { display: none; }
-  .monitor-panel { flex: 1; min-height: 0; padding: 5px 6px; gap: 5px; overflow: hidden; display: flex; flex-direction: column; }
-  .monitor-top { flex: 1; min-height: 0; display: flex; flex-direction: column; gap: 5px; overflow: hidden; }
-  .cctv-frame { flex: 0 0 112px; min-height: 0; }
+  .monitor-panel { flex: 1; min-height: 0; padding: 6px 8px; gap: 6px; overflow: hidden; display: flex; flex-direction: column; }
+  .monitor-top { flex: 1; min-height: 0; display: flex; flex-direction: column; gap: 6px; overflow: hidden; }
+  .cctv-frame { flex: 1 1 200px; min-height: 150px; }
   .cctv-overlay-top { top: 4px; left: 6px; right: 6px; font-size: 9px; }
-  .dossier-card { flex: 1; min-height: 0; overflow-y: auto; padding: 6px 8px; gap: 3px; }
+  .dossier-card { flex: 0 1 auto; max-height: 235px; min-height: 0; overflow-y: auto; padding: 7px 9px; gap: 4px; }
   .dossier-head { font-size: 10px; padding-bottom: 3px; }
   .dossier-row { font-size: 10.5px; padding: 3px 6px; gap: 4px; }
   .training-hint { padding: 4px 6px; font-size: 9.5px; }
@@ -441,9 +441,17 @@ html, body, #app {
   .ret-dock { top: 3px !important; left: 22px !important; bottom: auto !important; gap: 3px !important; transform: scale(0.76); transform-origin: top left; }
 }
 @media (max-height: 620px) and (orientation: portrait) {
-  .rules-panel { max-height: 92px; }
-  .cctv-frame { flex: 0 0 110px; }
+  .rules-panel { max-height: 136px; padding: 4px 6px; gap: 2px; }
+  .panel-header { font-size: 9px; padding-bottom: 2px; margin-bottom: 2px; }
+  .rules-list { gap: 2px; }
+  .rule-item { padding: 2px 5px; font-size: 9px; line-height: 1.22; }
+  .monitor-panel { padding: 4px 6px; gap: 4px; }
+  .monitor-top { gap: 4px; }
+  .cctv-frame { flex: 1 1 118px; min-height: 98px; }
+  .dossier-card { flex: 0 1 auto; max-height: 178px; padding: 5px 7px; gap: 2px; }
+  .dossier-head { font-size: 9.5px; padding-bottom: 2px; }
   .dossier-row { font-size: 9.5px; padding: 2px 5px; }
+  .training-hint { padding: 3px 5px; font-size: 9px; line-height: 1.2; }
   .dec-btn { padding: 6px 3px; font-size: 9.5px; }
 }
 
