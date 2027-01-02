@@ -1084,10 +1084,17 @@
     return { x: (cx - r.left - offX) / scale, y: (cy - r.top - offY) / scale };
   }
   function findSlotAt(x, y) {
+    const isPort = window.innerHeight > window.innerWidth || window.innerWidth <= 560;
+    const rx = isPort ? 50 : 40, ry = isPort ? 44 : 36;
+    let best = -1, bestD = Infinity;
     for (let i = 0; i < SLOTS.length; i++) {
-      if (Math.abs(SLOTS[i].x - x) <= 36 && Math.abs(SLOTS[i].y - y) <= 32) return i;
+      const dx = Math.abs(SLOTS[i].x - x), dy = Math.abs(SLOTS[i].y - y);
+      if (dx <= rx && dy <= ry) {
+        const d = dx * dx + dy * dy;
+        if (d < bestD) { bestD = d; best = i; }
+      }
     }
-    return -1;
+    return best;
   }
 
   canvas.addEventListener('pointerdown', (e) => {
@@ -1242,7 +1249,13 @@
       if (state.phase === 'relic') { renderRelics(); setOverlay('relic'); }
       else if (state.phase === 'gameover') triggerGameOver();
       else setOverlay(null);
-    } else { initRun(); setOverlay(null); showToast('⚔️ TIP: Recruit Heroes, Merge pairs to ★2+, then hit [⚔️ FIGHT]!'); }
+    } else {
+      initRun(); setOverlay(null);
+      const isPort = window.innerHeight > window.innerWidth;
+      showToast(isPort
+        ? '📱 Tip: Tap matching Heroes (or AUTO-MERGE) · Rotate Landscape for larger view!'
+        : '⚔️ TIP: Recruit Heroes, Merge pairs to ★2+, then hit [⚔️ FIGHT]!');
+    }
     checkpoint(); updateRetentionUI();
   }
   function askNew() {

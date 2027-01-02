@@ -77,8 +77,8 @@
     @keyframes retPulse { 0%,100%{box-shadow:0 0 0 0 rgba(255,209,92,0.5)} 50%{box-shadow:0 0 0 6px rgba(255,209,92,0)} }
 
     #xp-banner {
-      position: absolute; top: 6px; left: 50%; transform: translateX(-50%);
-      width: min(260px, 44%); padding: 4px 10px; border-radius: 10px;
+      position: absolute; top: 34px; left: 50%; transform: translateX(-50%);
+      width: min(240px, 58%); padding: 3px 9px; border-radius: 10px;
       background: rgba(34, 18, 54, 0.9); border: 1px solid rgba(199,125,255,0.45);
       pointer-events: none; z-index: 6;
     }
@@ -87,13 +87,13 @@
     .xp-fill { height: 100%; width: 0%; background: linear-gradient(90deg, #c77dff, #ffd15c); transition: width 0.15s; }
 
     #toast {
-      position: absolute; top: 8px; right: 10px; z-index: 25;
-      padding: 5px 11px; border-radius: 9px; font-size: 11.5px; font-weight: 700;
+      position: absolute; bottom: 8px; left: 50%; transform: translate(-50%, 5px); z-index: 25;
+      padding: 5px 11px; border-radius: 9px; font-size: 11px; font-weight: 700;
       background: rgba(28, 16, 44, 0.95); border: 1px solid var(--gold);
-      color: var(--text); pointer-events: none; opacity: 0; transform: translateY(-5px);
+      color: var(--text); pointer-events: none; opacity: 0; max-width: calc(100% - 16px); text-align: center;
       transition: opacity 0.2s, transform 0.2s;
     }
-    #toast.show { opacity: 1; transform: translateY(0); }
+    #toast.show { opacity: 1; transform: translate(-50%, 0); }
 
     /* Bottom Dock */
     #dock-bottom {
@@ -279,6 +279,18 @@
         <div class="modal-actions">
           <button id="btn-resume" class="modal-btn primary">▶ RESUME BREWING</button>
           <button id="btn-reset" class="modal-btn secondary">🔄 NEW SHOP RUN</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- In-Game Reset Confirmation Modal (replaces blocking window.confirm) -->
+    <div id="modal-confirm-reset" class="overlay hidden">
+      <div class="panel">
+        <h2>🔄 START NEW SHOP RUN?</h2>
+        <p>Current run progress will reset. Unspent daily/chest gold carries over.</p>
+        <div class="modal-actions">
+          <button id="btn-confirm-reset-yes" class="modal-btn primary">✓ CONFIRM NEW RUN</button>
+          <button id="btn-confirm-reset-no" class="modal-btn secondary">CANCEL</button>
         </div>
       </div>
     </div>
@@ -1008,9 +1020,18 @@
     if (state) state.phase = 'playing'; syncGameplay();
   });
   document.getElementById('btn-reset').addEventListener('click', () => {
-    if (!state || state.phase !== 'paused' || adPending || !window.confirm('Start a new run? Current run progress will be lost. Unspent daily/chest gold carries over.')) return;
+    if (!state || state.phase !== 'paused' || adPending) return;
     document.getElementById('modal-pause').classList.add('hidden');
+    document.getElementById('modal-confirm-reset').classList.remove('hidden');
+  });
+  document.getElementById('btn-confirm-reset-yes').addEventListener('click', () => {
+    if (!state || state.phase !== 'paused' || adPending) return;
+    document.getElementById('modal-confirm-reset').classList.add('hidden');
     initShop(); syncGameplay();
+  });
+  document.getElementById('btn-confirm-reset-no').addEventListener('click', () => {
+    document.getElementById('modal-confirm-reset').classList.add('hidden');
+    document.getElementById('modal-pause').classList.remove('hidden');
   });
   document.getElementById('perk-grid').addEventListener('click', (e) => {
     const card = e.target.closest('[data-perk]');

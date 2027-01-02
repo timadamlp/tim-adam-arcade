@@ -314,12 +314,13 @@ html, body, #game-root {
 }
 
 @media (max-width: 640px) {
-  .hud-left { width: min(30vw, 145px); }
-  .hud-right { gap: 5px; bottom: max(60px, env(safe-area-inset-bottom)); }
+  .hud-left { width: min(34vw, 150px); }
+  .hud-right { gap: 5px; bottom: max(10px, env(safe-area-inset-bottom)); left: auto; right: 8px; transform: none; }
   .hud-center { top: 10px; }
-  .mission-pill { top: 98px; }
-  .streak-banner { top: 132px; }
-  .timer-pill { font-size: 16px; padding: 4px 12px; }
+  .mission-pill { top: 82px; max-width: calc(100vw - 16px); overflow: hidden; text-overflow: ellipsis; }
+  .streak-banner { top: 112px; }
+  .control-hint-pill { bottom: 58px; max-width: calc(100vw - 16px); white-space: normal; text-align: center; font-size: 10px; padding: 4px 10px; }
+  .timer-pill { font-size: 15px; padding: 4px 11px; }
   .game-title { font-size: 30px; }
   .armory-grid { grid-template-columns: 1fr; }
 }
@@ -721,7 +722,7 @@ html, body, #game-root {
       .ret-btn:disabled { opacity: .55; cursor: default; }
       #screen-ad-sim { z-index: 300; }
       .ret-btn-ok { background: #2c2654; color: #fff; border: 1px solid rgba(255,255,255,0.2); }
-      @media (max-width: 820px) { .ret-dock { bottom: auto; top: 52px; left: 8px; } }
+      @media (max-width: 820px) { .ret-dock { bottom: 10px; top: auto; left: 8px; gap: 4px; } .ret-pill { padding: 4px 8px; font-size: 10px; } }
     `;
     document.head.appendChild(style);
 

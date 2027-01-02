@@ -1415,10 +1415,13 @@
   }
 
   function findPadAt(lx, ly) {
+    const hitR = (window.innerHeight > window.innerWidth || window.innerWidth <= 560) ? 48 : 38;
+    let best = -1, bestD = hitR;
     for (let i = 0; i < PADS.length; i++) {
-      if (Math.hypot(PADS[i].x - lx, PADS[i].y - ly) <= 34) return i;
+      const d = Math.hypot(PADS[i].x - lx, PADS[i].y - ly);
+      if (d <= bestD) { bestD = d; best = i; }
     }
-    return -1;
+    return best;
   }
 
   // Pointer drag-and-drop + click-to-merge
@@ -1631,7 +1634,10 @@
   }
   function newRun() {
     initRun(); setModal(null); syncSettings(); saveProgress();
-    showToast('⚡ TIP: Buy Turrets & Drag matching tiers (or tap AUTO-MERGE) to evolve!');
+    const isPort = window.innerHeight > window.innerWidth;
+    showToast(isPort
+      ? '📱 Tip: Tap matching Turrets (or AUTO-MERGE) · Rotate Landscape for larger view!'
+      : '⚡ TIP: Buy Turrets & Drag matching tiers (or tap AUTO-MERGE) to evolve!');
   }
   el('btn-play').addEventListener('click', () => {
     if (activeModal!=='modal-start' || adPending) return;

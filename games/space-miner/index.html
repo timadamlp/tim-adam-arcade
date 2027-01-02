@@ -66,10 +66,11 @@
     /* Main Split Layout */
     .main-grid {
       display: grid;
-      grid-template-columns: 1.2fr 1fr;
+      grid-template-columns: minmax(0, 1.18fr) minmax(0, 1fr);
       gap: 10px;
       padding: 8px 10px;
       min-height: 0;
+      min-width: 0;
       overflow: hidden;
     }
 
@@ -126,11 +127,11 @@
     .fever-fill { height: 100%; width: 0%; border-radius: 99px; background: linear-gradient(90deg, #ff9900, #ff2e88); transition: width 0.1s linear; }
 
     /* Rewarded Ad Action Bar */
-    .ad-row { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
+    .ad-row { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; flex-shrink: 0; }
     .btn-ad {
       padding: 6px 4px; border-radius: 9px; border: 1px solid rgba(255,255,255,0.22);
       color: #fff; cursor: pointer; display: flex; flex-direction: column; align-items: center; gap: 1px;
-      font-weight: 900; transition: transform 0.1s, filter 0.12s;
+      font-weight: 900; transition: transform 0.1s, filter 0.12s; min-width: 0; overflow: hidden;
     }
     .btn-ad:hover { filter: brightness(1.12); transform: translateY(-1px); }
     .btn-ad.gold { background: linear-gradient(135deg, #c98600, #ffc93c); color: #1b1100; }
@@ -146,10 +147,11 @@
       border-radius: 12px; padding: 8px;
       min-height: 0; min-width: 0; overflow: hidden;
     }
-    .tabs { display: grid; grid-template-columns: repeat(3, 1fr); gap: 5px; }
+    .tabs { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 5px; flex-shrink: 0; }
     .tab-btn {
       padding: 6px 4px; border-radius: 8px; border: 1px solid rgba(255,255,255,0.12);
       background: var(--card); color: var(--muted); font-size: 11px; font-weight: 800; cursor: pointer;
+      min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
     }
     .tab-btn.active { background: linear-gradient(135deg, #0077b6, #00b4d8); color: #fff; border-color: var(--cyan); }
     .tab-pane { display: none; flex: 1; overflow-y: auto; min-height: 0; padding-right: 2px; }
@@ -227,18 +229,57 @@
     .daily-cell.today { border: 2px solid var(--gold); color: var(--gold); }
     .daily-cell.done { opacity: 0.45; border-color: var(--green); }
 
-    @media (max-width: 720px) {
-      .main-grid { grid-template-columns: 1fr; grid-template-rows: 1.05fr 1fr; gap: 6px; padding: 6px; }
-      .brand-title { font-size: 12px; }
-      .stat-chip { padding: 3px 7px; font-size: 11px; }
-      .ad-t { font-size: 10px; }
+    @media (max-width: 560px), (orientation: portrait) {
+      .topbar { padding: 4px 6px; gap: 4px; flex-wrap: wrap; min-height: 36px; }
+      .brand { gap: 4px; }
+      .brand-title { font-size: 11px; }
+      .sector-pill { font-size: 9.5px; padding: 1px 6px; }
+      .stats-row { gap: 4px; min-width: 0; }
+      .stat-chip { padding: 2px 6px; font-size: 10px; gap: 3px; }
+      .top-actions { gap: 4px; margin-left: auto; }
+      .icon-btn { width: 26px; height: 26px; font-size: 12px; }
+      .main-grid { grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(0, 0.96fr) minmax(0, 1.04fr); gap: 5px; padding: 5px; }
+      .left-col { gap: 4px; overflow: hidden; }
+      .rock-bar, .fever-wrap { padding: 4px 7px; }
+      .stage-wrap { min-height: 82px; }
+      .ad-row { gap: 4px; }
+      .btn-ad { padding: 4px 2px; border-radius: 7px; }
+      .ad-t { font-size: 9.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
+      .ad-s { font-size: 8px; }
+      .right-col { padding: 6px; gap: 4px; }
+      .tab-btn { font-size: 10px; padding: 5px 2px; }
+      .shop-card { padding: 5px 7px; gap: 6px; }
+      .sc-icon { font-size: 18px; }
+      .sc-name { font-size: 11px; }
+      .sc-desc { font-size: 9.5px; }
+      .sc-cost { font-size: 11px; }
     }
-    @media (max-height: 400px) {
-      .topbar { padding: 4px 8px; min-height: 34px; }
-      .main-grid { padding: 5px 8px; gap: 6px; }
-      .rock-bar, .fever-wrap { padding: 4px 8px; }
-      .btn-ad { padding: 4px 3px; }
-      .shop-card { padding: 5px 7px; }
+    @media (max-width: 360px) {
+      .brand-title { display: none; }
+      .ad-s { display: none; }
+    }
+    @media (max-height: 420px) and (orientation: landscape) {
+      .topbar { padding: 3px 8px; min-height: 32px; gap: 5px; }
+      .brand-title { font-size: 12px; }
+      .stat-chip { padding: 2px 7px; font-size: 10.5px; }
+      .icon-btn { width: 25px; height: 25px; font-size: 12px; }
+      .main-grid { grid-template-columns: minmax(0, 1.08fr) minmax(225px, 0.92fr); grid-template-rows: minmax(0, 1fr); padding: 4px 6px; gap: 6px; }
+      .left-col { gap: 4px; overflow: hidden; }
+      .stage-wrap { min-height: 0; flex: 1; }
+      .rock-bar, .fever-wrap { padding: 3px 7px; }
+      .rock-head, .fever-head { font-size: 9.5px; margin-bottom: 2px; }
+      .bar-bg { height: 6px; }
+      .ad-row { gap: 4px; }
+      .btn-ad { padding: 3px 2px; border-radius: 7px; }
+      .ad-t { font-size: 9.5px; }
+      .ad-s { display: none; }
+      .right-col { padding: 5px 6px; gap: 4px; }
+      .tab-btn { padding: 4px 2px; font-size: 10px; }
+      .shop-card { padding: 4px 6px; gap: 5px; }
+      .sc-icon { font-size: 17px; }
+      .sc-name { font-size: 10.5px; }
+      .sc-desc { font-size: 9px; }
+      .sc-cost { font-size: 10.5px; }
     }
   </style>
 </head>
@@ -857,8 +898,13 @@
     document.getElementById('buff-strip').innerHTML = chips;
   }
 
-  function renderFactory() {
+  let lastFactorySig = '', lastTechSig = '';
+  function renderFactory(force = false) {
     const totalOwned = Object.values(state.units).reduce((a, b) => a + b, 0);
+    const gm = getGlobalMult().toFixed(2);
+    const sig = UNITS.map((u) => `${state.units[u.id] || 0}:${state.credits >= getUnitCost(u) ? 1 : 0}`).join('|') + '|' + gm;
+    if (!force && sig === lastFactorySig) return;
+    lastFactorySig = sig;
     document.getElementById('pane-factory').innerHTML = UNITS.map((u, idx) => {
       const lvl = state.units[u.id] || 0;
       const cost = getUnitCost(u);
@@ -881,7 +927,10 @@
     }).join('');
   }
 
-  function renderTechShop() {
+  function renderTechShop(force = false) {
+    const sig = TECH_SHOP.map((t) => `${state.tech[t.id] ? 2 : (state.credits >= t.cost ? 1 : 0)}`).join('|');
+    if (!force && sig === lastTechSig) return;
+    lastTechSig = sig;
     document.getElementById('pane-tech').innerHTML = TECH_SHOP.map((t) => {
       const owned = !!state.tech[t.id];
       const can = !owned && state.credits >= t.cost;
