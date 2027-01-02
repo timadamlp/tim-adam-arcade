@@ -190,14 +190,15 @@
 
     /* Toast */
     #toast-wrap {
-      position: fixed; top: 52px; left: 50%; transform: translateX(-50%);
+      position: fixed; top: 48px; left: 50%; transform: translateX(-50%);
       display: flex; flex-direction: column; gap: 5px; z-index: 90; pointer-events: none;
+      width: min(94vw, 420px); align-items: center;
     }
     .toast {
-      padding: 5px 14px; border-radius: 99px;
+      padding: 5px 12px; border-radius: 12px;
       background: rgba(12, 16, 38, 0.95); border: 1px solid var(--gold);
-      color: #fff6d1; font-size: 11px; font-weight: 800; white-space: nowrap;
-      box-shadow: 0 6px 20px rgba(0,0,0,0.6);
+      color: #fff6d1; font-size: 10.5px; font-weight: 800; white-space: normal; text-align: center;
+      max-width: 100%; box-shadow: 0 6px 20px rgba(0,0,0,0.6);
     }
 
     /* Modals */
@@ -1124,7 +1125,12 @@
       resizeCanvas();
       window.GameSDK.gameplayStart();
       canvas.focus({ preventScroll: true });
-      if (state.sector <= 1) showToast('⛏️ TIP: Tap Asteroid (or Spacebar) & buy your first Drone on the right →');
+      if (state.sector <= 1) {
+        const isPort = window.innerHeight > window.innerWidth || window.innerWidth <= 560;
+        showToast(isPort
+          ? '⛏️ TIP: Tap Asteroid & buy your first Drone below ↓'
+          : '⛏️ TIP: Tap Asteroid (or Spacebar) & buy your first Drone on the right →');
+      }
     });
 
     canvas.addEventListener('pointerdown', (e) => {
