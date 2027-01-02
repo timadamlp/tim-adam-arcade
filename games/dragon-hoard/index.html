@@ -524,21 +524,21 @@ html, body {
 }
 .onboard-banner {
   position: absolute;
-  top: 8px;
+  top: 6px;
   left: 50%;
   transform: translateX(-50%);
-  padding: 5px 12px;
-  border-radius: 99px;
+  padding: 3px 10px;
+  border-radius: 10px;
   background: linear-gradient(90deg, rgba(20, 14, 46, 0.95), rgba(58, 36, 98, 0.95));
   border: 1.5px solid #ffc83d;
   color: #fff6d1;
-  font-size: 11px;
+  font-size: 10px;
   font-weight: 900;
-  letter-spacing: 0.3px;
-  white-space: nowrap;
-  max-width: 94%;
-  overflow: hidden;
-  text-overflow: ellipsis;
+  line-height: 1.22;
+  letter-spacing: 0.2px;
+  white-space: normal;
+  text-align: center;
+  width: min(94%, 380px);
   pointer-events: none;
   z-index: 6;
   box-shadow: 0 4px 16px rgba(255, 200, 61, 0.35);
@@ -2435,7 +2435,10 @@ window.GameData = {
       <button id="ret-chest-btn" class="ret-pill" title="Playtime Milestone Chest">🎁 <span id="ret-chest-txt">01:00</span></button>
       <button id="ret-daily-btn" class="ret-pill" title="7-Day Daily Rewards">📅 <span id="ret-daily-txt">DAILY</span></button>
     `;
-    document.body.appendChild(dock);
+    dock.style.cssText = 'position:static;bottom:auto;top:auto;left:auto;right:auto;transform:none;display:flex;gap:4px;align-items:center;flex-shrink:0;z-index:5;';
+    dock.querySelectorAll('.ret-pill').forEach((p) => { p.style.padding = '3px 7px'; p.style.fontSize = '10px'; });
+    const hudHost = document.querySelector('.arena-top-hud');
+    if (hudHost) hudHost.appendChild(dock); else document.body.appendChild(dock);
 
     // Daily Modal
     const modal = document.createElement('div');

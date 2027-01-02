@@ -691,7 +691,10 @@ html, body, #app {
       <button id="ret-chest-btn" class="ret-pill" title="Playtime Milestone Chest">🎁 <span id="ret-chest-txt">01:00</span></button>
       <button id="ret-daily-btn" class="ret-pill" title="7-Day Daily Rewards">📅 <span id="ret-daily-txt">DAILY</span></button>
     `;
-    document.body.appendChild(dock);
+    dock.style.cssText = 'position:static;bottom:auto;top:auto;left:auto;right:auto;transform:none;display:flex;gap:5px;justify-content:center;align-items:center;flex-shrink:0;z-index:5;margin:0 auto;';
+    dock.querySelectorAll('.ret-pill').forEach((p) => { p.style.padding = '2px 8px'; p.style.fontSize = '9.5px'; });
+    const arenaEl = document.querySelector('.battle-arena');
+    if (arenaEl) arenaEl.insertBefore(dock, arenaEl.firstChild); else document.body.appendChild(dock);
 
     // Daily Modal
     const modal = document.createElement('div');

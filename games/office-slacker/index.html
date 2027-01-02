@@ -47,18 +47,20 @@ html, body, #app {
   .icon-btn { width: 28px; height: 28px; font-size: 13px; }
   .hud-stats { order: 3; width: 100%; justify-content: center; gap: 4px; }
   .hud-stats .pill { padding: 2px 6px; font-size: 10px; }
-  .office-stage { padding: 6px 8px 8px; gap: 6px; overflow: hidden; }
-  .boss-window { padding: 6px 8px; }
-  .window-label { font-size: 11px; margin-bottom: 4px; }
-  .hallway-track { height: 38px; }
-  .boss-sprite { font-size: 28px; }
-  .monitor-bezel { min-height: 110px; padding: 6px; border-width: 4px; }
-  .screen-view { padding: 8px; }
-  .excel-table { font-size: 10px; }
-  .excel-table th, .excel-table td { padding: 4px 3px; }
-  .slack-hold-btn { padding: 10px 8px; max-width: 100%; }
-  .hold-big { font-size: 15px; }
-  .hold-sub { font-size: 10px; }
+  .office-stage { padding: 4px 7px 6px; gap: 4px; overflow: hidden; }
+  .boss-window { padding: 4px 8px; }
+  .window-label { font-size: 10.5px; margin-bottom: 3px; }
+  .hallway-track { height: 32px; }
+  .boss-sprite { font-size: 24px; }
+  .monitor-bezel { min-height: 76px; padding: 4px; border-width: 3px; }
+  .screen-view { padding: 5px 6px; }
+  .excel-bar { padding: 3px 6px; font-size: 9.5px; }
+  .excel-table { font-size: 9px; margin: 3px 0; }
+  .excel-table th, .excel-table td { padding: 2px 3px; }
+  .work-hint { font-size: 9.5px; }
+  .slack-hold-btn { padding: 8px 6px; max-width: 100%; }
+  .hold-big { font-size: 14px; }
+  .hold-sub { font-size: 9.5px; }
   .toast-box { top: auto; bottom: 76px; max-width: calc(100vw - 16px); }
   .toast { font-size: 11px; padding: 5px 10px; text-align: center; }
 }
@@ -141,8 +143,8 @@ html, body, #app {
 .hold-sub { font-size: 11px; opacity: 0.92; font-weight: 700; }
 
 /* Toast */
-.toast-box { position: fixed; top: 68px; left: 50%; transform: translateX(-50%); z-index: 80; pointer-events: none; display: flex; flex-direction: column; gap: 6px; }
-.toast { padding: 7px 16px; border-radius: 99px; background: #14192b; border: 2px solid var(--gold); color: var(--gold); font-size: 13px; font-weight: 900; }
+.toast-box { position: fixed; bottom: 82px; top: auto; left: 50%; transform: translateX(-50%); z-index: 80; pointer-events: none; display: flex; flex-direction: column; gap: 4px; max-width: calc(100vw - 16px); }
+.toast { padding: 5px 12px; border-radius: 99px; background: #14192b; border: 2px solid var(--gold); color: var(--gold); font-size: 11px; font-weight: 900; text-align: center; }
 
 /* Modals */
 .modal-overlay {
@@ -226,6 +228,24 @@ html, body, #app {
   .upg-grid { gap: 4px; }
   .upg-btn { padding: 4px 7px; font-size: 9.5px; line-height: 1.2; }
   .upg-btn strong { margin-top: 1px; }
+}
+@media (max-width: 560px) and (orientation: portrait) {
+  .top-bar { padding: 4px 6px; gap: 3px; }
+  .hud-stats .pill { padding: 2px 5px; font-size: 9.5px; }
+  .office-stage { padding: 4px 6px 6px; gap: 4px; overflow: hidden; }
+  .boss-window { padding: 4px 7px; }
+  .window-label { font-size: 10px; margin-bottom: 2px; }
+  .hallway-track { height: 28px; }
+  .boss-sprite { font-size: 22px; }
+  .monitor-bezel { min-height: 0; flex: 1; padding: 4px; border-width: 3px; }
+  .screen-view { padding: 4px 6px; }
+  .excel-bar { padding: 2px 5px; font-size: 9px; }
+  .excel-table { font-size: 9px; margin: 2px 0; }
+  .excel-table th, .excel-table td { padding: 2px 3px; }
+  .work-hint { font-size: 9px; }
+  .slack-hold-btn { padding: 8px 6px; border-radius: 12px; gap: 1px; }
+  .hold-big { font-size: 14px; }
+  .hold-sub { font-size: 9px; }
 }
 
 </style>
@@ -616,7 +636,10 @@ html, body, #app {
       <button id="ret-chest-btn" class="ret-pill" title="Playtime Milestone Chest">🎁 <span id="ret-chest-txt">01:00</span></button>
       <button id="ret-daily-btn" class="ret-pill" title="7-Day Daily Rewards">📅 <span id="ret-daily-txt">DAILY</span></button>
     `;
-    document.body.appendChild(dock);
+    dock.style.cssText = 'position:static;bottom:auto;top:auto;left:auto;right:auto;transform:none;display:flex;gap:5px;justify-content:center;align-items:center;padding:3px 6px;flex-shrink:0;z-index:5;background:rgba(14,18,32,0.75);border-bottom:1px solid rgba(255,255,255,0.06);';
+    dock.querySelectorAll('.ret-pill').forEach((p) => { p.style.padding = '2px 8px'; p.style.fontSize = '9.5px'; });
+    const stageEl = document.querySelector('.office-stage');
+    if (stageEl && stageEl.parentElement) stageEl.parentElement.insertBefore(dock, stageEl); else document.body.appendChild(dock);
 
     // Daily Modal
     const modal = document.createElement('div');

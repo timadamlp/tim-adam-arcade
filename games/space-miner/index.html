@@ -190,8 +190,8 @@
 
     /* Toast */
     #toast-wrap {
-      position: fixed; top: 48px; left: 50%; transform: translateX(-50%);
-      display: flex; flex-direction: column; gap: 5px; z-index: 90; pointer-events: none;
+      position: fixed; bottom: 8px; top: auto; left: 50%; transform: translateX(-50%);
+      display: flex; flex-direction: column; gap: 4px; z-index: 90; pointer-events: none;
       width: min(94vw, 420px); align-items: center;
     }
     .toast {
@@ -642,11 +642,16 @@
 
   function showToast(msg) {
     const w = document.getElementById('toast-wrap');
+    if (!w) return;
+    // Cap to at most 2 visible toasts & deduplicate identical active toast
+    const existing = [...w.children];
+    if (existing.some((el) => el.textContent === msg)) return;
+    while (w.children.length >= 2) w.firstElementChild.remove();
     const d = document.createElement('div');
     d.className = 'toast';
     d.textContent = msg;
     w.appendChild(d);
-    setTimeout(() => { d.style.opacity = '0'; d.style.transition = 'opacity .3s'; setTimeout(() => d.remove(), 300); }, 2300);
+    setTimeout(() => { d.style.opacity = '0'; d.style.transition = 'opacity .25s'; setTimeout(() => d.remove(), 260); }, 2100);
   }
 
   function triggerFever(sec = 16, mult = 3) {
