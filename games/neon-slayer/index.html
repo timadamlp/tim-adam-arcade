@@ -1044,7 +1044,8 @@ html, body, #game-root {
 
     run = {
       phase: 'playing', timeLeft: RUN_DURATION, elapsed: 0, kills: 0, coins: 0, endless: false,
-      revived: false, empUsed: false, firstPickupDone: false, nextOverdriveBoss: 255, movedSec: 0,
+      revived: false, empUsed: false, firstPickupDone: false, preBossSupplyDone: false, nextOverdriveBoss: 255, movedSec: 0,
+      dropZone: null, nextDropZone: 52,
       doubledCoins: false, settledCoins: 0, awardDelta: 0, adPending: false, lastResult: null, shake: 0,
       miniBossSpawned: false, finalBossSpawned: false,
       hero,
@@ -1456,13 +1457,47 @@ html, body, #game-root {
       }
     }
 
-    // Boss & Wave Spawner (plus recurring Overdrive Bosses past 3:00!)
+    // Boss & Wave Spawner (plus guaranteed pre-boss Medkit+Magnet at 132s & recurring Overdrive Bosses past 3:00!)
     if (!run.miniBossSpawned && run.elapsed >= 75) { run.miniBossSpawned = true; spawnEnemy('miniboss'); showStreak('⚠️ CYBER WARDEN INCOMING!'); }
+    if (!run.preBossSupplyDone && run.elapsed >= 132) {
+      run.preBossSupplyDone = true;
+      spawnPickup('medkit');
+      spawnPickup('magnet');
+      showStreak('❤️ PRE-BOSS SUPPLY DROP! GRAB MEDKIT & MAGNET!');
+    }
     if (!run.finalBossSpawned && run.elapsed >= 145) { run.finalBossSpawned = true; spawnEnemy('boss'); showStreak('⚠️ NEON DREADNOUGHT BOSS!'); }
     if (run.endless && run.elapsed >= run.nextOverdriveBoss) {
       run.nextOverdriveBoss += 75;
       spawnEnemy('boss');
       showStreak('🔥 OVERDRIVE DREADNOUGHT INCOMING!');
+    }
+
+    // Orbital Drop Zone Beacon every 55s (stand inside 2.2s -> +50 Coins + Shockwave + Free Level-Up!)
+    if (!run.dropZone && run.elapsed >= run.nextDropZone) {
+      const ang = Math.random() * Math.PI * 2;
+      run.dropZone = { x: p.x + Math.cos(ang) * 190, y: p.y + Math.sin(ang) * 190, r: 58, prog: 0, life: 22 };
+      showStreak('📡 ORBITAL DROP ZONE! STAND IN GOLD RING FOR FREE UPGRADE!');
+    }
+    if (run.dropZone) {
+      const dz = run.dropZone;
+      dz.life -= dt;
+      if (Math.hypot(p.x - dz.x, p.y - dz.y) <= dz.r + p.r) {
+        dz.prog += dt;
+        if (dz.prog >= 2.0) {
+          run.dropZone = null;
+          run.nextDropZone = run.elapsed + 55;
+          run.coins += 50;
+          run.novas.push({ x: p.x, y: p.y, r: 20, maxR: 340, life: 0.45 });
+          run.enemies.forEach((en) => { if (!en.bossName && Math.hypot(en.x - p.x, en.y - p.y) < 340) en.hp -= 120; });
+          window.SFX.victory();
+          showStreak('🎁 DROP ZONE CAPTURED! +50 COINS + FREE SKILL!');
+          openLevelUp();
+          return;
+        }
+      } else if (dz.life <= 0) {
+        run.dropZone = null;
+        run.nextDropZone = run.elapsed + 45;
+      }
     }
     run.timers.spawn -= dt;
     if (run.timers.spawn <= 0) {
@@ -1847,6 +1882,24 @@ html, body, #game-root {
       ctx.globalAlpha = Math.max(0, n.life / 0.35);
       ctx.strokeStyle = '#00f5ff'; ctx.lineWidth = 6;
       ctx.beginPath(); ctx.arc(n.x, n.y, n.r, 0, Math.PI * 2); ctx.stroke();
+      ctx.restore();
+    }
+
+    // Orbital Drop Zone Ring
+    if (run.dropZone) {
+      const dz = run.dropZone;
+      ctx.save();
+      ctx.fillStyle = 'rgba(255, 200, 61, 0.14)';
+      ctx.strokeStyle = '#ffc83d'; ctx.lineWidth = 3;
+      ctx.setLineDash([8, 6]);
+      ctx.beginPath(); ctx.arc(dz.x, dz.y, dz.r, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+      ctx.setLineDash([]);
+      if (dz.prog > 0) {
+        ctx.strokeStyle = '#2ee59d'; ctx.lineWidth = 5;
+        ctx.beginPath(); ctx.arc(dz.x, dz.y, dz.r - 6, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * Math.min(1, dz.prog / 2.0)); ctx.stroke();
+      }
+      ctx.fillStyle = '#ffe680'; ctx.font = '900 11px Segoe UI, sans-serif'; ctx.textAlign = 'center';
+      ctx.fillText('📡 DROP ZONE (+SKILL)', dz.x, dz.y - dz.r - 8);
       ctx.restore();
     }
 

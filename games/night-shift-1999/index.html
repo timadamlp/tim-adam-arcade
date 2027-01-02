@@ -530,6 +530,7 @@ html, body, #app {
             </div>
             <canvas id="cctv-canvas"></canvas>
             <div id="glitch-msg" class="glitch-msg hidden">LET ME IN.</div>
+            <button id="btn-fuse-reboot" class="crt-ad-btn hidden" style="position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);width:auto;padding:10px 14px;z-index:8;box-shadow:0 0 24px rgba(255,184,51,0.9);">⚡ POWER SURGE! CLICK TO REBOOT (+$75 &amp; +1 ❤️)</button>
           </div>
 
           <!-- Visitor Access Pass Dossier -->
@@ -1594,8 +1595,15 @@ html, body, #app {
 
     state.currentCase = { isAnomaly, name, idCode, floor, exp, note, visualAnomaly, reason };
     const speedShrink = state.isEndless ? Math.min(5.2, state.endlessStreak * 0.26) : (night * 1.1);
-    state.maxTime = Math.max(8.5, 19.5 - speedShrink) + (meta.upgrades.time || 0) * 3.5;
+    state.maxTime = Math.max(9.5, 22.5 - speedShrink) + (meta.upgrades.time || 0) * 3.5;
     state.timeLeft = state.maxTime;
+
+    // Interactive Mid-Shift Fuse Box Surge on Night 2+ Case 4 (bonus +$75 & +1 Sanity!)
+    const fuseBtn = document.getElementById('btn-fuse-reboot');
+    if (fuseBtn) {
+      const triggerFuse = (!state.isEndless && state.night >= 2 && state.caseIndex === 3) || (state.isEndless && state.caseIndex > 0 && state.caseIndex % 6 === 0);
+      fuseBtn.classList.toggle('hidden', !triggerFuse);
+    }
 
     // Render UI
     document.getElementById('doc-name').textContent = name;
@@ -1798,7 +1806,7 @@ html, body, #app {
       document.getElementById('end-desc').textContent = survived
         ? (state.night === 5
             ? 'Dawn breaks over Sector 7. Night 6: Endless Blackout and the Endings Codex await!'
-            : `Night ${state.night + 1} introduces new anomalies. Stay sharp.`)
+            : `☕ Coffee Break: Sanity Restored! Progress: Night ${state.night}/5 Cleared (${5 - state.night} nights to Dawn Ending).`)
         : 'An anomaly breached Sector 7. Restore your sanity to finish the shift or upgrade your terminal.';
     }
 
@@ -1948,6 +1956,19 @@ html, body, #app {
 
     document.getElementById('btn-approve').addEventListener('click', () => handleDecision(true));
     document.getElementById('btn-quarantine').addEventListener('click', () => handleDecision(false));
+    const fuseBtnEl = document.getElementById('btn-fuse-reboot');
+    if (fuseBtnEl) {
+      fuseBtnEl.addEventListener('click', () => {
+        if (!canDecide() || fuseBtnEl.classList.contains('hidden')) return;
+        fuseBtnEl.classList.add('hidden');
+        state.shiftPay += 75;
+        if (state.sanity < state.maxSanity) state.sanity++;
+        state.timeLeft = Math.min(state.maxTime, state.timeLeft + 4);
+        window.SFX.dawn();
+        addLog('⚡ FUSE BOX REBOOTED! +$75 HAZARD PAY & +1 SANITY!', 'log-ok');
+        updateHud();
+      });
+    }
 
     window.addEventListener('keydown', (e) => {
       if (!canDecide() || e.repeat || e.defaultPrevented) return;

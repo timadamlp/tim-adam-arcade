@@ -932,6 +932,7 @@ html, body {
             </div>
           </div>
           <div id="active-boosts" class="active-boosts"></div>
+          <div id="event-chip" class="boost-chip" style="border-color:#9d6cff;background:rgba(157,108,255,0.2);color:#e9d5ff;">☄️ Meteor Shower: 1:00</div>
         </div>
 
         <!-- Stage HP & Boss Rush Bar -->
@@ -2849,7 +2850,7 @@ window.GameData = {
       openMysteryCrate(true);
     } else {
       if (bountySys) bountySys.record('stages', 1);
-      if (state.stage % 2 === 0) window.GameSDK.happytime();
+      window.GameSDK.happytime();
       showToast(`💥 Vault Shattered! +${formatNum(clearBonus)} Bonus Gold!`);
       setupStage(state.stage + 1);
     }
@@ -3361,6 +3362,10 @@ window.GameData = {
   let sessionPlaySec = 0;
   let autoDroneUnlocked = false;
   let autoDroneAccum = 0;
+  let meteorEventCd = 55;
+  let meteorEventActive = 0;
+  let meteorSpawnAcc = 0;
+  let eggMilestoneAwarded = 0;
 
   function updateOnboarding() {
     const el = document.getElementById('onboard-banner');
@@ -3409,6 +3414,59 @@ window.GameData = {
           const pwr = getClickPower();
           addGold(pwr);
           dealDamage(pwr);
+        }
+      }
+
+      // Live Timed Event: Gold Meteor Shower every 65s (20s burst of massive gold & sparks!)
+      if (meteorEventActive > 0) {
+        meteorEventActive -= dt;
+        meteorSpawnAcc += dt;
+        if (meteorSpawnAcc >= 0.65) {
+          meteorSpawnAcc = 0;
+          const burstGold = Math.max(40, Math.floor(getTotalGps() * 1.4 + getClickPower() * 4));
+          addGold(burstGold);
+          dealDamage(burstGold * 0.5);
+          const rx = renderer.width * (0.2 + Math.random() * 0.6);
+          const ry = renderer.height * (0.2 + Math.random() * 0.5);
+          renderer.pulseClick(rx, ry, `☄️ +${formatNum(burstGold)}`, true, '#ffe680');
+        }
+        if (meteorEventActive <= 0) {
+          meteorEventActive = 0;
+          meteorEventCd = 65;
+          showToast('☄️ Meteor Shower Complete! Next shower in 65s!');
+          window.GameSDK.happytime();
+        }
+      } else {
+        meteorEventCd -= dt;
+        if (meteorEventCd <= 0) {
+          meteorEventActive = 18;
+          meteorSpawnAcc = 0;
+          window.AudioFX.fever();
+          renderer.celebrateBurst(true);
+          showToast('☄️ GOLD METEOR SHOWER ACTIVE! 18s OF BONUS GOLD RAIN!');
+        }
+      }
+
+      // Dragon Egg Stage Milestones (Stage 5 / 10 / 15 / 20 -> big bonus!)
+      const nextEggStage = (eggMilestoneAwarded + 1) * 5;
+      if (state.stage > nextEggStage) {
+        eggMilestoneAwarded += 1;
+        const eggBonus = Math.max(500, Math.floor(getTotalGps() * 40 + state.stageMaxHp * 2));
+        addGold(eggBonus);
+        window.AudioFX.evolve();
+        showToast(`🥚 DRAGON EGG HATCHED (Stage ${nextEggStage})! +${formatNum(eggBonus)} Gold!`);
+      }
+
+      const evChip = document.getElementById('event-chip');
+      if (evChip) {
+        if (meteorEventActive > 0) {
+          evChip.textContent = `☄️ METEOR RAIN: ${Math.ceil(meteorEventActive)}s!`;
+          evChip.style.borderColor = '#ffc83d';
+        } else {
+          const mm = Math.floor(Math.max(0, meteorEventCd) / 60);
+          const ss = Math.floor(Math.max(0, meteorEventCd) % 60).toString().padStart(2, '0');
+          evChip.textContent = `☄️ Event ${mm}:${ss} · 🥚 Egg Stg ${nextEggStage}`;
+          evChip.style.borderColor = '#9d6cff';
         }
       }
 
